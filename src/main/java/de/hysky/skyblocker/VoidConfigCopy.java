@@ -7,8 +7,10 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
+
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
