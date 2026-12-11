@@ -65,18 +65,8 @@ public final class VoidTitle {
 			ConnectScreen.startConnecting(screen, client, ServerAddress.parseString("mc.hypixel.net"), data, false, null);
 		}).bounds(width / 2 - 100, top - 24, 200, 20).build();
 		Screens.getWidgets(screen).add(join);
-		joinY = join.getY();
-		// centre over the real menu column (some clients move the buttons to the left)
-		int left = Integer.MAX_VALUE;
-		int right = Integer.MIN_VALUE;
-		for (AbstractWidget w : Screens.getWidgets(screen)) {
-			if (w instanceof Button && w.getWidth() >= 150) {
-				left = Math.min(left, w.getX());
-				right = Math.max(right, w.getX() + w.getWidth());
-			}
-		}
-		menuCenter = left < right ? (left + right) / 2 : width / 2;
-		menuRight = left < right ? right : width / 2 + 100;
+		joinButton = join;
+		measureMenu(screen);
 
 		skinScreen = null;
 		tryAddSkin(client, screen);
@@ -84,10 +74,38 @@ public final class VoidTitle {
 
 	/** The title screen that already shows the skin. */
 	private static @Nullable Screen skinScreen;
+	private static @Nullable PlayerSkinWidget skin;
+	private static @Nullable Button joinButton;
 	private static int joinY = 100;
 	private static int menuCenter = 200;
 	private static int menuRight = 300;
 	private static int skinRetry;
+
+	/**
+	 * Finds the menu column where it is right now - some clients (NoRisk) move the buttons after the screen opened,
+	 * so this runs every frame instead of once.
+	 */
+	private static void measureMenu(Screen screen) {
+		// anchor on our own "Join Hypixel" button: it sits in the menu column even when a client moves the menu,
+		// while other wide widgets of the client (cards, banners) would throw a whole-screen measurement off
+		if (joinButton != null) {
+			menuCenter = joinButton.getX() + joinButton.getWidth() / 2;
+			menuRight = joinButton.getX() + joinButton.getWidth();
+			joinY = joinButton.getY();
+		} else {
+			menuCenter = screen.width / 2;
+			menuRight = screen.width / 2 + 100;
+		}
+	}
+
+	/** Skin in the middle of the free space right of the menu, fully on screen. */
+	private static void placeSkin(Screen screen) {
+		if (skin == null) return;
+		int x = menuRight + (screen.width - menuRight) / 2 - skin.getWidth() / 2;
+		x = Math.max(menuRight + 8, Math.min(x, screen.width - skin.getWidth() - 8));
+		int y = Math.max(8, Math.min(screen.height / 2 - skin.getHeight() / 2, screen.height - skin.getHeight() - 8));
+		skin.setPosition(x, y);
+	}
 
 	/**
 	 * Adds the 3D skin. At game start the title screen opens before the player models are loaded,
@@ -99,10 +117,11 @@ public final class VoidTitle {
 			GameProfile profile = client.getGameProfile();
 			int skinW = 110;
 			int skinH = 190;
-			PlayerSkinWidget skin = new PlayerSkinWidget(skinW, skinH, client.getEntityModels(), client.getSkinManager().createLookup(profile, false));
+			PlayerSkinWidget widget = new PlayerSkinWidget(skinW, skinH, client.getEntityModels(), client.getSkinManager().createLookup(profile, false));
 			// in the middle of the free space right of the menu - clear of corner ads and toasts
-			skin.setPosition(menuRight + (screen.width - menuRight) / 2 - skinW / 2, screen.height / 2 - skinH / 2);
-			Screens.getWidgets(screen).add(skin);
+			skin = widget;
+			placeSkin(screen);
+			Screens.getWidgets(screen).add(widget);
 			skinScreen = screen;
 		} catch (RuntimeException _) {
 			// models not loaded yet - next frame
@@ -111,7 +130,9 @@ public final class VoidTitle {
 
 	private static void draw(Screen screen, GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
+		measureMenu(screen);
 		if (skinScreen != screen && ++skinRetry % 20 == 0) tryAddSkin(mc, screen);
+		if (skin != null && skinScreen == screen) placeSkin(screen);
 		Font font = mc.font;
 		VoidSettings.Data d = VoidSettings.get();
 		String name = mc.getUser().getName();
