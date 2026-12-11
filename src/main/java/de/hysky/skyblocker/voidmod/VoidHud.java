@@ -75,6 +75,7 @@ public final class VoidHud {
 			g.text(font, Component.literal("▸"), x0 + 5, y0 + 6, Glass.TEXT, false);
 			return;
 		}
+		editor.voidSnapshot();
 		int x1 = x0 + PANEL_W;
 		int y1 = height - 4;
 		Glass.panel(g, x0, y0, x1, y1, 1f);
@@ -108,7 +109,11 @@ public final class VoidHud {
 
 		// widget list
 		List<HudWidget> all = editor.voidAvailableWidgets();
-		int rows = Math.max(1, (y1 - 6 - listTop) / 14);
+		int resetY = y1 - 20;
+		boolean resetHover = mx >= x0 + 8 && mx < x1 - 8 && my >= resetY && my < resetY + 14;
+		g.fill(x0 + 8, resetY, x1 - 8, resetY + 14, Glass.argb(resetHover ? 0.22f : 0.10f, 0xFFFFFF));
+		g.centeredText(font, Component.literal("↺ Zurücksetzen"), (x0 + x1) / 2, resetY + 3, Glass.TEXT);
+		int rows = Math.max(1, (resetY - 4 - listTop) / 14);
 		scroll = Math.min(scroll, Math.max(0, all.size() - rows));
 		for (int i = scroll; i < all.size() && i < scroll + rows; i++) {
 			HudWidget w = all.get(i);
@@ -121,7 +126,7 @@ public final class VoidHud {
 			g.text(font, Component.literal(name), x0 + 9, ry + 3, Glass.TEXT, false);
 			Glass.toggle(g, x1 - 26, ry + 2, editor.voidIsShown(w), 1f);
 		}
-		if (all.size() > rows) g.centeredText(font, Component.literal("Mausrad: mehr"), (x0 + x1) / 2, y1 - 12, Glass.TEXT_DIM);
+		if (all.size() > rows) g.centeredText(font, Component.literal("Mausrad: mehr"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
 	}
 
 	/** True when the click was on the panel (then the editor doesn't get it). */
@@ -135,6 +140,12 @@ public final class VoidHud {
 			return true;
 		}
 		int x1 = x0 + PANEL_W;
+		if (my >= height - 24 && my < height - 10) {
+			editor.voidReset();
+			d.hudCompact = false;
+			VoidSettings.save();
+			return true;
+		}
 		if (my < y0 + 20 && mx > x1 - 18) {
 			collapsed = true;
 			return true;

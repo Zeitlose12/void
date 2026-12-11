@@ -3,6 +3,7 @@ package de.hysky.skyblocker.skyblock.tabhud.config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.ObjectIntPair;
@@ -34,6 +36,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
+import net.minecraft.util.ProblemReporter;
 
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
@@ -49,6 +52,8 @@ import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetPositioner;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.pipeline.PositionRule;
 import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
 import de.hysky.skyblocker.skyblock.tabhud.widget.PlaceholderWidget;
+import de.hysky.skyblocker.utils.JsonValueInput;
+import de.hysky.skyblocker.utils.JsonValueOutput;
 import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.ScreenUtils;
 import de.hysky.skyblocker.utils.Utils;
@@ -648,6 +653,42 @@ public class WidgetsConfigurationScreen extends Screen {
 			p.rule = new PositionRule("screen", PositionRule.Point.DEFAULT, PositionRule.Point.DEFAULT, x, y);
 			y += h + 4;
 			columnWidth = Math.max(columnWidth, w);
+		}
+		updateBuilderPositions();
+	}
+
+	/** Void: how each island and layer looked when the editor first showed it, for "Zurücksetzen". */
+	private final Map<String, List<VoidSaved>> voidSnapshots = new HashMap<>();
+
+	private record VoidSaved(HudWidget widget, PositionRule rule, JsonObject settings) {}
+
+	/** Void: remember the current island and layer the first time it is shown. */
+	public void voidSnapshot() {
+		voidSnapshots.computeIfAbsent(currentLocation + "/" + currentScreenLayer, _ -> layer.builder().getRendered().stream()
+				.map(p -> {
+					JsonObject settings = new JsonObject();
+					try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(WidgetManager.LOGGER)) {
+						p.widget.save(new JsonValueOutput(reporter, settings));
+					}
+					return new VoidSaved(p.widget, p.rule, settings);
+				})
+				.toList());
+	}
+
+	/** Void: undo every change made to this island and layer since the editor opened. */
+	public void voidReset() {
+		List<VoidSaved> snapshot = voidSnapshots.get(currentLocation + "/" + currentScreenLayer);
+		if (snapshot == null) return;
+		selectedWidget = null;
+		if (sidePanelWidget.isOpen()) sidePanelWidget.close();
+		for (PositionedWidget positioned : List.copyOf(layer.builder().getRendered())) {
+			layer.editor().remove(positioned);
+		}
+		for (VoidSaved saved : snapshot) {
+			try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(WidgetManager.LOGGER)) {
+				saved.widget().load(new JsonValueInput(reporter, saved.settings().deepCopy()));
+			}
+			layer.editor().add(saved.widget(), saved.rule());
 		}
 		updateBuilderPositions();
 	}
