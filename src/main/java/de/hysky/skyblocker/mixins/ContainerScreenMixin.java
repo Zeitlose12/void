@@ -1,10 +1,15 @@
 package de.hysky.skyblocker.mixins;
 
 
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -14,6 +19,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.skyblock.museum.MuseumManager;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.VoidGlassScreens;
 
 @Mixin(ContainerScreen.class)
 public abstract class ContainerScreenMixin extends AbstractContainerScreen<ChestMenu> {
@@ -42,6 +48,19 @@ public abstract class ContainerScreenMixin extends AbstractContainerScreen<Chest
 			this.leftPos = inventoryX;
 
 			new MuseumManager(this, this.leftPos, this.topPos, this.imageWidth);
+		}
+	}
+
+	@Shadow
+	@Final
+	private int containerRows;
+
+	// Void: glass background for the Bazaar and Auction House chests
+	@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
+	private void skyblocker$voidGlass(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+		if (VoidGlassScreens.wants(this.getTitle().getString())) {
+			VoidGlassScreens.chest(graphics, this.width, this.height, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, this.menu.slots, this.containerRows * 9);
+			ci.cancel();
 		}
 	}
 

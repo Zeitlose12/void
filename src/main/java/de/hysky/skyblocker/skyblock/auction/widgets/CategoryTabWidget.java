@@ -15,6 +15,7 @@ import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.skyblock.auction.SlotClickHandler;
 import de.hysky.skyblocker.utils.render.gui.SideTabButtonWidget;
 import de.hysky.skyblocker.utils.render.texture.FallbackedTexture;
+import de.hysky.skyblocker.voidmod.VoidGlassScreens;
 
 public class CategoryTabWidget extends SideTabButtonWidget {
 	@SuppressWarnings("unchecked")
@@ -40,7 +41,11 @@ public class CategoryTabWidget extends SideTabButtonWidget {
 
 	@Override
 	public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractContents(graphics, mouseX, mouseY, a);
+		if (VoidGlassScreens.ENABLED) {
+			VoidGlassScreens.sideTab(graphics, getX(), getY(), width, height, selected, isMouseOver(mouseX, mouseY), icon);
+		} else {
+			super.extractContents(graphics, mouseX, mouseY, a);
+		}
 
 		if (isMouseOver(mouseX, mouseY)) {
 			graphics.setComponentTooltipForNextFrame(Minecraft.getInstance().font, icon.getTooltipLines(TooltipContext.EMPTY, Minecraft.getInstance().player, TooltipFlag.NORMAL), mouseX, mouseY);

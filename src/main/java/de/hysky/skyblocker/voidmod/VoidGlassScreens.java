@@ -1,0 +1,69 @@
+package de.hysky.skyblocker.voidmod;
+
+import java.util.List;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+
+import de.hysky.skyblocker.utils.Utils;
+
+/**
+ * Glass look for Hypixel menus: the fancy Auction House, the auction view, and the Bazaar and
+ * Auction House chests. Only the background is drawn differently; items, slots and every click stay
+ * Hypixel's own, so nothing about how the menus work changes.
+ */
+public final class VoidGlassScreens {
+	public static final boolean ENABLED = true;
+
+	private VoidGlassScreens() {}
+
+	/** Bazaar and Auction House chests get the glass background. */
+	public static boolean wants(String title) {
+		if (!ENABLED || !Utils.isOnSkyblock()) return false;
+		return title.contains("Bazaar") || title.startsWith("Auction") || title.startsWith("Manage Auctions") || title.startsWith("Your Bids");
+	}
+
+	/** Window, slot cells and a line between the menu and your inventory. */
+	public static void window(GuiGraphicsExtractor g, int left, int top, int w, int h, List<Slot> slots) {
+		Glass.panel(g, left - 2, top - 2, left + w + 2, top + h + 2, 1f);
+		for (Slot slot : slots) {
+			if (!slot.isActive()) continue;
+			int x = left + slot.x;
+			int y = top + slot.y;
+			if (slot.x < 0 || slot.y < 0 || slot.x > w || slot.y > h) continue;
+			g.fill(x - 1, y - 1, x + 17, y + 17, Glass.argb(0.32f, 0x000000));
+			g.fill(x - 1, y - 1, x + 17, y, Glass.argb(0.10f, 0xFFFFFF));
+		}
+	}
+
+	/** A chest menu (Bazaar, Auction House): dim the world, then the glass window. */
+	public static void chest(GuiGraphicsExtractor g, int screenW, int screenH, int left, int top, int w, int h, List<Slot> slots, int menuSlots) {
+		g.fill(0, 0, screenW, screenH, 0x88000000);
+		window(g, left, top, w, h, slots);
+		// thin line above your own inventory
+		if (menuSlots > 0 && menuSlots < slots.size()) {
+			int y = top + slots.get(menuSlots).y - 6;
+			g.fill(left + 6, y, left + w - 6, y + 1, Glass.argb(0.16f, 0xFFFFFF));
+		}
+	}
+
+	public static void field(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, boolean hover) {
+		g.fill(x0 + 1, y0, x1 - 1, y1, Glass.argb(hover ? 0.5f : 0.4f, 0x000000));
+		Glass.rim(g, x0, y0, x1, y1, hover ? 0.35f : 0.2f);
+	}
+
+	public static void track(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
+		g.fill(x0 + 1, y0, x1 - 1, y1, Glass.argb(0.25f, 0x000000));
+		Glass.rim(g, x0, y0, x1, y1, 0.12f);
+	}
+
+	/** The category tabs on the left of the Auction House. */
+	public static void sideTab(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean selected, boolean hover, ItemStack icon) {
+		int x0 = selected ? x - 2 : x;
+		Glass.panel(g, x0, y + 1, x0 + w - 4, y + h - 1, 1f);
+		if (selected || hover) Glass.tile(g, x0 + 2, y + 3, x0 + w - 6, y + h - 3, 1f, selected);
+		if (selected) g.fill(x0 + 1, y + 5, x0 + 3, y + h - 5, Glass.ACCENT);
+		g.item(icon, x0 + 8, y + 5);
+	}
+}

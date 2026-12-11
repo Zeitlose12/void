@@ -23,6 +23,7 @@ import de.hysky.skyblocker.skyblock.tabhud.widget.element.PlainTextElement;
 import de.hysky.skyblocker.utils.JsonValueInput;
 import de.hysky.skyblocker.utils.JsonValueOutput;
 import de.hysky.skyblocker.utils.SkyBlockColors;
+import de.hysky.skyblocker.voidmod.VoidHudStyle;
 
 /**
  * Abstract base class for a element based Widget.
@@ -143,6 +144,16 @@ public abstract class ElementBasedWidget extends HudWidget implements ElementCol
 	}
 
 	private void extractInternal(GuiGraphicsExtractor context, Collection<Element> elements, boolean config) {
+		if (VoidHudStyle.ENABLED) {
+			VoidHudStyle.frame(context, w, h, title, color, drawTitle, backgroundOpacity, SkyblockerConfigManager.get().uiAndVisuals.tabHud.enableHudBackground);
+			int yOffsVoid = getBorderSizeNorth();
+			int xOffVoid = drawBorder ? BORDER_SZE_W : 1;
+			for (Element c : elements) {
+				c.extractRenderState(context, xOffVoid, yOffsVoid);
+				yOffsVoid += c.getHeight() + Element.PAD_L;
+			}
+			return;
+		}
 		if (SkyblockerConfigManager.get().uiAndVisuals.tabHud.enableHudBackground && backgroundOpacity > 0) {
 			Options options = Minecraft.getInstance().options;
 			float opacity = SkyblockerConfigManager.get().uiAndVisuals.tabHud.style.isMinimal() ? backgroundOpacity / 2 : backgroundOpacity;

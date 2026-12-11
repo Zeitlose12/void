@@ -48,6 +48,7 @@ import de.hysky.skyblocker.skyblock.item.tooltip.info.TooltipInfoType;
 import de.hysky.skyblocker.utils.ItemUtils;
 import de.hysky.skyblocker.utils.render.GuiHelper;
 import de.hysky.skyblocker.utils.render.gui.AbstractCustomHypixelGUI;
+import de.hysky.skyblocker.voidmod.VoidGlassScreens;
 
 public class AuctionBrowserScreen extends AbstractCustomHypixelGUI<AuctionHouseScreenHandler> {
 	private static final Logger LOGGER = LoggerFactory.getLogger(AuctionBrowserScreen.class);
@@ -134,6 +135,13 @@ public class AuctionBrowserScreen extends AbstractCustomHypixelGUI<AuctionHouseS
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractBackground(graphics, mouseX, mouseY, a);
+		if (VoidGlassScreens.ENABLED) {
+			// Void: glass window, slot cells, search field and scrollbar track instead of the texture
+			VoidGlassScreens.window(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, this.menu.slots);
+			VoidGlassScreens.field(graphics, this.leftPos + 6, this.topPos + 3, this.leftPos + 98, this.topPos + 17, onSearchField(mouseX, mouseY));
+			VoidGlassScreens.track(graphics, this.leftPos + 156, this.topPos + 18, this.leftPos + 168, this.topPos + 70);
+			return;
+		}
 		graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
 	}
 
