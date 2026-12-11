@@ -19,9 +19,10 @@ public final class VoidHudStyle {
 	public static void frame(GuiGraphicsExtractor g, int w, int h, Component title, int color, boolean drawTitle, float opacity, boolean background) {
 		if (background && opacity > 0) {
 			float a = Math.min(1f, opacity / 0.75f);
-			g.fill(1, 0, w - 1, h, Glass.argb(0.55f * a, 0x12141E));
-			g.fill(0, 1, 1, h - 1, Glass.argb(0.55f * a, 0x12141E));
-			g.fill(w - 1, 1, w, h - 1, Glass.argb(0.55f * a, 0x12141E));
+			float dark = VoidSettings.get().hudBackground * a;
+			g.fill(1, 0, w - 1, h, Glass.argb(dark, 0x12141E));
+			g.fill(0, 1, 1, h - 1, Glass.argb(dark, 0x12141E));
+			g.fill(w - 1, 1, w, h - 1, Glass.argb(dark, 0x12141E));
 			Glass.rim(g, 0, 0, w, h, 0.18f * a);
 			g.fill(3, 1, w - 3, 2, Glass.argb(0.14f * a, 0xFFFFFF));
 		}

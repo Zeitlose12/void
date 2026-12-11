@@ -32,6 +32,8 @@ public final class VoidSettings {
 		public boolean nameWave = true;
 		/** HUD editor: one layout for every island. */
 		public boolean hudOneLayout = true;
+		/** How dark the glass behind HUD widgets is, 0 = clear, 1 = black. */
+		public float hudBackground = 0.55f;
 		/** HUD editor: compact mode puts every widget into tidy columns. */
 		public boolean hudCompact = false;
 		/** Widgets that keep their own place on each island. */

@@ -73,7 +73,8 @@ public abstract class TabHudWidget extends ElementBasedWidget {
 			updateContent(widget);
 		}
 		else {
-			hide = hideIfHypixelWidgetMissing;
+			// Void: a widget whose data is switched off in /widget is simply hidden instead of showing a long error
+			hide = hideIfHypixelWidgetMissing || de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED;
 			if (!hide) updateContentMissing();
 		}
 	}

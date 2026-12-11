@@ -1,6 +1,5 @@
 package de.hysky.skyblocker.voidmod;
 
-import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +35,7 @@ import de.hysky.skyblocker.utils.Utils;
  */
 public final class VoidTitle {
 	private static final Pattern LEVEL = Pattern.compile("^\\[(\\d+)]");
+	private static final Pattern SB_LEVEL = Pattern.compile("SB Level: \\[(\\d+)]");
 	private static int tick;
 
 	private VoidTitle() {}
@@ -164,17 +164,24 @@ public final class VoidTitle {
 		if (++tick % 200 != 0 || mc.player == null || mc.getConnection() == null || !Utils.isOnSkyblock()) return;
 		VoidSettings.Data d = VoidSettings.get();
 		boolean changed = false;
-		UUID id = mc.player.getUUID();
-		PlayerInfo info = mc.getConnection().getPlayerInfo(id);
-		if (info != null && info.getTabListDisplayName() != null) {
-			Matcher m = LEVEL.matcher(info.getTabListDisplayName().getString().trim());
-			if (m.find()) {
-				int level = Integer.parseInt(m.group(1));
-				if (level != d.lastLevel) {
-					d.lastLevel = level;
-					changed = true;
-				}
+		// Hypixel's tab entries are not the real players, so look through every line: either the
+		// "SB Level: [544]" line of the Profile widget or your own name with the level in front.
+		String me = mc.getUser().getName();
+		int level = -1;
+		for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+			if (info.getTabListDisplayName() == null) continue;
+			String line = info.getTabListDisplayName().getString().trim();
+			Matcher sb = SB_LEVEL.matcher(line);
+			if (sb.find()) {
+				level = Integer.parseInt(sb.group(1));
+				break;
 			}
+			Matcher m = LEVEL.matcher(line);
+			if (m.find() && line.contains(me)) level = Integer.parseInt(m.group(1));
+		}
+		if (level > 0 && level != d.lastLevel) {
+			d.lastLevel = level;
+			changed = true;
 		}
 		double purse = Utils.getPurse();
 		if (purse > 0) {

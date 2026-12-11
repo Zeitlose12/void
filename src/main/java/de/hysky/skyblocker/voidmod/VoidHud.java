@@ -33,6 +33,7 @@ import de.hysky.skyblocker.utils.Location;
  */
 public final class VoidHud {
 	private static final int PANEL_W = 150;
+	private static final int TRACK_W = 50;
 
 	private VoidHud() {}
 
@@ -95,9 +96,19 @@ public final class VoidHud {
 		g.text(font, Component.literal("Ein Layout für alle Inseln"), x0 + 8, oy + 2, Glass.TEXT, false);
 		Glass.toggle(g, x1 - 26, oy + 1, d.hudOneLayout, 1f);
 
+		// background darkness slider
+		int by = oy + 18;
+		g.text(font, Component.literal("Hintergrund"), x0 + 8, by + 2, Glass.TEXT, false);
+		int tx0 = x1 - 8 - TRACK_W;
+		g.fill(tx0, by + 5, tx0 + TRACK_W, by + 7, Glass.argb(0.18f, 0xFFFFFF));
+		g.fill(tx0, by + 5, tx0 + Math.round(TRACK_W * d.hudBackground), by + 7, Glass.ACCENT);
+		int knob = tx0 + Math.round(TRACK_W * d.hudBackground);
+		g.fill(knob - 2, by + 2, knob + 2, by + 10, 0xFFFFFFFF);
+		g.text(font, Component.literal(Math.round(d.hudBackground * 100) + "%"), tx0 - 26, by + 2, Glass.TEXT_DIM, false);
+
 		// selected widget: only on this island
 		HudWidget selected = editor.voidSelectedWidget();
-		int listTop = oy + 18;
+		int listTop = oy + 36;
 		if (selected != null) {
 			boolean only = d.hudIslandOnly.contains(selected.getInternalID());
 			g.text(font, Component.literal("Nur auf dieser Insel"), x0 + 8, listTop + 2, d.hudOneLayout ? Glass.TEXT : Glass.TEXT_DIM, false);
@@ -165,7 +176,16 @@ public final class VoidHud {
 			return true;
 		}
 		HudWidget selected = editor.voidSelectedWidget();
-		int listTop = oy + 18;
+		int by = oy + 18;
+		if (my >= by && my < by + 14) {
+			int tx0 = x1 - 8 - TRACK_W;
+			if (mx >= tx0 - 4) {
+				d.hudBackground = (float) Math.max(0, Math.min(1, (mx - tx0) / TRACK_W));
+				VoidSettings.save();
+			}
+			return true;
+		}
+		int listTop = oy + 36;
 		if (selected != null) {
 			if (my >= listTop && my < listTop + 14) {
 				String id = selected.getInternalID();
