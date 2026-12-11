@@ -1,0 +1,92 @@
+package de.hysky.skyblocker.voidmod;
+
+import java.util.List;
+
+import net.azureaaron.dandelion.api.ConfigCategory;
+import net.azureaaron.dandelion.api.Option;
+import net.azureaaron.dandelion.api.OptionGroup;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+
+import de.hysky.skyblocker.annotations.Init;
+import de.hysky.skyblocker.config.SkyblockerConfigManager;
+
+/**
+ * The Skyblocker features Grundsteuer doesn't want in Void (see VOID_FEATURES.md).
+ * They are hidden in Void's menu and switched off once at start, so they don't run.
+ */
+public final class VoidHidden {
+	private static final List<String> HIDDEN = List.of(
+			"skyblocker.config.general.enableTips",
+			"skyblocker.config.general.acceptReparty",
+			"skyblocker.config.general.itemTooltip.showEssenceCost",
+			"skyblocker.config.uiAndVisuals.teleportOverlay",
+			"skyblocker.config.uiAndVisuals.storageOverlay",
+			"skyblocker.config.uiAndVisuals.radialMenu",
+			"skyblocker.config.uiAndVisuals.bazaarQuickQuantities",
+			"skyblocker.config.uiAndVisuals.backpackPreviewWithoutShift",
+			"skyblocker.config.uiAndVisuals.inputCalculator",
+			"skyblocker.config.helpers.fishing.hideOtherPlayers",
+			"skyblocker.config.helpers.experiments",
+			"skyblocker.config.helpers.chocolateFactory",
+			"skyblocker.config.helpers.mythologicalRitual",
+			"skyblocker.config.helpers.jerry",
+			"skyblocker.config.helpers.enableCopyUnderbidPrice",
+			"skyblocker.config.helpers.fairySouls",
+			"skyblocker.config.helpers.buildersWand",
+			"skyblocker.config.helpers.greatSpook",
+			"skyblocker.config.mining.dwarvenMines",
+			"skyblocker.config.mining.commissionWaypoints",
+			"skyblocker.config.mining.commissionHighlight",
+			"skyblocker.config.mining.blockBreakPrediction",
+			"skyblocker.config.mining.glacite.autoShareCorpses",
+			"skyblocker.config.otherLocations.rift",
+			"skyblocker.config.otherLocations.end",
+			"skyblocker.config.otherLocations.spidersDen",
+			"skyblocker.config.slayer.slayerHud",
+			"skyblocker.config.misc.richPresence");
+
+	private VoidHidden() {}
+
+	public static String key(Component name) {
+		return name.getContents() instanceof TranslatableContents t ? t.getKey() : name.getString();
+	}
+
+	public static boolean hidden(Component name) {
+		String key = key(name);
+		for (String h : HIDDEN) {
+			if (key.startsWith(h)) return true;
+		}
+		return false;
+	}
+
+	/** Switches the hidden on/off features off once at start, so their code stays idle. */
+	@Init
+	public static void init() {
+		ClientLifecycleEvents.CLIENT_STARTED.register(_ -> switchOff());
+	}
+
+	private static void switchOff() {
+		try {
+			boolean changed = false;
+			for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
+				for (OptionGroup group : category.groups()) {
+					boolean groupHidden = hidden(group.name());
+					for (Option<?> option : group.options()) {
+						if (!(groupHidden || hidden(option.name())) || option.type() != Boolean.class) continue;
+						@SuppressWarnings("unchecked")
+						Option<Boolean> b = (Option<Boolean>) option;
+						if (Boolean.TRUE.equals(b.binding().get())) {
+							b.binding().set(false);
+							changed = true;
+						}
+					}
+				}
+			}
+			if (changed) SkyblockerConfigManager.voidSave();
+		} catch (Exception e) {
+			com.mojang.logging.LogUtils.getLogger().warn("[Void] Could not switch off hidden features", e);
+		}
+	}
+}

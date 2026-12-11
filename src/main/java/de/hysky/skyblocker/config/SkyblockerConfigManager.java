@@ -19,6 +19,7 @@ import com.mojang.logging.LogUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import net.azureaaron.dandelion.api.ConfigCategory;
 import net.azureaaron.dandelion.api.ConfigManager;
 import net.azureaaron.dandelion.api.DandelionConfigScreen;
 import net.azureaaron.dandelion.api.PlatformLinks;
@@ -153,6 +154,31 @@ public class SkyblockerConfigManager {
 						.link(Component.literal("Modrinth"), PlatformLinks.MODRINTH_ICON, "https://modrinth.com/mod/skyblocker-liap")
 						.build())
 		).generateScreen(parent, get().misc.configBackend);
+	}
+
+	/**
+	 * Void: the categories shown in Void's menu, built on the same config object the classic menu edits.
+	 * Dungeons, Foraging, Crimson Isle, Farming and Chat are left out on purpose.
+	 */
+	public static List<ConfigCategory> voidCategories() {
+		SkyblockerConfig defaults = CONFIG_MANAGER.defaults();
+		SkyblockerConfig config = CONFIG_MANAGER.unpatchedInstance();
+		return List.of(
+				GeneralCategory.create(defaults, config),
+				UIAndVisualsCategory.create(defaults, config),
+				HelperCategory.create(defaults, config),
+				MiningCategory.create(defaults, config),
+				HuntingCategory.create(defaults, config),
+				OtherLocationsCategory.create(defaults, config),
+				SlayersCategory.create(defaults, config),
+				QuickNavigationCategory.create(defaults, config),
+				EventNotificationsCategory.create(defaults, config),
+				MiscCategory.create(defaults, config));
+	}
+
+	/** Void: write the config to disk after Void's menu changed it. */
+	public static void voidSave() {
+		CONFIG_MANAGER.save();
 	}
 
 	/**

@@ -73,7 +73,7 @@ public class SkyblockerScreen extends Screen {
 		ClientCommandRegistrationCallback.EVENT.register(VOID_PHASE, (dispatcher, _) -> {
 			var root = dispatcher.getRoot().getChild(SkyblockerMod.NAMESPACE);
 			if (root != null) dispatcher.register(ClientCommands.literal("void")
-					.executes(Scheduler.queueOpenScreenCommand(SkyblockerScreen::new))
+					.executes(Scheduler.queueOpenScreenCommand(() -> new de.hysky.skyblocker.voidmod.VoidMenuScreen(null)))
 					.redirect(root));
 		});
 	}
