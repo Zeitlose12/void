@@ -65,6 +65,18 @@ public final class VoidTitle {
 			ConnectScreen.startConnecting(screen, client, ServerAddress.parseString("mc.hypixel.net"), data, false, null);
 		}).bounds(width / 2 - 100, top - 24, 200, 20).build();
 		Screens.getWidgets(screen).add(join);
+		joinY = join.getY();
+		// centre over the real menu column (some clients move the buttons to the left)
+		int left = Integer.MAX_VALUE;
+		int right = Integer.MIN_VALUE;
+		for (AbstractWidget w : Screens.getWidgets(screen)) {
+			if (w instanceof Button && w.getWidth() >= 150) {
+				left = Math.min(left, w.getX());
+				right = Math.max(right, w.getX() + w.getWidth());
+			}
+		}
+		menuCenter = left < right ? (left + right) / 2 : width / 2;
+		menuRight = left < right ? right : width / 2 + 100;
 
 		skinScreen = null;
 		tryAddSkin(client, screen);
@@ -72,6 +84,9 @@ public final class VoidTitle {
 
 	/** The title screen that already shows the skin. */
 	private static @Nullable Screen skinScreen;
+	private static int joinY = 100;
+	private static int menuCenter = 200;
+	private static int menuRight = 300;
 	private static int skinRetry;
 
 	/**
@@ -82,8 +97,11 @@ public final class VoidTitle {
 		if (skinScreen == screen) return;
 		try {
 			GameProfile profile = client.getGameProfile();
-			PlayerSkinWidget skin = new PlayerSkinWidget(70, 120, client.getEntityModels(), client.getSkinManager().createLookup(profile, false));
-			skin.setPosition(screen.width - 90, screen.height - 140);
+			int skinW = 110;
+			int skinH = 190;
+			PlayerSkinWidget skin = new PlayerSkinWidget(skinW, skinH, client.getEntityModels(), client.getSkinManager().createLookup(profile, false));
+			// in the middle of the free space right of the menu - clear of corner ads and toasts
+			skin.setPosition(menuRight + (screen.width - menuRight) / 2 - skinW / 2, screen.height / 2 - skinH / 2);
 			Screens.getWidgets(screen).add(skin);
 			skinScreen = screen;
 		} catch (RuntimeException _) {
@@ -98,10 +116,13 @@ public final class VoidTitle {
 		VoidSettings.Data d = VoidSettings.get();
 		String name = mc.getUser().getName();
 		long now = System.currentTimeMillis();
-		int y = screen.height / 4 - 34;
+		// pill a little above "Join Hypixel", the big name above the pill
+		int py = Math.max(4 + 36 + 8, joinY - 24);
+		float scale = 4f;
+		int y = Math.max(4, py - 8 - Math.round(font.lineHeight * scale));
 
 		// name in your gradient (SBO's or your own), drawn letter by letter
-		drawName(g, font, name, screen.width / 2f, y, 3f, now);
+		drawName(g, font, name, menuCenter, y, scale, now);
 
 		// level and purse pills
 		StringBuilder info = new StringBuilder();
@@ -110,10 +131,9 @@ public final class VoidTitle {
 		if (info.isEmpty()) info.append("◆ Void");
 		String line = info.toString();
 		int w = font.width(line) + 16;
-		int px = screen.width / 2 - w / 2;
-		int py = y + 32;
+		int px = menuCenter - w / 2;
 		Glass.panel(g, px, py, px + w, py + 14, 1f);
-		g.centeredText(font, Component.literal(line), screen.width / 2, py + 3, Glass.TEXT);
+		g.centeredText(font, Component.literal(line), menuCenter, py + 3, Glass.TEXT);
 	}
 
 	/** Draws a name centred at (cx, y) in the current name style. Also used by the preview. */
