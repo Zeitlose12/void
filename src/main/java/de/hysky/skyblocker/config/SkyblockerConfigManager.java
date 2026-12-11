@@ -66,7 +66,7 @@ public class SkyblockerConfigManager {
 	static final Logger LOGGER = LogUtils.getLogger();
 	private static final String CONFIGS_PACKAGE = "de.hysky.skyblocker.config.configs";
 	private static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir();
-	private static final Path CONFIG_FILE = CONFIG_DIR.resolve("skyblocker.json");
+	private static final Path CONFIG_FILE = de.hysky.skyblocker.VoidConfigCopy.CONFIG_FILE; // Void: config/void.json, copied once from skyblocker.json
 	private static final ConfigManager<SkyblockerConfig> CONFIG_MANAGER = ConfigManager.create(SkyblockerConfig.class, CONFIG_FILE, UnaryOperator.identity());
 
 	public static SkyblockerConfig get() {
@@ -85,7 +85,7 @@ public class SkyblockerConfigManager {
 		if (StackWalker.getInstance(Option.RETAIN_CLASS_REFERENCE).getCallerClass() != SkyblockerMod.class) {
 			throw new RuntimeException("Skyblocker: Called config init from an illegal place!");
 		}
-		dataFix(CONFIG_FILE, CONFIG_DIR.resolve("skyblocker.json.old"));
+		dataFix(CONFIG_FILE, CONFIG_DIR.resolve("void.json.old"));
 
 		CONFIG_MANAGER.load();
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE)

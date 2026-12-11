@@ -35,7 +35,7 @@ public class SkyblockerMod implements ClientModInitializer {
 	public static final String NAMESPACE = "skyblocker";
 	public static final ModContainer SKYBLOCKER_MOD = FabricLoader.getInstance().getModContainer(NAMESPACE).orElseThrow();
 	public static final String VERSION = SKYBLOCKER_MOD.getMetadata().getVersion().getFriendlyString();
-	public static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir().resolve(NAMESPACE);
+	public static final Path CONFIG_DIR = VoidConfigCopy.CONFIG_DIR; // Void: own copy, Skyblocker's folder stays untouched
 	public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	public static final Gson GSON_COMPACT = new GsonBuilder().create();
 	public static final KeyMapping.Category KEYBINDING_CATEGORY = KeyMapping.Category.register(id("main"));
