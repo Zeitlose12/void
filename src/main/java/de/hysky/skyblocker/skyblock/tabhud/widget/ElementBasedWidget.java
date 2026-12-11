@@ -144,76 +144,72 @@ public abstract class ElementBasedWidget extends HudWidget implements ElementCol
 	}
 
 	private void extractInternal(GuiGraphicsExtractor context, Collection<Element> elements, boolean config) {
+		// Void: glass frame instead of the classic background, title and border. The elements are still drawn by
+		// the original loop below, so mods that hook it (e.g. SBO's animated name gradients) keep working.
 		if (VoidHudStyle.ENABLED) {
 			VoidHudStyle.frame(context, w, h, title, color, drawTitle, backgroundOpacity, SkyblockerConfigManager.get().uiAndVisuals.tabHud.enableHudBackground);
-			int yOffsVoid = getBorderSizeNorth();
-			int xOffVoid = drawBorder ? BORDER_SZE_W : 1;
-			for (Element c : elements) {
-				c.extractRenderState(context, xOffVoid, yOffsVoid);
-				yOffsVoid += c.getHeight() + Element.PAD_L;
+		} else {
+			if (SkyblockerConfigManager.get().uiAndVisuals.tabHud.enableHudBackground && backgroundOpacity > 0) {
+				Options options = Minecraft.getInstance().options;
+				float opacity = SkyblockerConfigManager.get().uiAndVisuals.tabHud.style.isMinimal() ? backgroundOpacity / 2 : backgroundOpacity;
+				int textBackgroundColor = options.getBackgroundColor(ARGB.black(opacity));
+				if (roundedCorners) {
+					context.fill(1, 0, w - 1, h, textBackgroundColor);
+					context.fill(0, 1, 1, h - 1, textBackgroundColor);
+					context.fill(w - 1, 1, w, h - 1, textBackgroundColor);
+				} else {
+					context.fill(0, 0, w, h, textBackgroundColor);
+				}
 			}
-			return;
-		}
-		if (SkyblockerConfigManager.get().uiAndVisuals.tabHud.enableHudBackground && backgroundOpacity > 0) {
-			Options options = Minecraft.getInstance().options;
-			float opacity = SkyblockerConfigManager.get().uiAndVisuals.tabHud.style.isMinimal() ? backgroundOpacity / 2 : backgroundOpacity;
-			int textBackgroundColor = options.getBackgroundColor(ARGB.black(opacity));
-			if (roundedCorners) {
-				context.fill(1, 0, w - 1, h, textBackgroundColor);
-				context.fill(0, 1, 1, h - 1, textBackgroundColor);
-				context.fill(w - 1, 1, w, h - 1, textBackgroundColor);
-			} else {
-				context.fill(0, 0, w, h, textBackgroundColor);
-			}
-		}
 
-		// Display Hypixel or Skyblocker widget in config mode.
-		/*
-		Component title = this.title;
-		boolean isHypixelWidget = this instanceof TabHudWidget;
-		if (config) {
-			title = this.title.copy().append(" (").append(isHypixelWidget ? "Hypixel" : "Skyblocker").append(" Widget)");
-			if (txtRend.width(title) + 8 >= w) {
-				title = this.title.copy().append(" (").append(isHypixelWidget ? "Hypixel" : "Skyblocker").append(")");
+			// Display Hypixel or Skyblocker widget in config mode.
+			/*
+			Component title = this.title;
+			boolean isHypixelWidget = this instanceof TabHudWidget;
+			if (config) {
+				title = this.title.copy().append(" (").append(isHypixelWidget ? "Hypixel" : "Skyblocker").append(" Widget)");
+				if (txtRend.width(title) + 8 >= w) {
+					title = this.title.copy().append(" (").append(isHypixelWidget ? "Hypixel" : "Skyblocker").append(")");
+				}
+				if (txtRend.width(title) + 8 >= w) {
+					title = this.title.copy().append(" (").append(isHypixelWidget ? "Hy" : "Skb").append(")");
+				}
+				if (txtRend.width(title) + 8 >= w) {
+					title = this.title.copy().append(" (").append(isHypixelWidget ? "H" : "S").append(")");
+				}
+				if (txtRend.width(title) + 8 >= w) {
+					title = this.title.copy().append(" ").append(isHypixelWidget ? "H" : "S");
+				}
 			}
-			if (txtRend.width(title) + 8 >= w) {
-				title = this.title.copy().append(" (").append(isHypixelWidget ? "Hy" : "Skb").append(")");
-			}
-			if (txtRend.width(title) + 8 >= w) {
-				title = this.title.copy().append(" (").append(isHypixelWidget ? "H" : "S").append(")");
-			}
-			if (txtRend.width(title) + 8 >= w) {
-				title = this.title.copy().append(" ").append(isHypixelWidget ? "H" : "S");
-			}
-		}
-		 */
+			 */
 
-		int strHeightHalf = drawTitle ? txtRend.lineHeight / 2 : 0;
-		int strWidth = txtRend.width(title);
-		int strAreaWidth = strWidth + 4;
+			int strHeightHalf = drawTitle ? txtRend.lineHeight / 2 : 0;
+			int strWidth = txtRend.width(title);
+			int strAreaWidth = strWidth + 4;
 
-		if (drawTitle) {
-			if (drawBorder) {
-				context.text(txtRend, title, 8, 2, this.color, false);
-			} else {
-				context.text(txtRend, title, (w - strWidth) / 2, 2, this.color, false);
-			}
-		}
-
-		// Only draw borders if not in minimal mode
-		if (!SkyblockerConfigManager.get().uiAndVisuals.tabHud.style.isMinimal() && drawBorder) {
 			if (drawTitle) {
-				this.extractHorizontalLine(context, 2, 1 + strHeightHalf, 4);
-				this.extractHorizontalLine(context, 2 + strAreaWidth + 4, 1 + strHeightHalf, w - 4 - 4 - strAreaWidth);
-			} else {
-				this.extractHorizontalLine(context, 2, 1 + strHeightHalf, w - 4);
+				if (drawBorder) {
+					context.text(txtRend, title, 8, 2, this.color, false);
+				} else {
+					context.text(txtRend, title, (w - strWidth) / 2, 2, this.color, false);
+				}
 			}
-			this.extractHorizontalLine(context, 2, h - 2, w - 4);
 
-			int ypos = 2 + strHeightHalf + (roundedCorners ? 0 : -1);
-			int height = h - 4 - strHeightHalf + (roundedCorners ? 0 : 2);
-			this.extractVerticalLine(context, 1, ypos, height);
-			this.extractVerticalLine(context, w - 2, ypos, height);
+			// Only draw borders if not in minimal mode
+			if (!SkyblockerConfigManager.get().uiAndVisuals.tabHud.style.isMinimal() && drawBorder) {
+				if (drawTitle) {
+					this.extractHorizontalLine(context, 2, 1 + strHeightHalf, 4);
+					this.extractHorizontalLine(context, 2 + strAreaWidth + 4, 1 + strHeightHalf, w - 4 - 4 - strAreaWidth);
+				} else {
+					this.extractHorizontalLine(context, 2, 1 + strHeightHalf, w - 4);
+				}
+				this.extractHorizontalLine(context, 2, h - 2, w - 4);
+
+				int ypos = 2 + strHeightHalf + (roundedCorners ? 0 : -1);
+				int height = h - 4 - strHeightHalf + (roundedCorners ? 0 : 2);
+				this.extractVerticalLine(context, 1, ypos, height);
+				this.extractVerticalLine(context, w - 2, ypos, height);
+			}
 		}
 
 		int yOffs = getBorderSizeNorth();

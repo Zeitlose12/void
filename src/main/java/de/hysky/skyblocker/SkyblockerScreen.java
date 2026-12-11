@@ -67,12 +67,13 @@ public class SkyblockerScreen extends Screen {
 	public static void initClass() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE)
 				.executes(Scheduler.queueOpenScreenCommand(SkyblockerScreen::new))));
-		// Void: /void opens the menu too, and /void <anything> works like /skyblocker <anything>.
+		// Void: /myth opens the Void menu, and /myth <anything> works like /skyblocker <anything>.
+		// (Not /void - that is Hypixel's warp to the Void Sepulture.)
 		// Registered after all other callbacks so every /skyblocker subcommand exists already.
 		ClientCommandRegistrationCallback.EVENT.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, VOID_PHASE);
 		ClientCommandRegistrationCallback.EVENT.register(VOID_PHASE, (dispatcher, _) -> {
 			var root = dispatcher.getRoot().getChild(SkyblockerMod.NAMESPACE);
-			if (root != null) dispatcher.register(ClientCommands.literal("void")
+			if (root != null) dispatcher.register(ClientCommands.literal("myth")
 					.executes(Scheduler.queueOpenScreenCommand(() -> new de.hysky.skyblocker.voidmod.VoidMenuScreen(null)))
 					.redirect(root));
 		});
