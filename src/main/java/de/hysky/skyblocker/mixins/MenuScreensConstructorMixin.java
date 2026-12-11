@@ -32,6 +32,7 @@ import de.hysky.skyblocker.skyblock.storageoverlay.StorageOverlayScreenHandler;
 import de.hysky.skyblocker.skyblock.tabhud.config.WidgetsConfigurationScreen;
 import de.hysky.skyblocker.skyblock.tabhud.config.list.WidgetsListScreen;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.VoidChestScreen;
 
 @Mixin(MenuScreens.ScreenConstructor.class)
 public interface MenuScreensConstructorMixin<T extends AbstractContainerMenu> {
@@ -63,6 +64,13 @@ public interface MenuScreensConstructorMixin<T extends AbstractContainerMenu> {
 					case null, default -> client.gui.setScreen(new PartyFinderScreen(containerScreenHandler, player.getInventory(), name));
 				}
 
+				ci.cancel();
+			}
+
+			// Void: own layout for the Bazaar and Auction House (switch in /void)
+			case ChestMenu containerScreenHandler when VoidChestScreen.wants(nameLowercase) -> {
+				client.player.containerMenu = containerScreenHandler;
+				client.gui.setScreen(new VoidChestScreen(containerScreenHandler, player.getInventory(), name));
 				ci.cancel();
 			}
 

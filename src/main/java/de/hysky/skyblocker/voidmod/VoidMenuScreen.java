@@ -117,7 +117,17 @@ public class VoidMenuScreen extends Screen {
 			sy += 20;
 		}
 		// bottom of sidebar: drop cards, HUD editor, classic menu
-		int by = y1 - 66;
+		int by = y1 - 86;
+		VoidSettings.Data vs = VoidSettings.get();
+		sideButton(g, mouseX, mouseY, by - 20, "AH/Bazaar: " + (vs.voidLayout ? "Void" : "Skyblocker"), () -> {
+			vs.voidLayout = !vs.voidLayout;
+			VoidSettings.save();
+		});
+		sideButton(g, mouseX, mouseY, by, "Startbild: " + (vs.titleScreen ? "an" : "aus"), () -> {
+			vs.titleScreen = !vs.titleScreen;
+			VoidSettings.save();
+		});
+		by += 20;
 		sideButton(g, mouseX, mouseY, by, "✦ Drop-Karten", () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
 		sideButton(g, mouseX, mouseY, by + 20, "▦ HUD bearbeiten", () -> this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(Location.HUB, this)));
 		sideButton(g, mouseX, mouseY, by + 40, "Klassisch", () -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
