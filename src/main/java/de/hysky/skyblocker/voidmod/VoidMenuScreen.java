@@ -123,10 +123,7 @@ public class VoidMenuScreen extends Screen {
 			vs.voidLayout = !vs.voidLayout;
 			VoidSettings.save();
 		});
-		sideButton(g, mouseX, mouseY, by, "Startbild: " + (vs.titleScreen ? "an" : "aus"), () -> {
-			vs.titleScreen = !vs.titleScreen;
-			VoidSettings.save();
-		});
+		sideButton(g, mouseX, mouseY, by, "✎ Startbildschirm", () -> this.minecraft.gui.setScreen(new VoidTitleSettingsScreen(this)));
 		by += 20;
 		sideButton(g, mouseX, mouseY, by, "✦ Drop-Karten", () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
 		sideButton(g, mouseX, mouseY, by + 20, "▦ HUD bearbeiten", () -> this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(Location.HUB, this)));

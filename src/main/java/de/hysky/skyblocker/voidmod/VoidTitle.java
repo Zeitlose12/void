@@ -79,21 +79,8 @@ public final class VoidTitle {
 		long now = System.currentTimeMillis();
 		int y = screen.height / 4 - 34;
 
-		// name with a moving gradient, drawn letter by letter
-		Matrix3x2fStack pose = g.pose();
-		float scale = 3f;
-		int total = font.width(Component.literal(name).withStyle(ChatFormatting.BOLD));
-		pose.pushMatrix();
-		pose.translate(screen.width / 2f - total * scale / 2f, y);
-		pose.scale(scale, scale);
-		int x = 0;
-		for (int i = 0; i < name.length(); i++) {
-			Component ch = Component.literal(String.valueOf(name.charAt(i))).withStyle(ChatFormatting.BOLD);
-			float t = (float) ((Math.sin(now / 700.0 + i * 0.45) + 1) / 2);
-			g.text(font, ch, x, 0, 0xFF000000 | lerp(d.nameFrom, d.nameTo, t), true);
-			x += font.width(ch);
-		}
-		pose.popMatrix();
+		// name in your gradient (SBO's or your own), drawn letter by letter
+		drawName(g, font, name, screen.width / 2f, y, 3f, now);
 
 		// level and purse pills
 		StringBuilder info = new StringBuilder();
@@ -106,6 +93,29 @@ public final class VoidTitle {
 		int py = y + 32;
 		Glass.panel(g, px, py, px + w, py + 14, 1f);
 		g.centeredText(font, Component.literal(line), screen.width / 2, py + 3, Glass.TEXT);
+	}
+
+	/** Draws a name centred at (cx, y) in the current name style. Also used by the preview. */
+	public static void drawName(GuiGraphicsExtractor g, Font font, String name, float cx, float y, float scale, long now) {
+		VoidNameStyle style = VoidNameStyle.current();
+		int total = 0;
+		for (int i = 0; i < name.length(); i++) total += font.width(letter(name.charAt(i), style.bold));
+		Matrix3x2fStack pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(cx - total * scale / 2f, y);
+		pose.scale(scale, scale);
+		int x = 0;
+		for (int i = 0; i < name.length(); i++) {
+			Component ch = letter(name.charAt(i), style.bold);
+			g.text(font, ch, x, 0, 0xFF000000 | style.letter(i, name.length(), now), true);
+			x += font.width(ch);
+		}
+		pose.popMatrix();
+	}
+
+	private static Component letter(char c, boolean bold) {
+		Component ch = Component.literal(String.valueOf(c));
+		return bold ? ch.copy().withStyle(ChatFormatting.BOLD) : ch;
 	}
 
 	/** While in SkyBlock: remember your level (from your tab name) and purse for the title screen. */
@@ -137,12 +147,5 @@ public final class VoidTitle {
 			d.lastSeen = System.currentTimeMillis();
 			VoidSettings.save();
 		}
-	}
-
-	private static int lerp(int a, int b, float t) {
-		int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-		int gg = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-		int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
-		return (r << 16) | (gg << 8) | bl;
 	}
 }

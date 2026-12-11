@@ -24,9 +24,12 @@ public final class VoidSettings {
 		public boolean voidLayout = true;
 		/** Title screen: your name, level, networth, skin and a Hypixel button. */
 		public boolean titleScreen = true;
-		/** Gradient colours for your name on the title screen. */
-		public int nameFrom = 0xC77DFF;
-		public int nameTo = 0x5DCAA5;
+		/** Where the name colours come from: true = SBO's customizer (your selected preset), false = your own colours below. */
+		public boolean nameFromSbo = true;
+		/** Your own gradient: 2 to 5 colours as "#RRGGBB". */
+		public java.util.List<String> nameColors = new java.util.ArrayList<>(java.util.List.of("#C77DFF", "#5DCAA5"));
+		public boolean nameBold = true;
+		public boolean nameWave = true;
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;
 		public String lastNetworth = "";

@@ -39,10 +39,18 @@ jobs:
           git add ci-errors.txt ci-tail.txt commit.txt
           git commit -qm "build log for ${{ github.sha }}"
           git push -f origin ci-log
-      - name: Checksum
+      - name: Clean jar name
+        id: clean
         run: |
+          V=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          N=$(echo "$V" | sed -n 's/.*+void\.\([0-9]*\)$/\1/p')
+          BASE=${V%%+*}
+          echo "n=$N" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
           cd build/libs
-          for f in void-*.jar; do sha256sum "$f" > "$f.sha256"; done
+          J=$(ls void-*.jar | grep -v sources | head -1)
+          cp "$J" "Void-$N.jar"
+          sha256sum "Void-$N.jar" > "Void-$N.jar.sha256"
           ls -la
       - uses: actions/upload-artifact@v6
         with:
@@ -59,9 +67,11 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Void ${{ steps.ver.outputs.version }}
+          name: Void ${{ steps.clean.outputs.n }}
           prerelease: true
-          body: Personal build of Void, a fork of Skyblocker (LGPL-3.0). Built by GitHub Actions from this source code.
+          body: |
+            **Void ${{ steps.clean.outputs.n }}** for Minecraft 26.2 · based on Skyblocker ${{ steps.clean.outputs.base }} (LGPL-3.0)
+            Built by GitHub Actions from this source code.
           files: |
-            build/libs/void-*.jar
-            build/libs/*.sha256
+            build/libs/Void-${{ steps.clean.outputs.n }}.jar
+            build/libs/Void-${{ steps.clean.outputs.n }}.jar.sha256
