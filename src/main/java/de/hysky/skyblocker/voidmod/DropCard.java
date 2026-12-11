@@ -1,0 +1,244 @@
+package de.hysky.skyblocker.voidmod;
+
+import java.util.Locale;
+import java.util.OptionalDouble;
+
+import org.joml.Matrix3x2fStack;
+import org.jspecify.annotations.Nullable;
+
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.DyedItemColor;
+
+import de.hysky.skyblocker.SkyblockerMod;
+import de.hysky.skyblocker.annotations.Init;
+import de.hysky.skyblocker.skyblock.item.SkyblockItemRarity;
+import de.hysky.skyblocker.utils.ItemUtils;
+import de.hysky.skyblocker.utils.scheduler.Scheduler;
+
+/**
+ * Void's drop card: the real item on a card that pops in under a big title, with a shine and a few
+ * sparkles, then fades out. One card at a time; a new drop replaces the old one.
+ * Drawn on the HUD only while a card is showing, so it costs nothing the rest of the time.
+ */
+public final class DropCard {
+	private static final int W = 124;
+	private static final int H = 150;
+	private static @Nullable Card current;
+
+	private record Card(ItemStack stack, DropDesign design, String price, String tier, int tierColor, int dyeColor, long start) {}
+
+	private DropCard() {}
+
+	@Init
+	public static void init() {
+		HudElementRegistry.attachElementAfter(VanillaHudElements.TITLE_AND_SUBTITLE, SkyblockerMod.id("void_drop_card"), DropCard::render);
+		// /void drops (and /skyblocker drops) opens the drop card settings
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE)
+				.then(ClientCommands.literal("drops").executes(Scheduler.queueOpenScreenCommand(() -> new VoidDropsScreen(null))))));
+	}
+
+	/** Show a card for this item. {@code tier} replaces the rarity line (e.g. "◆ DIAMOND" for trophy fish). */
+	public static void show(ItemStack stack, DropDesign design, @Nullable String tier) {
+		if (stack.isEmpty()) return;
+		String price = "";
+		try {
+			OptionalDouble p = ItemUtils.getItemPrice(stack.getSkyblockApiId());
+			if (p.isPresent() && p.getAsDouble() > 0) price = "≈ " + coins(p.getAsDouble()) + " Coins";
+		} catch (Exception _) {
+			// no price data yet
+		}
+		String tierText = tier;
+		int tierColor = design.color;
+		if (tierText == null) {
+			SkyblockItemRarity rarity = stack.getSkyblockRarity();
+			tierText = rarity == SkyblockItemRarity.UNKNOWN ? "" : rarity.name;
+			tierColor = rarity == SkyblockItemRarity.UNKNOWN ? design.color : rarity.color;
+		}
+		int dye = design.color;
+		if (design == DropDesign.DYE) {
+			DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
+			TextColor nameColor = stack.getHoverName().getStyle().getColor();
+			if (dyed != null) dye = dyed.rgb() & 0xFFFFFF;
+			else if (nameColor != null) dye = nameColor.getValue() & 0xFFFFFF;
+		}
+		current = new Card(stack.copy(), design, price, tierText, tierColor, dye, System.currentTimeMillis());
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) mc.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+	}
+
+	/** 1.234.567 → "1,2M" like the Light cards. */
+	static String coins(double v) {
+		String[] units = {"", "k", "M", "B"};
+		int u = 0;
+		while (v >= 1000 && u < units.length - 1) {
+			v /= 1000;
+			u++;
+		}
+		String s = v >= 100 || u == 0 ? String.format(Locale.GERMAN, "%.0f", v) : String.format(Locale.GERMAN, "%.1f", v);
+		if (s.endsWith(",0")) s = s.substring(0, s.length() - 2);
+		return s + units[u];
+	}
+
+	private static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+		// the drop settings draw the test card above their window instead
+		if (Minecraft.getInstance().gui.screen() instanceof VoidDropsScreen) return;
+		draw(g);
+	}
+
+	/** Draws the current card, if there is one. */
+	public static void draw(GuiGraphicsExtractor g) {
+		Card c = current;
+		if (c == null) return;
+		long now = System.currentTimeMillis();
+		long t = now - c.start;
+		long life = (long) (VoidDrops.get().seconds * 1000);
+		if (t > life) {
+			current = null;
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		Font font = mc.font;
+		int sw = g.guiWidth();
+		int sh = g.guiHeight();
+
+		float in = Math.min(1f, t / 380f);
+		float pop = backOut(in);
+		float alpha = Math.min(1f, t / 180f);
+		float out = life - t < 600 ? (life - t) / 600f : 1f;
+		alpha *= out;
+		float lift = (1f - out) * 14f;
+		int accent = c.design == DropDesign.DYE ? c.dyeColor : c.design.color(now, 0);
+
+		Matrix3x2fStack pose = g.pose();
+		float cx = sw / 2f;
+		float top = sh * 0.14f - lift;
+
+		// title
+		pose.pushMatrix();
+		pose.translate(cx, top);
+		pose.scale(2.2f, 2.2f);
+		title(g, font, c.design.title, c.design, accent, now, alpha);
+		pose.popMatrix();
+
+		// card
+		pose.pushMatrix();
+		pose.translate(cx, top + 26 + H / 2f);
+		pose.scale(pop, pop);
+		pose.translate(-W / 2f, -H / 2f);
+		card(g, font, c, accent, now, t, alpha);
+		pose.popMatrix();
+
+		// price under the card
+		if (!c.price.isEmpty() && t > 700) {
+			float a2 = Math.min(1f, (t - 700) / 300f) * out;
+			pose.pushMatrix();
+			pose.translate(cx, top + 26 + H + 8);
+			pose.scale(1.6f, 1.6f);
+			g.centeredText(font, Component.literal(c.price), 0, 0, Glass.argb(a2, 0xFAC775));
+			pose.popMatrix();
+		}
+	}
+
+	private static void title(GuiGraphicsExtractor g, Font font, String text, DropDesign design, int accent, long now, float alpha) {
+		if (design != DropDesign.RAINBOW) {
+			g.centeredText(font, Component.literal(text).withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(alpha, accent));
+			return;
+		}
+		Component whole = Component.literal(text).withStyle(ChatFormatting.BOLD);
+		int x = -font.width(whole) / 2;
+		for (int i = 0; i < text.length(); i++) {
+			Component ch = Component.literal(String.valueOf(text.charAt(i))).withStyle(ChatFormatting.BOLD);
+			g.text(font, ch, x, 0, Glass.argb(alpha, design.color(now, i)), true);
+			x += font.width(ch);
+		}
+	}
+
+	private static void card(GuiGraphicsExtractor g, Font font, Card c, int accent, long now, long t, float alpha) {
+		// glow
+		float pulse = 0.55f + 0.45f * (float) Math.sin(now / 260.0);
+		for (int i = 1; i <= 4; i++) {
+			g.outline(-i * 2, -i * 2, W + i * 4, H + i * 4, Glass.argb(alpha * pulse * (0.5f - i * 0.1f), accent));
+		}
+		// frame and body
+		g.fill(0, 0, W, H, Glass.argb(alpha, accent));
+		int bg = c.design == DropDesign.DYE ? mix(c.dyeColor, 0x05050A, 0.82f) : c.design.background;
+		g.fill(3, 3, W - 3, H - 3, Glass.argb(alpha, bg));
+		g.fill(3, 3, W - 3, 4, Glass.argb(alpha * 0.25f, 0xFFFFFF));
+
+		// name
+		String name = c.stack.getHoverName().getString();
+		while (name.length() > 3 && font.width(name) > W - 12) name = name.substring(0, name.length() - 2) + "…";
+		g.centeredText(font, Component.literal(name), W / 2, 8, Glass.argb(alpha, 0xFFFFFF));
+		g.fill(8, 19, W - 8, 20, Glass.argb(alpha * 0.4f, accent));
+
+		// item window with the real item, a slow bob and a shine sweeping across
+		int wx0 = 9;
+		int wy0 = 24;
+		int wx1 = W - 9;
+		int wy1 = 96;
+		g.fill(wx0, wy0, wx1, wy1, Glass.argb(alpha, mix(accent, bg, 0.78f)));
+		Glass.rim(g, wx0, wy0, wx1, wy1, alpha * 0.35f);
+		if (alpha > 0.4f) {
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			float bob = (float) Math.sin(now / 420.0) * 2f;
+			pose.translate(W / 2f, (wy0 + wy1) / 2f + bob);
+			pose.scale(3.4f, 3.4f);
+			g.item(c.stack, -8, -8);
+			pose.popMatrix();
+		}
+		long sweep = (t + 600) % 2200;
+		if (sweep < 700) {
+			int sx = wx0 + (int) ((wx1 - wx0 + 30) * (sweep / 700f)) - 20;
+			for (int i = 0; i < 10; i++) {
+				int x = sx + i;
+				if (x <= wx0 || x >= wx1 - 1) continue;
+				g.fill(x, wy0 + 1, x + 1, wy1 - 1, Glass.argb(alpha * 0.16f, 0xFFFFFF));
+			}
+		}
+
+		// tier / rarity
+		if (!c.tier.isEmpty()) {
+			g.fill(8, 104, W - 8, 105, Glass.argb(alpha * 0.3f, accent));
+			g.centeredText(font, Component.literal(c.tier).withStyle(ChatFormatting.BOLD), W / 2, 112, Glass.argb(alpha, c.tierColor));
+		}
+		g.centeredText(font, Component.literal("✦ ✦"), W / 2, H - 16, Glass.argb(alpha * 0.7f, accent));
+
+		// sparkles rising from the card
+		for (int i = 0; i < 12; i++) {
+			long life = 1400;
+			long local = (t + i * 233L) % life;
+			float p = local / (float) life;
+			int x = (int) ((i * 97 + 13) % (W - 10)) + 5;
+			int y = (int) (H * 0.85f - p * 70f);
+			int col = c.design == DropDesign.RAINBOW ? c.design.color(now, i * 3) : accent;
+			g.fill(x, y, x + 2, y + 2, Glass.argb(alpha * (1f - p), col));
+		}
+	}
+
+	private static float backOut(float x) {
+		float c1 = 1.70158f;
+		float c3 = c1 + 1f;
+		return 1f + c3 * (float) Math.pow(x - 1, 3) + c1 * (float) Math.pow(x - 1, 2);
+	}
+
+	private static int mix(int a, int b, float towardB) {
+		int r = (int) (((a >> 16) & 255) * (1 - towardB) + ((b >> 16) & 255) * towardB);
+		int gg = (int) (((a >> 8) & 255) * (1 - towardB) + ((b >> 8) & 255) * towardB);
+		int bl = (int) ((a & 255) * (1 - towardB) + (b & 255) * towardB);
+		return (r << 16) | (gg << 8) | bl;
+	}
+}

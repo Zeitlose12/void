@@ -8,7 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 
 import de.hysky.skyblocker.annotations.Init;
@@ -17,6 +17,8 @@ import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
 import de.hysky.skyblocker.utils.SkyBlockIcons;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.DropCard;
+import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class RareDropSpecialEffects {
 	private static final Logger LOGGER = LoggerFactory.getLogger(RareDropSpecialEffects.class);
@@ -56,10 +58,21 @@ public class RareDropSpecialEffects {
 
 	private static void triggerDropEffect(String itemName) {
 		FlexibleItemStack stack = getStackFromName(itemName);
+		if (stack == null) stack = findByName(itemName); // Void: any drop can be on your list
 
 		if (stack != null && stack.getStack() != null && !stack.getStack().isEmpty()) {
-			SpecialEffects.displaySpecialEffect(stack.getStackOrThrow(), ParticleTypes.SCRAPE);
+			// Void: a card only for the drops on your own list, with the design you picked
+			VoidDrops.Entry entry = VoidDrops.get().rng ? VoidDrops.find(stack.getNeuName()) : null;
+			if (entry != null) DropCard.show(stack.getStackOrThrow(), entry.design(), null);
 		}
+	}
+
+	/** Void: look the item up by its name, for drops Skyblocker doesn't know. */
+	private static @Nullable FlexibleItemStack findByName(String itemName) {
+		return ItemRepository.getItemsStream()
+				.filter(stack -> stack.getOrDefault(DataComponents.CUSTOM_NAME, Component.empty()).getString().equals(itemName))
+				.findFirst()
+				.orElse(null);
 	}
 
 	private static @Nullable FlexibleItemStack getStackFromName(String itemName) {
@@ -91,7 +104,7 @@ public class RareDropSpecialEffects {
 			case "High Class Archfiend Dice" -> "HIGH_CLASS_ARCHFIEND_DICE";
 
 			//Fishing
-			case "Prince's Crown Jewel" -> " PRINCES_CROWN_JEWEL";
+			case "Prince's Crown Jewel" -> "PRINCES_CROWN_JEWEL";
 			case "Pocket-sized Igloo" -> "POCKET_SIZED_IGLOO";
 			case "Radioactive Vial" -> "RADIOACTIVE_VIAL";
 			case "Tiki Mask" -> "TIKI_MASK";

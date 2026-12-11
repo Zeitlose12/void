@@ -11,7 +11,6 @@ import org.slf4j.Logger;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -20,6 +19,9 @@ import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.DropCard;
+import de.hysky.skyblocker.voidmod.DropDesign;
+import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class DyeSpecialEffects {
 	private static final Logger LOGGER = LogUtils.getLogger();
@@ -42,8 +44,8 @@ public class DyeSpecialEffects {
 				if (matcher.matches() && matcher.group("player").equals(CLIENT.getUser().getName())) {
 					ItemStack stack = findDyeStack(matcher.group("dye"));
 
-					if (!stack.isEmpty()) {
-						SpecialEffects.displaySpecialEffect(stack, ParticleTypes.TRIAL_SPAWNER_DETECTED_PLAYER);
+					if (!stack.isEmpty() && VoidDrops.get().dye) {
+						DropCard.show(stack, DropDesign.byName(VoidDrops.get().dyeDesign, DropDesign.DYE), null); // Void
 					}
 				}
 			} catch (Exception e) {

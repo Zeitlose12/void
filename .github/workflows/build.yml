@@ -26,7 +26,19 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v5
       - name: Build
-        run: ./gradlew build --no-daemon
+        run: ./gradlew build --no-daemon 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - name: Send the build log back (only when it failed)
+        if: failure()
+        run: |
+          grep -nE 'error:|ERROR|warning: \[|FAILURE|What went wrong|> Task .*FAILED|\.java:[0-9]+' build.log | head -300 > ci-errors.txt || true
+          tail -120 build.log > ci-tail.txt
+          git config user.name "Grundsteuer"; git config user.email "Zeitlose12@users.noreply.github.com"
+          git checkout --orphan ci-log
+          git rm -rq --cached . ; git clean -fdq -e ci-errors.txt -e ci-tail.txt
+          echo "${{ github.sha }}" > commit.txt
+          git add ci-errors.txt ci-tail.txt commit.txt
+          git commit -qm "build log for ${{ github.sha }}"
+          git push -f origin ci-log
       - name: Checksum
         run: |
           cd build/libs

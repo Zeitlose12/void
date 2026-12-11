@@ -8,7 +8,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 
 import de.hysky.skyblocker.annotations.Init;
@@ -16,6 +15,9 @@ import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.DropCard;
+import de.hysky.skyblocker.voidmod.DropDesign;
+import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class TrophySpecialEffects {
 	private static final Logger LOGGER = LogUtils.getLogger();
@@ -38,8 +40,8 @@ public class TrophySpecialEffects {
 			if (matcher.matches()) {
 				FlexibleItemStack stack = getStackFromName(matcher.group("item"));
 
-				if (stack != null && stack.getStack() != null && !stack.getStackOrThrow().isEmpty()) {
-					SpecialEffects.displaySpecialEffect(stack.getStackOrThrow(), ParticleTypes.PORTAL);
+				if (stack != null && stack.getStack() != null && !stack.getStackOrThrow().isEmpty() && VoidDrops.get().trophy) {
+					DropCard.show(stack.getStackOrThrow(), DropDesign.byName(VoidDrops.get().trophyDesign, DropDesign.TROPHY), "◆ DIAMOND"); // Void
 				}
 			}
 		} catch (Exception e) { // In case there's a regex failure or something else bad happens
