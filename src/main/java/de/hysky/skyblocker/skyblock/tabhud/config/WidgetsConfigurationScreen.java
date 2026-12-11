@@ -603,6 +603,11 @@ public class WidgetsConfigurationScreen extends Screen {
 		layer.builder().updatePositions(getScreenWidth(), getScreenHeight());
 	}
 
+	/** Void: the selected widget, or null - without the warning {@link #getEditedWidget()} logs. */
+	public @Nullable HudWidget voidSelectedWidget() {
+		return selectedWidget == null ? null : selectedWidget.widget;
+	}
+
 	public HudWidget getEditedWidget() {
 		if (selectedWidget == null) {
 			LOGGER.warn("Trying to edit selected widget but nothing is selected?", new Throwable());

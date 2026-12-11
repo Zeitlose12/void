@@ -176,6 +176,18 @@ public class SkyblockerConfigManager {
 				MiscCategory.create(defaults, config));
 	}
 
+	/** Void: the categories Void leaves out completely (Odin, Stella and Devonian do dungeons). Their switches get turned off. */
+	public static List<ConfigCategory> voidExcludedCategories() {
+		SkyblockerConfig defaults = CONFIG_MANAGER.defaults();
+		SkyblockerConfig config = CONFIG_MANAGER.unpatchedInstance();
+		return List.of(
+				DungeonsCategory.create(defaults, config),
+				ForagingCategory.create(defaults, config),
+				CrimsonIsleCategory.create(defaults, config),
+				FarmingCategory.create(defaults, config),
+				ChatCategory.create(defaults, config));
+	}
+
 	/** Void: write the config to disk after Void's menu changed it. */
 	public static void voidSave() {
 		CONFIG_MANAGER.save();

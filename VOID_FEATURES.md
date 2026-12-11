@@ -9,13 +9,13 @@ Grundsteuer's pick from Skyblocker (2026-12-11). Everything **not wanted** is hi
 - **Helpers:** fishing helper, bazaar helper/reorder/order tracker (bazaar redesign), wardrobe, anvil, accessories widget, date calculator, bits tooltip, cakes, carnival, century raffle, price lookup
 - **Mining:** drill fuel, pickobulus, Crystal Hollows (HUD, waypoints, compass), Glacite (cold, fossils, corpses)
 - **Other areas:** hunting (box, mob highlights), barn solvers (Trevor, Hiker)
-- **Slayer:** bossbar, spawn alerts, kill time, Enderman, vampire, blaze attunement, mute mob sounds, auto Maddox message ⚠
+- **Slayer:** bossbar, spawn alerts, kill time, Enderman, vampire, blaze attunement, mute mob sounds, Maddox call button (a clickable message only you see – Void sends nothing)
 - **Other:** quick nav, event notifications, cat
 
 ## ❌ Not wanted
 Tips on load, auto reparty, essence cost, teleport overlays, storage overlay, radial menu, bazaar quick quantities, backpack preview without shift, hide other rods, block wrong clicks (experiments), egg finder through walls, Diana/mythological ritual, Jerry timer, copy underbid price, terminal solvers, Livid finder, score HUD and 270/300 messages, fancy party finder, blood camp helper, Kuudra glow and warnings, auto share corpses, block break prediction, garden visitor helper, mouse lock, slayer HUD, chat filters, SkyBlock XP messages, confirmation prompt helper, Discord rich presence, experiment solvers, device solvers, starred mob glow/boxes, dojo helpers, puzzle solvers, auto messages bat/mimic/prince, **all dungeon features** (Odin, Stella and Devonian do that), chocolate factory, fairy souls, builder's wand preview, spooky math teacher, foraging temples and plants, sweep overlay, Kuudra waypoints, Fetchur/Puzzler/carpets, commission waypoints, farming (pests, plots, greenhouse), rift, end, Spider's Den relics, sign calculator
 
-⚠ = grey zone in Hypixel's rules, kept by choice and marked in the menu (only the auto Maddox message).
+No grey-zone features left: solvers, auto messages, glow through walls and mouse lock are off. The left-out categories (Dungeons, Foraging, Crimson Isle, Farming, Chat) are switched off at every start.
 
 ## 💾 Config
 Void uses its own `config/void.json` and `config/void/`, copied once from Skyblocker's on the first start (settings, protected items, waypoints, HUD layout). Skyblocker's files are never changed.

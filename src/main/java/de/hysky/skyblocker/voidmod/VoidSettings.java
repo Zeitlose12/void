@@ -30,6 +30,10 @@ public final class VoidSettings {
 		public java.util.List<String> nameColors = new java.util.ArrayList<>(java.util.List.of("#C77DFF", "#5DCAA5"));
 		public boolean nameBold = true;
 		public boolean nameWave = true;
+		/** HUD editor: one layout for every island. */
+		public boolean hudOneLayout = true;
+		/** Widgets that keep their own place on each island. */
+		public java.util.Set<String> hudIslandOnly = new java.util.HashSet<>();
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;
 		public String lastNetworth = "";

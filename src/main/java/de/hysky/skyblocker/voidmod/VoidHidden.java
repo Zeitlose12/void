@@ -61,7 +61,7 @@ public final class VoidHidden {
 		return false;
 	}
 
-	/** Switches the hidden on/off features off once at start, so their code stays idle. */
+	/** Switches the hidden features and every switch in the left-out categories off at start, so their code stays idle. */
 	@Init
 	public static void init() {
 		ClientLifecycleEvents.CLIENT_STARTED.register(_ -> switchOff());
@@ -75,6 +75,19 @@ public final class VoidHidden {
 					boolean groupHidden = hidden(group.name());
 					for (Option<?> option : group.options()) {
 						if (!(groupHidden || hidden(option.name())) || option.type() != Boolean.class) continue;
+						@SuppressWarnings("unchecked")
+						Option<Boolean> b = (Option<Boolean>) option;
+						if (Boolean.TRUE.equals(b.binding().get())) {
+							b.binding().set(false);
+							changed = true;
+						}
+					}
+				}
+			}
+			for (ConfigCategory category : SkyblockerConfigManager.voidExcludedCategories()) {
+				for (OptionGroup group : category.groups()) {
+					for (Option<?> option : group.options()) {
+						if (option.type() != Boolean.class) continue;
 						@SuppressWarnings("unchecked")
 						Option<Boolean> b = (Option<Boolean>) option;
 						if (Boolean.TRUE.equals(b.binding().get())) {
