@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 
 import com.mojang.authlib.GameProfile;
 import org.joml.Matrix3x2fStack;
+import org.jspecify.annotations.Nullable;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -65,14 +66,34 @@ public final class VoidTitle {
 		}).bounds(width / 2 - 100, top - 24, 200, 20).build();
 		Screens.getWidgets(screen).add(join);
 
-		GameProfile profile = client.getGameProfile();
-		PlayerSkinWidget skin = new PlayerSkinWidget(70, 120, client.getEntityModels(), client.getSkinManager().createLookup(profile, false));
-		skin.setPosition(width - 90, height - 140);
-		Screens.getWidgets(screen).add(skin);
+		skinScreen = null;
+		tryAddSkin(client, screen);
+	}
+
+	/** The title screen that already shows the skin. */
+	private static @Nullable Screen skinScreen;
+	private static int skinRetry;
+
+	/**
+	 * Adds the 3D skin. At game start the title screen opens before the player models are loaded,
+	 * then this fails quietly and is tried again on a later frame (it used to crash the game).
+	 */
+	private static void tryAddSkin(Minecraft client, Screen screen) {
+		if (skinScreen == screen) return;
+		try {
+			GameProfile profile = client.getGameProfile();
+			PlayerSkinWidget skin = new PlayerSkinWidget(70, 120, client.getEntityModels(), client.getSkinManager().createLookup(profile, false));
+			skin.setPosition(screen.width - 90, screen.height - 140);
+			Screens.getWidgets(screen).add(skin);
+			skinScreen = screen;
+		} catch (RuntimeException _) {
+			// models not loaded yet - next frame
+		}
 	}
 
 	private static void draw(Screen screen, GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
+		if (skinScreen != screen && ++skinRetry % 20 == 0) tryAddSkin(mc, screen);
 		Font font = mc.font;
 		VoidSettings.Data d = VoidSettings.get();
 		String name = mc.getUser().getName();
