@@ -60,7 +60,7 @@ public class VoidSpotlightScreen extends Screen {
 	private record Hit(int ax, int ay, int bx, int by, Runnable action) {}
 
 	public VoidSpotlightScreen(@Nullable Screen parent) {
-		super(Component.literal("Void · Suche"));
+		super(Component.literal("Demon · Suche"));
 		this.parent = parent;
 	}
 

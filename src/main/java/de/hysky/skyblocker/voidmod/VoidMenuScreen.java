@@ -61,7 +61,7 @@ public class VoidMenuScreen extends Screen {
 	private record Hit(int ax, int ay, int bx, int by, Runnable action) {}
 
 	public VoidMenuScreen(@Nullable Screen parent) {
-		super(Component.literal("Void"));
+		super(Component.literal("Demon"));
 		this.parent = parent;
 		this.categories = SkyblockerConfigManager.voidCategories();
 	}
@@ -99,7 +99,7 @@ public class VoidMenuScreen extends Screen {
 		hits.clear();
 
 		// sidebar
-		g.text(this.font, Component.literal("◆ Void").withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 12, Glass.TEXT, false);
+		g.text(this.font, Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 12, Glass.TEXT, false);
 		int sy = y0 + 32;
 		for (int i = 0; i < categories.size(); i++) {
 			final int index = i;
@@ -119,7 +119,7 @@ public class VoidMenuScreen extends Screen {
 		// bottom of sidebar: drop cards, HUD editor, classic menu
 		int by = y1 - 86;
 		VoidSettings.Data vs = VoidSettings.get();
-		sideButton(g, mouseX, mouseY, by - 20, "AH/Bazaar: " + (vs.voidLayout ? "Void" : "Skyblocker"), () -> {
+		sideButton(g, mouseX, mouseY, by - 20, "AH/Bazaar: " + (vs.voidLayout ? "Demon" : "Skyblocker"), () -> {
 			vs.voidLayout = !vs.voidLayout;
 			VoidSettings.save();
 		});

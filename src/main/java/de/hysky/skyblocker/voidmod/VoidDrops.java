@@ -62,7 +62,7 @@ public final class VoidDrops {
 		try {
 			if (Files.exists(FILE)) d = GSON.fromJson(Files.readString(FILE, StandardCharsets.UTF_8), Data.class);
 		} catch (Exception e) {
-			LOGGER.warn("[Void] Could not read void_drops.json, using defaults", e);
+			LOGGER.warn("[Demon] Could not read void_drops.json, using defaults", e);
 		}
 		if (d == null) {
 			d = new Data();
@@ -81,7 +81,7 @@ public final class VoidDrops {
 			Files.createDirectories(FILE.getParent());
 			Files.writeString(FILE, GSON.toJson(data), StandardCharsets.UTF_8);
 		} catch (Exception e) {
-			LOGGER.warn("[Void] Could not save void_drops.json", e);
+			LOGGER.warn("[Demon] Could not save void_drops.json", e);
 		}
 	}
 

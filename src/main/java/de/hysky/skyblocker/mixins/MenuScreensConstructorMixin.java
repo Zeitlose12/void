@@ -67,7 +67,7 @@ public interface MenuScreensConstructorMixin<T extends AbstractContainerMenu> {
 				ci.cancel();
 			}
 
-			// Void: own layout for the Bazaar and Auction House (switch in /myth)
+			// Void: own layout for the Bazaar and Auction House (switch in /demon)
 			case ChestMenu containerScreenHandler when VoidChestScreen.wants(nameLowercase) -> {
 				client.player.containerMenu = containerScreenHandler;
 				client.gui.setScreen(new VoidChestScreen(containerScreenHandler, player.getInventory(), name));

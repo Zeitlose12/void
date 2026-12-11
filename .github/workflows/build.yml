@@ -43,35 +43,38 @@ jobs:
         id: clean
         run: |
           V=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          N=$(echo "$V" | sed -n 's/.*+void\.\([0-9]*\)$/\1/p')
+          N=$(echo "$V" | sed -n 's/.*+demon\.\([0-9]*\)$/\1/p')
           BASE=${V%%+*}
           echo "n=$N" >> "$GITHUB_OUTPUT"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           cd build/libs
-          J=$(ls void-*.jar | grep -v sources | head -1)
-          cp "$J" "Void-$N.jar"
-          sha256sum "Void-$N.jar" > "Void-$N.jar.sha256"
+          J=$(ls demon-*.jar | grep -v sources | head -1)
+          cp "$J" "Demon-$N.jar"
+          sha256sum "Demon-$N.jar" > "Demon-$N.jar.sha256"
           ls -la
       - uses: actions/upload-artifact@v6
         with:
-          name: Void-${{ github.sha }}
+          name: Demon-${{ github.sha }}
           path: build/libs/
       - name: New version?
         id: ver
         run: |
           V=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
+          # Tag without "+": GitHub sorts releases by version, and ignores everything after a "+".
+          T="v${V/+/.}"
+          echo "tag=$T" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$T" >/dev/null; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.publish == 'true'
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
+          tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Void ${{ steps.clean.outputs.n }}
+          name: Demon ${{ steps.clean.outputs.n }}
           prerelease: true
           body: |
-            **Void ${{ steps.clean.outputs.n }}** for Minecraft 26.2 · based on Skyblocker ${{ steps.clean.outputs.base }} (LGPL-3.0)
+            **Demon ${{ steps.clean.outputs.n }}** for Minecraft 26.2 · based on Skyblocker ${{ steps.clean.outputs.base }} (LGPL-3.0)
             Built by GitHub Actions from this source code.
           files: |
-            build/libs/Void-${{ steps.clean.outputs.n }}.jar
-            build/libs/Void-${{ steps.clean.outputs.n }}.jar.sha256
+            build/libs/Demon-${{ steps.clean.outputs.n }}.jar
+            build/libs/Demon-${{ steps.clean.outputs.n }}.jar.sha256

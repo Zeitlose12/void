@@ -235,7 +235,7 @@ public final class VoidHud {
 			}
 			WidgetManager.saveConfig();
 		} catch (Exception e) {
-			LogUtils.getLogger().warn("[Void] Could not copy the HUD layout to the other islands", e);
+			LogUtils.getLogger().warn("[Demon] Could not copy the HUD layout to the other islands", e);
 		}
 	}
 }

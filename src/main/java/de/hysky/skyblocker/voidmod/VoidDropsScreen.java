@@ -39,7 +39,7 @@ public class VoidDropsScreen extends Screen {
 	private int y1;
 
 	public VoidDropsScreen(@Nullable Screen parent) {
-		super(Component.literal("Void · Drop cards"));
+		super(Component.literal("Demon · Drop cards"));
 		this.parent = parent;
 	}
 

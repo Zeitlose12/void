@@ -99,7 +99,7 @@ public final class VoidHidden {
 			}
 			if (changed) SkyblockerConfigManager.voidSave();
 		} catch (Exception e) {
-			com.mojang.logging.LogUtils.getLogger().warn("[Void] Could not switch off hidden features", e);
+			com.mojang.logging.LogUtils.getLogger().warn("[Demon] Could not switch off hidden features", e);
 		}
 	}
 }

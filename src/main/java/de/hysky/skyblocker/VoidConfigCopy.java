@@ -38,7 +38,7 @@ public final class VoidConfigCopy {
 		try {
 			if (!Files.exists(toFile) && Files.isRegularFile(fromFile)) {
 				Files.copy(fromFile, toFile, StandardCopyOption.COPY_ATTRIBUTES);
-				LOGGER.info("[Void] Copied your Skyblocker settings to {}", toFile.getFileName());
+				LOGGER.info("[Demon] Copied your Skyblocker settings to {}", toFile.getFileName());
 			}
 			if (!Files.exists(toDir) && Files.isDirectory(fromDir)) {
 				Files.walkFileTree(fromDir, new SimpleFileVisitor<>() {
@@ -54,10 +54,10 @@ public final class VoidConfigCopy {
 						return FileVisitResult.CONTINUE;
 					}
 				});
-				LOGGER.info("[Void] Copied your Skyblocker data folder to {}", toDir.getFileName());
+				LOGGER.info("[Demon] Copied your Skyblocker data folder to {}", toDir.getFileName());
 			}
 		} catch (IOException e) {
-			LOGGER.error("[Void] Could not copy the Skyblocker config - starting with defaults", e);
+			LOGGER.error("[Demon] Could not copy the Skyblocker config - starting with defaults", e);
 		}
 	}
 }

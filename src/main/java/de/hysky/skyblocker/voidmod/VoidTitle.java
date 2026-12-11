@@ -128,7 +128,7 @@ public final class VoidTitle {
 		StringBuilder info = new StringBuilder();
 		if (d.lastLevel > 0) info.append("SkyBlock Level ").append(d.lastLevel);
 		if (!d.lastNetworth.isEmpty()) info.append(info.isEmpty() ? "" : "   ·   ").append("Purse ").append(d.lastNetworth);
-		if (info.isEmpty()) info.append("◆ Void");
+		if (info.isEmpty()) info.append("◆ Demon");
 		String line = info.toString();
 		int w = font.width(line) + 16;
 		int px = menuCenter - w / 2;

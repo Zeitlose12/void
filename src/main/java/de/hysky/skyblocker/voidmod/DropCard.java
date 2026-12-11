@@ -45,7 +45,7 @@ public final class DropCard {
 	@Init
 	public static void init() {
 		HudElementRegistry.attachElementAfter(VanillaHudElements.TITLE_AND_SUBTITLE, SkyblockerMod.id("void_drop_card"), DropCard::render);
-		// /myth drops (and /skyblocker drops) opens the drop card settings
+		// /demon drops (and /skyblocker drops) opens the drop card settings
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE)
 				.then(ClientCommands.literal("drops").executes(Scheduler.queueOpenScreenCommand(() -> new VoidDropsScreen(null))))));
 	}

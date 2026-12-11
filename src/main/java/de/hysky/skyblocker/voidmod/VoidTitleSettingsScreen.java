@@ -26,7 +26,7 @@ public class VoidTitleSettingsScreen extends Screen {
 	private int y1;
 
 	public VoidTitleSettingsScreen(@Nullable Screen parent) {
-		super(Component.literal("Void · Startbildschirm"));
+		super(Component.literal("Demon · Startbildschirm"));
 		this.parent = parent;
 	}
 
@@ -79,7 +79,7 @@ public class VoidTitleSettingsScreen extends Screen {
 		boolean sbo = VoidNameStyle.sboAvailable();
 		row(g, mouseX, mouseY, y0 + 96, sbo ? "Farben von SBO übernehmen" : "Farben von SBO (SBO nicht gefunden)", d.nameFromSbo && sbo);
 		if (d.nameFromSbo && sbo) {
-			g.text(this.font, Component.literal("Void liest dein gewähltes SBO-Preset – ändern im SBO-Customizer."), x0 + 14, y0 + 118, Glass.TEXT_DIM, false);
+			g.text(this.font, Component.literal("Demon liest dein gewähltes SBO-Preset – ändern im SBO-Customizer."), x0 + 14, y0 + 118, Glass.TEXT_DIM, false);
 			return;
 		}
 		g.text(this.font, Component.literal("Deine Farben (2–5, z. B. #CAB1EB):"), x0 + 14, y0 + 118, Glass.TEXT_DIM, false);

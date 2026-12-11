@@ -52,7 +52,7 @@ public final class VoidSettings {
 		try {
 			if (Files.exists(FILE)) d = GSON.fromJson(Files.readString(FILE, StandardCharsets.UTF_8), Data.class);
 		} catch (Exception e) {
-			LogUtils.getLogger().warn("[Void] Could not read void_settings.json", e);
+			LogUtils.getLogger().warn("[Demon] Could not read void_settings.json", e);
 		}
 		data = d == null ? new Data() : d;
 		return data;
@@ -64,7 +64,7 @@ public final class VoidSettings {
 			Files.createDirectories(FILE.getParent());
 			Files.writeString(FILE, GSON.toJson(data), StandardCharsets.UTF_8);
 		} catch (Exception e) {
-			LogUtils.getLogger().warn("[Void] Could not save void_settings.json", e);
+			LogUtils.getLogger().warn("[Demon] Could not save void_settings.json", e);
 		}
 	}
 }
