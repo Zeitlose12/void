@@ -26,6 +26,8 @@ import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.PositionedWidget;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager;
 import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
+import de.hysky.skyblocker.voidmod.Glass;
+import de.hysky.skyblocker.voidmod.VoidGlassScreens;
 
 class SidePanelWidget extends AbstractContainerWidget {
 	private static final Identifier TEXTURE = SkyblockerMod.id("menu_outer_space");
@@ -78,7 +80,11 @@ class SidePanelWidget extends AbstractContainerWidget {
 				animation = -1f;
 			}
 		}
-		context.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, getX() - 4, getY() - 4 - TOP_MARGIN, getWidth() + 8, getHeight() + 8 + TOP_MARGIN);
+		if (VoidGlassScreens.ENABLED) {
+			Glass.panel(context, getX() - 4, getY() - 4 - TOP_MARGIN, getX() + getWidth() + 4, getY() + getHeight() + 4, 1f);
+		} else {
+			context.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, getX() - 4, getY() - 4 - TOP_MARGIN, getWidth() + 8, getHeight() + 8 + TOP_MARGIN);
+		}
 		context.enableScissor(this.getX(), this.getY(), this.getRight(), this.getBottom());
 
 		for (AbstractWidget clickableWidget : this.optionWidgets) {

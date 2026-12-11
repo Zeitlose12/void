@@ -32,6 +32,8 @@ public final class VoidSettings {
 		public boolean nameWave = true;
 		/** HUD editor: one layout for every island. */
 		public boolean hudOneLayout = true;
+		/** HUD editor: compact mode puts every widget into tidy columns. */
+		public boolean hudCompact = false;
 		/** Widgets that keep their own place on each island. */
 		public java.util.Set<String> hudIslandOnly = new java.util.HashSet<>();
 		/** Last values seen in SkyBlock, shown on the title screen. */

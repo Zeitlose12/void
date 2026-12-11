@@ -2,6 +2,7 @@ package de.hysky.skyblocker.skyblock.tabhud.config;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -601,6 +602,59 @@ public class WidgetsConfigurationScreen extends Screen {
 
 	private void updateBuilderPositions() {
 		layer.builder().updatePositions(getScreenWidth(), getScreenHeight());
+	}
+
+	/** Void: every widget that can be shown on the island being edited, sorted by name. */
+	public List<HudWidget> voidAvailableWidgets() {
+		return WidgetManager.getWidgetsAvailableIn(currentLocation).stream()
+				.sorted(Comparator.comparing(w -> w.getInformation().displayName().getString()))
+				.toList();
+	}
+
+	/** Void: is this widget on the layer being edited? */
+	public boolean voidIsShown(HudWidget widget) {
+		return layer.builder().contains(widget);
+	}
+
+	/** Void: show or hide a widget from the list; new ones appear in the middle of the screen. */
+	public void voidToggle(HudWidget widget) {
+		for (PositionedWidget positioned : List.copyOf(layer.builder().getRendered())) {
+			if (positioned.widget == widget) {
+				if (selectedWidget == positioned) selectedWidget = null;
+				removeWidget(positioned);
+				return;
+			}
+		}
+		layer.editor().add(widget).rule = new PositionRule("screen", PositionRule.Point.DEFAULT, PositionRule.Point.DEFAULT, getScreenWidth() / 2 - 40, getScreenHeight() / 3);
+		updateBuilderPositions();
+	}
+
+	/** Void: compact mode - every shown widget in tidy columns from the top left. */
+	public void voidCompact() {
+		List<PositionedWidget> shown = new ArrayList<>(layer.builder().getRendered());
+		shown.sort(Comparator.comparing(p -> p.widget.getInformation().displayName().getString()));
+		int x = 4;
+		int y = 4;
+		int columnWidth = 0;
+		int maxY = getScreenHeight() - 4;
+		for (PositionedWidget p : shown) {
+			int w = p.widget.getWidth();
+			int h = p.widget.getHeight();
+			if (y + h > maxY && y > 4) {
+				x += columnWidth + 4;
+				y = 4;
+				columnWidth = 0;
+			}
+			p.rule = new PositionRule("screen", PositionRule.Point.DEFAULT, PositionRule.Point.DEFAULT, x, y);
+			y += h + 4;
+			columnWidth = Math.max(columnWidth, w);
+		}
+		updateBuilderPositions();
+	}
+
+	/** Void: is Skyblocker's side panel open on the left (then Void's list hides)? */
+	public boolean voidSidePanelLeft() {
+		return sidePanelWidget != null && sidePanelWidget.isOpen() && !sidePanelWidget.rightSide;
 	}
 
 	/** Void: the selected widget, or null - without the warning {@link #getEditedWidget()} logs. */

@@ -24,6 +24,8 @@ import net.minecraft.util.ARGB;
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager;
 import de.hysky.skyblocker.utils.Location;
+import de.hysky.skyblocker.voidmod.Glass;
+import de.hysky.skyblocker.voidmod.VoidGlassScreens;
 
 class TopBarWidget extends AbstractContainerWidget {
 	private static final Identifier TEXTURE = SkyblockerMod.id("menu_outer_space");
@@ -94,7 +96,11 @@ class TopBarWidget extends AbstractContainerWidget {
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
-		context.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, getX() - 2, getY() - 2, getWidth() + 4, HEIGHT + 2);
+		if (VoidGlassScreens.ENABLED) {
+			Glass.panel(context, getX() - 2, getY() - 2, getX() + getWidth() + 2, getY() + HEIGHT, 1f);
+		} else {
+			context.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, getX() - 2, getY() - 2, getWidth() + 4, HEIGHT + 2);
+		}
 		for (AbstractWidget widget : widgets) {
 			widget.extractRenderState(context, mouseX, mouseY, deltaTicks);
 		}
