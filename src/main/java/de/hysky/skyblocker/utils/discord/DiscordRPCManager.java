@@ -33,6 +33,7 @@ public class DiscordRPCManager {
 	private static long connectedAppId;
 	private static long lastFailLog;
 	private static boolean pipesLogged;
+	private static boolean startLogged;
 
 	@Init
 	public static void init() {
@@ -124,8 +125,17 @@ public class DiscordRPCManager {
 	private static boolean startWithTimeout(long appId) {
 		CompletableFuture<Boolean> attempt = CompletableFuture.supplyAsync(() -> DiscordIPC.start(appId, null), SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
 		try {
-			return attempt.get(5, java.util.concurrent.TimeUnit.SECONDS);
+			boolean ok = attempt.get(5, java.util.concurrent.TimeUnit.SECONDS);
+			if (!ok && !startLogged) {
+				startLogged = true;
+				LOGGER.warn("[Demon] Discord: no connection point could be opened at that moment");
+			}
+			return ok;
 		} catch (java.util.concurrent.TimeoutException _) {
+			if (!startLogged) {
+				startLogged = true;
+				LOGGER.warn("[Demon] Discord: connecting took longer than 5 seconds");
+			}
 			attempt.cancel(true);
 			try {
 				DiscordIPC.stop();
@@ -136,7 +146,11 @@ public class DiscordRPCManager {
 		} catch (InterruptedException _) {
 			Thread.currentThread().interrupt();
 			return false;
-		} catch (java.util.concurrent.ExecutionException _) {
+		} catch (java.util.concurrent.ExecutionException e) {
+			if (!startLogged) {
+				startLogged = true;
+				LOGGER.warn("[Demon] Discord: connecting failed", e.getCause());
+			}
 			return false;
 		}
 	}
