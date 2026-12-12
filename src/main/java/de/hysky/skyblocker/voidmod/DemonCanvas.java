@@ -21,7 +21,14 @@ public final class DemonCanvas {
 	public float scale = 1;
 	public float ox;
 	public float oy;
+	/** Most screen pixels per window unit (keeps a window from getting huge on big screens). */
+	public int maxPixels = 3;
 	private final List<Hit> hits = new ArrayList<>();
+	private final long openedAt = System.currentTimeMillis();
+	private boolean animate = true;
+	private boolean begun;
+	private int scissors;
+	private static boolean loggedFailure;
 
 	private record Hit(int ax, int ay, int bx, int by, Runnable action) {}
 
@@ -35,7 +42,7 @@ public final class DemonCanvas {
 		int gui = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
 		float fit = Math.min((screenW - 12f) / w, (screenH - 12f) / h);
 		float wanted = Math.min(fit, 2f);
-		int pixels = (int) Math.floor(gui * wanted + 1e-4);
+		int pixels = Math.min(maxPixels, (int) Math.floor(gui * wanted + 1e-4));
 		float s = pixels / (float) gui;
 		if (s < 1f) s = Math.min(1f, fit);
 		scale = s;
@@ -43,16 +50,55 @@ public final class DemonCanvas {
 		oy = (screenH - h * scale) / 2f;
 	}
 
+	/** No pop-in animation (e.g. when Hypixel swaps one recipe menu for the next). */
+	public void noAnimation() {
+		animate = false;
+	}
+
 	public void begin(GuiGraphicsExtractor g) {
 		hits.clear();
 		Matrix3x2fStack pose = g.pose();
 		pose.pushMatrix();
-		pose.translate(ox, oy);
-		pose.scale(scale, scale);
+		begun = true;
+		// short, soft pop-in when a window opens (120 ms)
+		float t = animate ? Math.min(1f, (System.currentTimeMillis() - openedAt) / 120f) : 1f;
+		float pop = 0.96f + 0.04f * (1f - (1f - t) * (1f - t));
+		pose.translate(ox + w * scale * (1f - pop) / 2f, oy + h * scale * (1f - pop) / 2f);
+		pose.scale(scale * pop, scale * pop);
 	}
 
 	public void end(GuiGraphicsExtractor g) {
+		if (!begun) return;
 		g.pose().popMatrix();
+		begun = false;
+	}
+
+	public void scissor(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
+		g.enableScissor(x0, y0, x1, y1);
+		scissors++;
+	}
+
+	public void unscissor(GuiGraphicsExtractor g) {
+		if (scissors <= 0) return;
+		g.disableScissor();
+		scissors--;
+	}
+
+	/**
+	 * Draws a Demon window so that an error can never crash the game: on an error the drawing state is
+	 * cleaned up, the error is logged once, and false is returned so the window can close or fall back.
+	 */
+	public boolean safe(GuiGraphicsExtractor g, Runnable body) {
+		try {
+			body.run();
+			return true;
+		} catch (RuntimeException e) {
+			while (scissors > 0) unscissor(g);
+			end(g);
+			if (!loggedFailure) com.mojang.logging.LogUtils.getLogger().warn("[Demon] A Demon window hit an error and was closed instead of crashing", e);
+			loggedFailure = true;
+			return false;
+		}
 	}
 
 	public int x(double screenX) {
@@ -116,6 +162,11 @@ public final class DemonCanvas {
 			out.add(line.toString());
 		}
 		return out;
+	}
+
+	/** A button just wide enough for its text (at least minW); returns its right edge. */
+	public int fitButton(GuiGraphicsExtractor g, Font font, int mx, int my, int x, int y, int minW, int h, String label, boolean accent, Runnable action) {
+		return button(g, font, mx, my, x, y, Math.max(minW, font.width(label) + 14), h, label, accent, action);
 	}
 
 	/** A glass button; returns its right edge. */

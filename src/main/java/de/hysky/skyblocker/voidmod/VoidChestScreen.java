@@ -6,7 +6,7 @@ import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
 
-import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -33,6 +33,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final int SIDE = 120;
 	private static final int ROW = 24;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
+	/** Demon's clean font, sized for this window. */
+	private Font ui = net.minecraft.client.Minecraft.getInstance().font;
+	private boolean failed;
 	private @Nullable ItemStack hovered;
 	private int scroll;
 	/** Left (0) or right (1) mouse button of the click being handled. */
@@ -86,6 +89,16 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		if (failed) return;
+		ui = DemonFont.get(DemonFont.pixels(canvas));
+		if (!canvas.safe(g, () -> draw(g, mouseX, mouseY))) {
+			// never crash the game: show Hypixel's normal menu instead
+			failed = true;
+			if (this.minecraft != null) this.minecraft.execute(this::classic);
+		}
+	}
+
+	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
 		hovered = null;
@@ -96,8 +109,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		g.fill(SIDE, 6, SIDE + 1, H - 6, Glass.argb(0.14f, 0xFFFFFF));
 
 		// title and switch to Hypixel's own look
-		g.text(this.font, Component.literal(DemonCanvas.fit(this.font, this.title.getString(), SIDE - 20)).withStyle(ChatFormatting.BOLD), 12, 12, Glass.TEXT, false);
-		canvas.button(g, this.font, mx, my, W - 80, 8, 70, 16, "⇄ Klassisch", false, this::classic);
+		g.text(this.ui, DemonFont.bold(DemonCanvas.fit(this.ui, this.title.getString(), SIDE - 20), DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, false);
+		canvas.button(g, this.ui, mx, my, W - 80, 8, 70, 16, "⇄ Klassisch", false, this::classic);
 
 		// categories on the left
 		int cy = 32;
@@ -113,7 +126,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				g.fill(6, cy, SIDE - 6, cy + 22, Glass.argb(0.07f, 0xFFFFFF));
 			}
 			g.item(st, 11, cy + 3);
-			g.text(this.font, Component.literal(DemonCanvas.fit(this.font, st.getHoverName().getString(), SIDE - 44)), 31, cy + 7, on ? 0xFF9FE1CB : h ? Glass.TEXT : Glass.TEXT_DIM, false);
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, st.getHoverName().getString(), SIDE - 44)), 31, cy + 7, on ? 0xFF9FE1CB : h ? Glass.TEXT : Glass.TEXT_DIM, false);
 			final int slot = s;
 			canvas.hit(6, cy, SIDE - 6, cy + 22, () -> click(slot, pendingButton));
 			cy += 24;
@@ -128,7 +141,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			if (empty(st) || !isSearch(st)) continue;
 			boolean h = DemonCanvas.over(mx, my, cx0, top, cx1, top + 20);
 			Glass.tile(g, cx0, top, cx1, top + 20, 1f, h);
-			g.text(this.font, Component.literal("⌕ Suchen"), cx0 + 8, top + 6, Glass.TEXT_DIM, false);
+			g.text(this.ui, Component.literal("⌕ Suchen"), cx0 + 8, top + 6, Glass.TEXT_DIM, false);
 			final int slot = s;
 			canvas.hit(cx0, top, cx1, top + 20, () -> click(slot, pendingButton));
 			top += 26;
@@ -146,7 +159,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int visibleRows = Math.max(1, (bottomBar - top - 4) / ROW);
 		int maxScroll = Math.max(0, (content.size() + 1) / 2 - visibleRows);
 		scroll = Math.max(0, Math.min(scroll, maxScroll));
-		g.enableScissor(cx0 - 2, top, cx1 + 2, bottomBar - 2);
+		canvas.scissor(g, cx0 - 2, top, cx1 + 2, bottomBar - 2);
 		for (int i = scroll * 2; i < content.size(); i++) {
 			int r = i / 2 - scroll;
 			if (r >= visibleRows + 1) break;
@@ -160,12 +173,12 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			g.item(st, rx + 3, ry + 2);
 			g.itemDecorations(this.font, st, rx + 3, ry + 2);
 			String price = priceLine(st);
-			int priceW = price.isEmpty() ? 0 : Math.min(76, this.font.width(price));
+			int priceW = price.isEmpty() ? 0 : Math.min(76, this.ui.width(price));
 			int nameW = colW - 30 - (priceW == 0 ? 0 : priceW + 6);
-			g.text(this.font, clip(st.getHoverName(), nameW), rx + 24, ry + 7, -1, false);
+			g.text(this.ui, clip(st.getHoverName(), nameW), rx + 24, ry + 7, -1, false);
 			if (!price.isEmpty()) {
-				String p = DemonCanvas.fit(this.font, price, 76);
-				g.text(this.font, Component.literal(p), rx + colW - 5 - this.font.width(p), ry + 7, Glass.GOLD, false);
+				String p = DemonCanvas.fit(this.ui, price, 76);
+				g.text(this.ui, Component.literal(p), rx + colW - 5 - this.ui.width(p), ry + 7, Glass.GOLD, false);
 			}
 			if (h) hovered = st;
 			if (visible) {
@@ -173,8 +186,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				canvas.hit(rx, ry, rx + colW, ry + ROW - 3, () -> click(slot, pendingButton));
 			}
 		}
-		g.disableScissor();
-		if (content.isEmpty()) g.centeredText(this.font, Component.literal("Lädt…"), (cx0 + cx1) / 2, top + 20, Glass.TEXT_DIM);
+		canvas.unscissor(g);
+		if (content.isEmpty()) g.centeredText(this.ui, Component.literal("Lädt…"), (cx0 + cx1) / 2, top + 20, Glass.TEXT_DIM);
 
 		// bottom bar: everything else from Hypixel's last row (sell, orders, history, settings, pages, close…)
 		g.fill(SIDE + 6, bottomBar, W - 6, bottomBar + 1, Glass.argb(0.14f, 0xFFFFFF));
@@ -183,12 +196,12 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			ItemStack st = item(s);
 			if (empty(st) || isSearch(st)) continue;
 			String name = st.getHoverName().getString();
-			int w = Math.min(104, this.font.width(name) + 26);
+			int w = Math.min(104, this.ui.width(name) + 26);
 			if (bx + w > cx1) break;
 			boolean h = DemonCanvas.over(mx, my, bx, bottomBar + 8, bx + w, bottomBar + 28);
 			Glass.tile(g, bx, bottomBar + 8, bx + w, bottomBar + 28, 1f, h);
 			g.item(st, bx + 2, bottomBar + 10);
-			g.text(this.font, Component.literal(DemonCanvas.fit(this.font, name, w - 24)), bx + 20, bottomBar + 14, Glass.TEXT, false);
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, w - 24)), bx + 20, bottomBar + 14, Glass.TEXT, false);
 			if (h) hovered = st;
 			final int slot = s;
 			canvas.hit(bx, bottomBar + 8, bx + w, bottomBar + 28, () -> click(slot, pendingButton));
@@ -213,8 +226,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	private Component clip(Component name, int width) {
-		if (this.font.width(name) <= width) return name;
-		return Component.literal(DemonCanvas.fit(this.font, name.getString(), width)).withStyle(name.getStyle());
+		if (this.ui.width(name) <= width) return name;
+		return Component.literal(DemonCanvas.fit(this.ui, name.getString(), width)).withStyle(name.getStyle());
 	}
 
 	private void click(int slot, int button) {

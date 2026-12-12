@@ -24,16 +24,21 @@ public final class Glass {
 		g.fill(x0 + 1, y0, x1 - 1, y1, argb(0.62f * alpha, 0x12141E));
 		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb(0.62f * alpha, 0x12141E));
 		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb(0.62f * alpha, 0x12141E));
-		rim(g, x0, y0, x1, y1, 0.22f * alpha);
-		g.fill(x0 + 3, y0 + 1, x1 - 3, y0 + 2, argb(0.18f * alpha, 0xFFFFFF));
+		rim(g, x0, y0, x1, y1, 0.16f * alpha);
 	}
 
-	/** A tile inside a panel (cards, rows, buttons). */
+	/** A tile inside a panel (cards, rows, buttons): a flat fill, a thin line only on hover. */
 	public static void tile(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, float alpha, boolean hover) {
-		g.fill(x0 + 1, y0, x1 - 1, y1, argb((hover ? 0.16f : 0.08f) * alpha, 0xFFFFFF));
-		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb((hover ? 0.16f : 0.08f) * alpha, 0xFFFFFF));
-		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb((hover ? 0.16f : 0.08f) * alpha, 0xFFFFFF));
-		rim(g, x0, y0, x1, y1, (hover ? 0.3f : 0.14f) * alpha);
+		int c = argb((hover ? 0.12f : 0.06f) * alpha, 0xFFFFFF);
+		g.fill(x0 + 1, y0, x1 - 1, y1, c);
+		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, c);
+		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, c);
+		if (hover) rim(g, x0, y0, x1, y1, 0.16f * alpha);
+	}
+
+	/** A clean 1px divider line. */
+	public static void line(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
+		g.fill(x0, y0, x1, y1, argb(0.08f, 0xFFFFFF));
 	}
 
 	/** A 1px border with cut corners, so the shape reads as rounded. */

@@ -221,8 +221,8 @@ public final class VoidTitle {
 	/** "[544] Name Σ" centred at (cx, y): level in your level colour, name in your gradient, then your emblem. */
 	public static void drawHeader(GuiGraphicsExtractor g, Font font, String name, float cx, float y, float scale, long now) {
 		VoidSettings.Data d = VoidSettings.get();
-		// [544] in your level colour, the name in your gradient, then your emblem - like your name in chat
-		float small = scale / 2f;
+		// [544] in your level colour, the name in your gradient, then your emblem - all the same size
+		float small = scale;
 		String lvl = d.lastLevel > 0 ? String.valueOf(d.lastLevel) : "";
 		float lvlW = lvl.isEmpty() ? 0 : (font.width("[" + lvl + "]") + 4) * small;
 		float nameW = nameWidth(font, name) * scale;
@@ -237,7 +237,7 @@ public final class VoidTitle {
 			int bx = 0;
 			g.text(font, Component.literal("["), bx, 0, 0xFF000000 | d.lastBracketColor, true);
 			bx += font.width("[");
-			g.text(font, Component.literal(lvl), bx, 0, 0xFF000000 | d.lastLevelColor, true);
+			g.text(font, Component.literal(lvl), bx, 0, 0xFF000000 | levelColor(d.lastLevel), true);
 			bx += font.width(lvl);
 			g.text(font, Component.literal("]"), bx, 0, 0xFF000000 | d.lastBracketColor, true);
 			pose.popMatrix();
@@ -253,6 +253,26 @@ public final class VoidTitle {
 		}
 	}
 
+
+	/** Hypixel's SkyBlock level colours: a new colour every 40 levels, dark red from 480 on. */
+	public static int levelColor(int level) {
+		int[] colors = {
+				0xAAAAAA, // 0+ grey
+				0xFFFFFF, // 40+ white
+				0xFFFF55, // 80+ yellow
+				0x55FF55, // 120+ green
+				0x00AA00, // 160+ dark green
+				0x55FFFF, // 200+ aqua
+				0x00AAAA, // 240+ dark aqua
+				0x5555FF, // 280+ blue
+				0xFF55FF, // 320+ pink
+				0xAA00AA, // 360+ purple
+				0xFFAA00, // 400+ gold
+				0xFF5555, // 440+ red
+				0xAA0000 // 480+ dark red
+		};
+		return colors[Math.max(0, Math.min(colors.length - 1, level / 40))];
+	}
 
 	private static int nameWidth(Font font, String name) {
 		boolean bold = VoidNameStyle.current().bold;

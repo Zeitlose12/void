@@ -16,6 +16,9 @@ import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
 public final class DemonSupercraft {
 	private static @Nullable String expected;
 	private static long expectedAt;
+	/** Set when you clicked an ingredient or "Zurück" in Demon's recipe window: Hypixel's next menu keeps the look. */
+	private static long continueAt;
+	private static boolean continued;
 
 	private DemonSupercraft() {}
 
@@ -28,8 +31,27 @@ public final class DemonSupercraft {
 		MessageScheduler.INSTANCE.sendMessageAfterCooldown("/recipe " + skyblockId, true);
 	}
 
-	/** Is this the recipe menu we asked Hypixel for a moment ago? */
+	/** Called right before a click in Demon's recipe window that makes Hypixel open another menu. */
+	public static void continueNext() {
+		continueAt = System.currentTimeMillis();
+	}
+
+	/** True once for a window opened as the follow-up of a click (no pop-in animation then). */
+	public static boolean takeContinued() {
+		boolean c = continued;
+		continued = false;
+		return c;
+	}
+
+	/** Is this the recipe menu we asked Hypixel for a moment ago (or the follow-up of a click in it)? */
 	public static boolean wants(String titleLowercase) {
+		boolean shop = titleLowercase.contains("bazaar") || titleLowercase.contains("auction");
+		if (continueAt != 0 && System.currentTimeMillis() - continueAt < 4000 && !shop) {
+			continueAt = 0;
+			continued = true;
+			return true;
+		}
+		continueAt = 0;
 		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
 		if (!titleLowercase.trim().equals(expected)) return false;
 		expected = null;

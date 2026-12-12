@@ -24,6 +24,10 @@ import de.hysky.skyblocker.utils.scheduler.Scheduler;
  */
 public final class DemonStatus {
 	private static boolean shown;
+	private static long joinedAt;
+	/** Checks every 5 s; only if something is still missing after 3 minutes is there a warning. */
+	private static final int CHECK_TICKS = 5 * 20;
+	private static final long GIVE_UP_MS = 3 * 60 * 1000;
 
 	private DemonStatus() {}
 
@@ -33,8 +37,9 @@ public final class DemonStatus {
 			muteSkyblockerUpdates();
 			if (shown) return;
 			shown = true;
+			joinedAt = System.currentTimeMillis();
 			// a few seconds later, after Hypixel's own join messages
-			Scheduler.INSTANCE.schedule(DemonStatus::report, 5 * 20);
+			Scheduler.INSTANCE.schedule(DemonStatus::report, CHECK_TICKS);
 		});
 	}
 
@@ -53,11 +58,17 @@ public final class DemonStatus {
 		if (NEURepoManager.isLoading() || !ItemRepository.filesImported()) missing.add("Item-Datenbank");
 		if (TooltipInfoType.BAZAAR.getData() == null) missing.add("Bazaar-Preise");
 		if (TooltipInfoType.LOWEST_BINS.getData() == null) missing.add("AH-Preise");
+		long waited = System.currentTimeMillis() - joinedAt;
+		if (!missing.isEmpty() && waited < GIVE_UP_MS) {
+			// still loading in the background - look again in 5 s, no message yet
+			Scheduler.INSTANCE.schedule(DemonStatus::report, CHECK_TICKS);
+			return;
+		}
 		MutableComponent line = Component.literal("◆ Demon ").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD);
 		if (missing.isEmpty()) {
 			line.append(Component.literal("✔ Alles geladen – Einstellungen, Item-Locks, Item-Datenbank und Preise sind bereit.").withStyle(ChatFormatting.GREEN));
 		} else {
-			line.append(Component.literal("⚠ Noch nicht geladen: " + String.join(", ", missing) + ". Der Rest läuft – kommt meist von allein nach.").withStyle(ChatFormatting.GOLD));
+			line.append(Component.literal("⚠ Nach 3 Minuten immer noch nicht geladen: " + String.join(", ", missing) + ". Bitte latest.log prüfen.").withStyle(ChatFormatting.GOLD));
 		}
 		mc.player.sendSystemMessage(line);
 	}

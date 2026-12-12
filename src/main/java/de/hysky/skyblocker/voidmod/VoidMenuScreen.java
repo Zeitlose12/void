@@ -21,6 +21,8 @@ import net.azureaaron.dandelion.api.controllers.FloatController;
 import net.azureaaron.dandelion.api.controllers.IntegerController;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -41,15 +43,15 @@ import de.hysky.skyblocker.utils.Utils;
  * Skyblocker's classic menu (Settings → "Klassisches Menü").
  */
 public class VoidMenuScreen extends Screen {
-	private static final int W = 520;
-	private static final int H = 300;
-	private static final int SIDE = 118;
+	private static final int W = 440;
+	private static final int H = 264;
+	private static final int SIDE = 100;
 	private static final int MAIN_L = SIDE + 8;
-	private static final int MAIN_R = 372;
+	private static final int MAIN_R = 302;
 	private static final int DETAIL_L = MAIN_R + 8;
 	private static final int DETAIL_R = W - 8;
-	private static final int CARD_H = 30;
-	private static final int ROW = 17;
+	private static final int CARD_H = 26;
+	private static final int ROW = 15;
 	private static final int SETTINGS = -1;
 	private static final int GLFW_ESCAPE = 256;
 	private static final int GLFW_BACKSPACE = 259;
@@ -68,6 +70,9 @@ public class VoidMenuScreen extends Screen {
 	private @Nullable KeyMapping listeningKey;
 	private @Nullable DemonColorPicker picker;
 	private boolean dirty;
+	private boolean failed;
+	/** Demon's clean font, sized for this window. */
+	private Font ui;
 
 	/** One feature: a group of options (or a single loose option) with its main switch. */
 	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<?>> options) {}
@@ -75,6 +80,8 @@ public class VoidMenuScreen extends Screen {
 	public VoidMenuScreen(@Nullable Screen parent) {
 		super(Component.literal("Demon"));
 		this.parent = parent;
+		this.ui = Minecraft.getInstance().font;
+		canvas.maxPixels = 3;
 		for (ConfigCategory c : SkyblockerConfigManager.voidCategories()) {
 			String name = c.name().getString().toLowerCase(Locale.ROOT);
 			if (name.equals("misc") || name.equals("miscellaneous")) continue;
@@ -85,6 +92,7 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	protected void init() {
 		canvas.layout(this.width, this.height);
+		ui = DemonFont.get(DemonFont.pixels(canvas));
 	}
 
 	// ---- cards -------------------------------------------------------------------------------------------
@@ -150,53 +158,68 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(g, mouseX, mouseY, delta);
+		ui = DemonFont.get(DemonFont.pixels(canvas));
+		if (failed) return;
+		if (!canvas.safe(g, () -> draw(g, mouseX, mouseY)) && this.minecraft != null) {
+			// never crash the game: close the menu and say so
+			failed = true;
+			selected = null;
+			picker = null;
+			this.minecraft.execute(() -> this.minecraft.gui.setScreen(this.parent));
+			if (this.minecraft.player != null) {
+				this.minecraft.player.sendSystemMessage(Component.literal("◆ Demon: Im Menü ist ein Fehler aufgetreten – Fenster geschlossen statt Absturz.").withStyle(ChatFormatting.RED));
+			}
+		}
+	}
+
+	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
 		canvas.begin(g);
 		Glass.panel(g, 0, 0, W, H, 1f);
-		g.fill(1, 1, SIDE, H - 1, Glass.argb(0.05f, 0xFFFFFF));
-		g.fill(SIDE, 6, SIDE + 1, H - 6, Glass.argb(0.14f, 0xFFFFFF));
+		g.fill(1, 1, SIDE, H - 1, Glass.argb(0.04f, 0xFFFFFF));
+		Glass.line(g, SIDE, 1, SIDE + 1, H - 1);
 		sidebar(g, mx, my);
 		if (page == SETTINGS && query.isEmpty()) {
 			settings(g, mx, my);
 		} else {
-			g.fill(MAIN_R + 3, 6, MAIN_R + 4, H - 6, Glass.argb(0.10f, 0xFFFFFF));
+			Glass.line(g, MAIN_R + 3, 1, MAIN_R + 4, H - 1);
 			main(g, mx, my);
 			detail(g, mx, my);
 		}
-		if (picker != null) picker.draw(g, this.font, canvas, mx, my, DETAIL_R - DemonColorPicker.W, H - DemonColorPicker.H - 8);
+		if (picker != null) picker.draw(g, this.ui, canvas, mx, my, DETAIL_R - DemonColorPicker.W, H - DemonColorPicker.H - 8);
 		canvas.end(g);
 	}
 
 	private void sidebar(GuiGraphicsExtractor g, int mx, int my) {
-		g.text(this.font, Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD), 12, 12, Glass.TEXT, false);
+		g.text(this.ui, DemonFont.bold("◆ Demon", DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, false);
 		int y = 32;
 		for (int i = 0; i < categories.size(); i++) {
 			final int index = i;
 			navItem(g, mx, my, y, categories.get(i).name().getString(), page == i && query.isEmpty(), () -> openPage(index));
-			y += 19;
+			y += 16;
 		}
-		int by = H - 64;
+		int by = H - 54;
 		navItem(g, mx, my, by, "▦ HUD bearbeiten", false, () -> {
 			// edit the island you are on (Hub when you are not in SkyBlock)
 			Location here = Utils.getLocation();
 			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
 			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
 		});
-		navItem(g, mx, my, by + 19, "✦ Drop-Karten", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
-		navItem(g, mx, my, by + 38, "⚙ Einstellungen", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
+		navItem(g, mx, my, by + 16, "✦ Drop-Karten", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
+		navItem(g, mx, my, by + 32, "⚙ Einstellungen", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
 	}
 
 	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, Runnable action) {
-		boolean hover = DemonCanvas.over(mx, my, 6, y, SIDE - 6, y + 17);
+		boolean hover = DemonCanvas.over(mx, my, 6, y, SIDE - 6, y + 14);
 		if (active) {
-			g.fill(6, y, SIDE - 6, y + 17, Glass.argb(0.16f, 0x5DCAA5));
-			g.fill(6, y, 8, y + 17, Glass.ACCENT);
+			g.fill(6, y, SIDE - 6, y + 14, Glass.argb(0.14f, 0x5DCAA5));
+			g.fill(6, y, 7, y + 14, Glass.ACCENT);
 		} else if (hover) {
-			g.fill(6, y, SIDE - 6, y + 17, Glass.argb(0.07f, 0xFFFFFF));
+			g.fill(6, y, SIDE - 6, y + 14, Glass.argb(0.06f, 0xFFFFFF));
 		}
-		g.text(this.font, Component.literal(DemonCanvas.fit(this.font, label, SIDE - 26)), 13, y + 5, active ? 0xFF9FE1CB : hover ? Glass.TEXT : Glass.TEXT_DIM, false);
-		canvas.hit(6, y, SIDE - 6, y + 17, action);
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, label, SIDE - 24)), 12, y + 3, active ? 0xFF9FE1CB : hover ? Glass.TEXT : Glass.TEXT_DIM, false);
+		canvas.hit(6, y, SIDE - 6, y + 14, action);
 	}
 
 	private void openPage(int index) {
@@ -215,14 +238,14 @@ public class VoidMenuScreen extends Screen {
 		Glass.tile(g, MAIN_L, 8, MAIN_R, 24, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, MAIN_L, 8, MAIN_R, 24, 0.6f);
 		String shown = query.isEmpty() && !searchFocused ? "⌕ Feature suchen" : "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-		g.text(this.font, Component.literal(shown), MAIN_L + 6, 12, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, false);
+		g.text(this.ui, Component.literal(shown), MAIN_L + 6, 12, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, false);
 		canvas.hit(MAIN_L, 8, MAIN_R, 24, () -> searchFocused = true);
 
 		int top = 30;
 		int bottom = H - 6;
 		int colW = (MAIN_R - MAIN_L - 6) / 2;
 		List<Card> cards = visibleCards();
-		g.enableScissor(MAIN_L - 2, top, MAIN_R + 2, bottom);
+		canvas.scissor(g, MAIN_L - 2, top, MAIN_R + 2, bottom);
 		int y = top - mainScroll;
 		String lastCat = null;
 		int col = 0;
@@ -230,7 +253,7 @@ public class VoidMenuScreen extends Screen {
 			if (!query.isEmpty() && !card.category.equals(lastCat)) {
 				if (col == 1) y += CARD_H + 6;
 				col = 0;
-				g.text(this.font, Component.literal(card.category), MAIN_L + 2, y + 2, Glass.TEXT_DIM, false);
+				g.text(this.ui, Component.literal(card.category), MAIN_L + 2, y + 2, Glass.TEXT_DIM, false);
 				y += 14;
 				lastCat = card.category;
 			}
@@ -243,8 +266,8 @@ public class VoidMenuScreen extends Screen {
 			}
 		}
 		if (col == 1) y += CARD_H + 6;
-		if (cards.isEmpty()) g.centeredText(this.font, Component.literal("Nichts gefunden"), (MAIN_L + MAIN_R) / 2, top + 24, Glass.TEXT_DIM);
-		g.disableScissor();
+		if (cards.isEmpty()) g.centeredText(this.ui, Component.literal("Nichts gefunden"), (MAIN_L + MAIN_R) / 2, top + 24, Glass.TEXT_DIM);
+		canvas.unscissor(g);
 		mainHeight = y + mainScroll - top;
 	}
 
@@ -255,10 +278,10 @@ public class VoidMenuScreen extends Screen {
 		Glass.tile(g, x, y, x + w, y + CARD_H, 1f, hover || isSelected);
 		if (isSelected) Glass.rim(g, x, y, x + w, y + CARD_H, 0.7f);
 		int textW = w - (card.master != null ? 34 : 18);
-		g.text(this.font, Component.literal(DemonCanvas.fit(this.font, card.title, textW)), x + 7, y + 6, Glass.TEXT, false);
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, card.title, textW)), x + 7, y + 5, Glass.TEXT, false);
 		int extra = card.options.size() - (card.master != null ? 1 : 0);
 		String sub = extra <= 0 ? (card.master != null ? "An / Aus" : "Öffnen") : extra + (extra == 1 ? " Option" : " Optionen");
-		g.text(this.font, Component.literal(sub), x + 7, y + 18, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal(sub), x + 7, y + 15, Glass.TEXT_DIM, false);
 		int clipTop = Math.max(y, top);
 		int clipBottom = Math.min(y + CARD_H, bottom);
 		canvas.hit(x, clipTop, x + w, clipBottom, () -> {
@@ -269,37 +292,37 @@ public class VoidMenuScreen extends Screen {
 		if (card.master != null) {
 			boolean on = Boolean.TRUE.equals(card.master.binding().get());
 			int tx = x + w - 25;
-			Glass.toggle(g, tx, y + 10, on, card.master.modifiable() ? 1f : 0.4f);
+			Glass.toggle(g, tx, y + 8, on, card.master.modifiable() ? 1f : 0.4f);
 			Option<Boolean> master = card.master;
-			if (master.modifiable()) canvas.hit(tx - 3, Math.max(y + 6, top), tx + 21, Math.min(y + 24, bottom), () -> set(master, !on));
+			if (master.modifiable()) canvas.hit(tx - 3, Math.max(y + 4, top), tx + 21, Math.min(y + 22, bottom), () -> set(master, !on));
 		} else {
-			g.text(this.font, Component.literal("›"), x + w - 12, y + 11, Glass.TEXT_DIM, false);
+			g.text(this.ui, Component.literal("›"), x + w - 12, y + 9, Glass.TEXT_DIM, false);
 		}
 	}
 
 	private void detail(GuiGraphicsExtractor g, int mx, int my) {
 		Card card = selected;
 		if (card == null) {
-			List<String> hint = DemonCanvas.wrap(this.font, "Klick auf eine Karte, dann stehen hier alle ihre Optionen.", DETAIL_R - DETAIL_L);
+			List<String> hint = DemonCanvas.wrap(this.ui, "Klick auf eine Karte, dann stehen hier alle ihre Optionen.", DETAIL_R - DETAIL_L);
 			int y = 40;
 			for (String line : hint) {
-				g.text(this.font, Component.literal(line), DETAIL_L, y, Glass.TEXT_DIM, false);
+				g.text(this.ui, Component.literal(line), DETAIL_L, y, Glass.TEXT_DIM, false);
 				y += 11;
 			}
 			return;
 		}
 		int width = DETAIL_R - DETAIL_L;
-		g.enableScissor(DETAIL_L - 2, 6, DETAIL_R + 4, H - 6);
+		canvas.scissor(g, DETAIL_L - 2, 6, DETAIL_R + 4, H - 6);
 		int y = 12 - detailScroll;
-		for (String line : DemonCanvas.wrap(this.font, card.title, width)) {
-			g.text(this.font, Component.literal(line).withStyle(ChatFormatting.BOLD), DETAIL_L, y, Glass.TEXT, false);
+		for (String line : DemonCanvas.wrap(this.ui, card.title, width)) {
+			g.text(this.ui, DemonFont.bold(line, DemonFont.pixels(canvas)), DETAIL_L, y, Glass.TEXT, false);
 			y += 11;
 		}
 		String desc = description(card);
 		if (!desc.isEmpty()) {
 			y += 2;
-			for (String line : DemonCanvas.wrap(this.font, desc, width)) {
-				g.text(this.font, Component.literal(line), DETAIL_L, y, Glass.TEXT_DIM, false);
+			for (String line : DemonCanvas.wrap(this.ui, desc, width)) {
+				g.text(this.ui, Component.literal(line), DETAIL_L, y, Glass.TEXT_DIM, false);
 				y += 10;
 			}
 		}
@@ -308,7 +331,7 @@ public class VoidMenuScreen extends Screen {
 			if (y + ROW > 6 && y < H - 6) row(g, mx, my, o, y);
 			y += ROW;
 		}
-		g.disableScissor();
+		canvas.unscissor(g);
 		detailHeight = y + detailScroll - 12;
 	}
 
@@ -330,23 +353,23 @@ public class VoidMenuScreen extends Screen {
 		int top = Math.max(y, 6);
 		int bottom = Math.min(y + ROW, H - 6);
 		int right = DETAIL_R;
-		Controller<?> controller = o.controller();
+		Controller<?> controller = controllerOf(o);
 		int controlW;
 		if (o instanceof ButtonOption button) {
 			String prompt = button.prompt().getString();
-			controlW = Math.min(70, this.font.width(prompt) + 12);
-			canvas.button(g, this.font, mx, my, right - controlW, y + 1, controlW, ROW - 3, prompt, false, () -> button.action().accept(this));
+			controlW = Math.min(70, this.ui.width(prompt) + 12);
+			canvas.button(g, this.ui, mx, my, right - controlW, y + 1, controlW, ROW - 3, prompt, false, () -> button.action().accept(this));
 		} else if (o instanceof KeyMappingOption km) {
 			KeyMapping key = km.keyMapping();
 			boolean listening = key == listeningKey;
 			String text = listening ? "> Taste <" : key.getTranslatedKeyMessage().getString();
-			controlW = Math.min(64, Math.max(40, this.font.width(text) + 10));
-			canvas.button(g, this.font, mx, my, right - controlW, y + 1, controlW, ROW - 3, text, listening, () -> listeningKey = listening ? null : key);
+			controlW = Math.min(64, Math.max(40, this.ui.width(text) + 10));
+			canvas.button(g, this.ui, mx, my, right - controlW, y + 1, controlW, ROW - 3, text, listening, () -> listeningKey = listening ? null : key);
 		} else if (bool(o) != null) {
 			Option<Boolean> b = bool(o);
 			boolean on = Boolean.TRUE.equals(b.binding().get());
 			controlW = 22;
-			Glass.toggle(g, right - 19, y + 3, on, o.modifiable() ? 1f : 0.4f);
+			Glass.toggle(g, right - 19, y + 2, on, o.modifiable() ? 1f : 0.4f);
 			if (o.modifiable()) canvas.hit(right - 22, top, right + 2, bottom, () -> set(b, !on));
 		} else if (controller instanceof EnumController<?>) {
 			controlW = enumControl(g, mx, my, (Option<Enum<?>>) o, right, y);
@@ -368,26 +391,36 @@ public class VoidMenuScreen extends Screen {
 			Object value = o.binding().get();
 			int rgb = value instanceof java.awt.Color c ? c.getRGB() & 0xFFFFFF : 0xFFFFFF;
 			controlW = 22;
-			g.fill(right - 20, y + 3, right, y + 13, 0xFF000000 | rgb);
-			Glass.rim(g, right - 21, y + 2, right + 1, y + 14, 0.6f);
+			g.fill(right - 20, y + 2, right, y + 12, 0xFF000000 | rgb);
+			Glass.rim(g, right - 21, y + 1, right + 1, y + 13, 0.5f);
 			Option<Object> co = (Option<Object>) o;
 			canvas.hit(right - 22, top, right + 2, bottom, () -> picker = new DemonColorPicker(rgb,
 					c -> set(co, new java.awt.Color(c)), () -> picker = null));
 		} else {
 			String label = "Klassisch ›";
-			controlW = this.font.width(label) + 2;
+			controlW = this.ui.width(label) + 2;
 			boolean h = DemonCanvas.over(mx, my, right - controlW, y, right, y + ROW);
-			g.text(this.font, Component.literal(label), right - controlW, y + 4, h ? Glass.ACCENT : Glass.TEXT_DIM, false);
+			g.text(this.ui, Component.literal(label), right - controlW, y + 3, h ? Glass.ACCENT : Glass.TEXT_DIM, false);
 			canvas.hit(right - controlW, top, right, bottom, () -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this, o.name().getString())));
 		}
-		String name = DemonCanvas.fit(this.font, o.name().getString(), DETAIL_R - DETAIL_L - controlW - 6);
-		g.text(this.font, Component.literal(name), DETAIL_L, y + 4, o.modifiable() ? Glass.TEXT : Glass.TEXT_DIM, false);
+		String name = DemonCanvas.fit(this.ui, o.name().getString(), DETAIL_R - DETAIL_L - controlW - 6);
+		g.text(this.ui, Component.literal(name), DETAIL_L, y + 3, o.modifiable() ? Glass.TEXT : Glass.TEXT_DIM, false);
+	}
+
+	/** The option's controller; buttons, key bindings and labels have none (asking them throws). */
+	private static @Nullable Controller<?> controllerOf(Option<?> o) {
+		if (o instanceof ButtonOption || o instanceof KeyMappingOption || o instanceof LabelOption) return null;
+		try {
+			return o.controller();
+		} catch (RuntimeException _) {
+			return null;
+		}
 	}
 
 	private <E extends Enum<?>> int enumControl(GuiGraphicsExtractor g, int mx, int my, Option<E> o, int right, int y) {
 		E value = o.binding().get();
 		String text = value == null ? "-" : value.toString();
-		if (o.controller() instanceof EnumController<?> ec && value != null) {
+		if (controllerOf(o) instanceof EnumController<?> ec && value != null) {
 			try {
 				@SuppressWarnings({"unchecked", "rawtypes"})
 				Object formatted = ((java.util.function.Function) ec.formatter()).apply(value);
@@ -396,8 +429,8 @@ public class VoidMenuScreen extends Screen {
 				// keep the plain name
 			}
 		}
-		int w = Math.min(70, this.font.width(text + " ›") + 10);
-		canvas.button(g, this.font, mx, my, right - w, y + 1, w, ROW - 3, text + " ›", false, () -> {
+		int w = Math.min(70, this.ui.width(text + " ›") + 10);
+		canvas.button(g, this.ui, mx, my, right - w, y + 1, w, ROW - 3, text + " ›", false, () -> {
 			if (value == null) return;
 			Object[] all = value.getClass().getEnumConstants();
 			if (all == null || all.length == 0) return;
@@ -409,13 +442,13 @@ public class VoidMenuScreen extends Screen {
 	}
 
 	private int number(GuiGraphicsExtractor g, int mx, int my, String value, int right, int y, Runnable minus, Runnable plus) {
-		int w = Math.max(28, this.font.width(value) + 8);
+		int w = Math.max(28, this.ui.width(value) + 8);
 		int total = w + 26;
 		int x = right - total;
-		canvas.button(g, this.font, mx, my, x, y + 1, 12, ROW - 3, "−", false, minus);
+		canvas.button(g, this.ui, mx, my, x, y + 1, 12, ROW - 3, "−", false, minus);
 		Glass.tile(g, x + 13, y + 1, x + 13 + w, y + ROW - 2, 1f, false);
-		g.centeredText(this.font, Component.literal(value), x + 13 + w / 2, y + 4, Glass.TEXT);
-		canvas.button(g, this.font, mx, my, right - 12, y + 1, 12, ROW - 3, "+", false, plus);
+		g.centeredText(this.ui, Component.literal(value), x + 13 + w / 2, y + 3, Glass.TEXT);
+		canvas.button(g, this.ui, mx, my, right - 12, y + 1, 12, ROW - 3, "+", false, plus);
 		return total;
 	}
 
@@ -425,25 +458,25 @@ public class VoidMenuScreen extends Screen {
 		VoidSettings.Data d = VoidSettings.get();
 		int l = MAIN_L;
 		int r = DETAIL_R;
-		g.text(this.font, Component.literal("Einstellungen").withStyle(ChatFormatting.BOLD), l, 12, Glass.TEXT, false);
+		g.text(this.ui, DemonFont.bold("Einstellungen", DemonFont.pixels(canvas)), l, 12, Glass.TEXT, false);
 
 		// title screen
 		int y = 30;
-		g.text(this.font, Component.literal("Startbildschirm"), l, y, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal("Startbildschirm"), l, y, Glass.TEXT_DIM, false);
 		y += 12;
 		Glass.tile(g, l, y, r, y + 44, 1f, false);
 		String name = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
-		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.6f, System.currentTimeMillis());
+		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.2f, System.currentTimeMillis());
 		y += 50;
 		y = switchRow(g, mx, my, l, r, y, "Eigener Startbildschirm", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
 
-		g.text(this.font, Component.literal("Farben des Namens"), l + 6, y + 4, Glass.TEXT, false);
+		g.text(this.ui, Component.literal("Farben des Namens"), l + 6, y + 4, Glass.TEXT, false);
 		int sx = r - 6;
-		if (d.nameColors.size() > 2) sx = canvas.button(g, this.font, mx, my, sx - 14, y + 1, 14, 14, "−", false, () -> {
+		if (d.nameColors.size() > 2) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "−", false, () -> {
 			d.nameColors.remove(d.nameColors.size() - 1);
 			saveTitle();
 		}) - 14 - 4;
-		if (d.nameColors.size() < 5) sx = canvas.button(g, this.font, mx, my, sx - 14, y + 1, 14, 14, "+", false, () -> {
+		if (d.nameColors.size() < 5) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "+", false, () -> {
 			d.nameColors.add(d.nameColors.get(d.nameColors.size() - 1));
 			saveTitle();
 		}) - 14 - 4;
@@ -472,17 +505,17 @@ public class VoidMenuScreen extends Screen {
 
 		// layout
 		y += 8;
-		g.text(this.font, Component.literal("Layout"), l, y, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal("Layout"), l, y, Glass.TEXT_DIM, false);
 		y += 12;
 		y = switchRow(g, mx, my, l, r, y, "Auktionshaus und Bazaar im Demon-Look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
 		y += 8;
-		canvas.button(g, this.font, mx, my, l, y, 170, 16, "Klassisches Skyblocker-Menü öffnen", false,
+		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Klassisches Skyblocker-Menü öffnen", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
 	}
 
 	private int switchRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, boolean on, Runnable toggle) {
-		g.text(this.font, Component.literal(label), l + 6, y + 4, Glass.TEXT, false);
-		Glass.toggle(g, r - 24, y + 3, on, 1f);
+		g.text(this.ui, Component.literal(label), l + 6, y + 3, Glass.TEXT, false);
+		Glass.toggle(g, r - 24, y + 2, on, 1f);
 		canvas.hit(r - 27, y, r - 3, y + ROW - 1, () -> {
 			toggle.run();
 			VoidSettings.save();
