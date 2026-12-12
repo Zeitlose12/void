@@ -68,6 +68,7 @@ public class VoidDropsScreen extends Screen {
 	private static List<Entry> index() {
 		if (index != null) return index;
 		boolean ready = ItemRepository.filesImported();
+		if (!ready) return List.of();
 		List<Entry> out = new ArrayList<>();
 		ItemRepository.getItemsStream().forEach(f -> {
 			ItemStack s = f.getStackOrEmpty();
@@ -110,10 +111,14 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	private ItemStack stack(String id) {
-		return stacks.computeIfAbsent(id, k -> {
-			FlexibleItemStack s = ItemRepository.getItemStack(k);
-			return s == null ? ItemStack.EMPTY : s.getStackOrEmpty();
-		});
+		ItemStack cached = stacks.get(id);
+		if (cached != null) return cached;
+		// only keep found items: while the item list is still loading, look again later (icons and ▶ come back)
+		if (!ItemRepository.filesImported()) return ItemStack.EMPTY;
+		FlexibleItemStack f = ItemRepository.getItemStack(id);
+		ItemStack s = f == null ? ItemStack.EMPTY : f.getStackOrEmpty();
+		if (!s.isEmpty()) stacks.put(id, s);
+		return s;
 	}
 
 	@Override
@@ -187,7 +192,9 @@ public class VoidDropsScreen extends Screen {
 		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
 		canvas.hit(12, y, W - 12, y + 18, () -> searchFocused = true);
 
+		boolean wasTidied = tidied;
 		tidy(d);
+		if (!wasTidied && tidied && !query.isBlank()) runSearch();
 		int top = 166;
 		int bottom = H - 10;
 		if (query.trim().length() >= 2) {
@@ -227,10 +234,12 @@ public class VoidDropsScreen extends Screen {
 
 	private List<Entry> dyes() {
 		if (dyes != null) return dyes;
+		// never build the whole item list every frame while it is still loading (that ate the RAM)
+		if (!ItemRepository.filesImported()) return List.of();
 		List<Entry> out = new ArrayList<>();
 		for (Entry e : index()) if (DropCategory.isDye(e.id, e.stack)) out.add(e);
 		out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
-		if (ItemRepository.filesImported()) dyes = out;
+		dyes = out;
 		return out;
 	}
 
@@ -249,7 +258,7 @@ public class VoidDropsScreen extends Screen {
 			if (n > 0 || c.name().equals(tab)) tabs.add(new String[]{c.name(), c.label, String.valueOf(n)});
 		}
 		tabs.add(new String[]{"TROPHY", "Trophy", String.valueOf(DropCategory.trophyIds().size())});
-		tabs.add(new String[]{"DYES", "Dyes", String.valueOf(dyes().size())});
+		tabs.add(new String[]{"DYES", "Dyes", ItemRepository.filesImported() ? String.valueOf(dyes().size()) : "…"});
 		// shrink the padding (and then drop the numbers) if they don't fit in one row
 		int pad = 14;
 		boolean numbers = true;
@@ -289,7 +298,10 @@ public class VoidDropsScreen extends Screen {
 		}
 		// rows: a String is a group header, an Entry a drop
 		List<Object> rows = new ArrayList<>();
-		if (tab.equals("ALL")) {
+		if (tab.equals("ALL") && !tidied) {
+			rows.add("Item list is loading – sorting in a moment…");
+			rows.addAll(d.drops);
+		} else if (tab.equals("ALL")) {
 			List<VoidDrops.Entry> pick = d.drops.stream().filter(e -> DropCategory.byName(e.category) == null).toList();
 			if (!pick.isEmpty()) {
 				rows.add("Pick a category (click the chip)");
