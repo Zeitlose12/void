@@ -79,7 +79,8 @@ public final class DropCard {
 		}
 		current = new Card(stack.copy(), design, price, tierText, tierColor, dye, System.currentTimeMillis());
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) mc.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+		float volume = VoidDrops.get().volume;
+		if (mc.player != null && volume > 0.01f) mc.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, volume, 1f);
 	}
 
 	/** 1.234.567 → "1,2M" like the Light cards. */
@@ -160,6 +161,43 @@ public final class DropCard {
 			pose.popMatrix();
 		}
 		pose.popMatrix();
+	}
+
+	/**
+	 * "ENCHANTMENT_ULTIMATE_CHIMERA_5" -> "Chimera V", "ENCHANTMENT_LOOTING_7" -> "Looting VII" (Hypixel's names, with the
+	 * few ultimates that keep "Ultimate" in their name); null if the id isn't an enchanted book.
+	 */
+	public static @Nullable String enchantName(String id) {
+		if (!id.startsWith("ENCHANTMENT_")) return null;
+		String s = id.substring("ENCHANTMENT_".length());
+		boolean ultimate = s.startsWith("ULTIMATE_");
+		if (ultimate) s = s.substring("ULTIMATE_".length());
+		String level = "";
+		int us = s.lastIndexOf('_');
+		if (us > 0 && s.substring(us + 1).matches("\\d+")) {
+			level = roman(Integer.parseInt(s.substring(us + 1)));
+			s = s.substring(0, us);
+		}
+		String name = switch (s) {
+			case "WISE" -> "Ultimate Wise";
+			case "JERRY" -> "Ultimate Jerry";
+			case "REITERATE" -> "Duplex";
+			default -> {
+				StringBuilder b = new StringBuilder();
+				for (String w : s.toLowerCase(java.util.Locale.ROOT).split("_")) {
+					if (w.isEmpty()) continue;
+					if (!b.isEmpty()) b.append(' ');
+					b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+				}
+				yield b.toString();
+			}
+		};
+		return level.isEmpty() ? name : name + " " + level;
+	}
+
+	public static String roman(int n) {
+		String[] r = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+		return n >= 0 && n < r.length ? r[n] : String.valueOf(n);
 	}
 
 	/** The item's name; for enchanted books the enchantment (first lore line), e.g. "Ultimate Wise V". */

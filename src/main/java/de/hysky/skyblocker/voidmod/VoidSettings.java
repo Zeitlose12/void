@@ -52,7 +52,9 @@ public final class VoidSettings {
 		public boolean discordPurse = false;
 		public boolean discordCycle = true;
 		/** Font of Demon's windows: "inter", "nunito" or "minecraft". */
-		public String font = "inter";
+		public String font = "minecraft";
+		/** Set once Demon switched to the Light-style Minecraft font. */
+		public boolean fontLight = false;
 		/** Widgets with "Frei verschieben" off: they stay put and can't be dragged by accident. */
 		public java.util.Set<String> hudLocked = new java.util.HashSet<>();
 		/** Last values seen in SkyBlock, shown on the title screen. */

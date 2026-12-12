@@ -64,7 +64,7 @@ public final class DemonColorPicker {
 		g.fill(hx - 1, hy - 1, hx + 13, hy + 1, 0xFFFFFFFF);
 		int by = fy + FIELD_H + 6;
 		g.fill(fx, by, fx + 14, by + 12, 0xFF000000 | rgb());
-		g.text(font, Component.literal(String.format(Locale.ROOT, "#%06X", rgb())), fx + 18, by + 2, Glass.TEXT, false);
+		g.text(font, Component.literal(String.format(Locale.ROOT, "#%06X", rgb())), fx + 18, by + 2, Glass.TEXT, true);
 		canvas.button(g, font, mx, my, px + W - 46, by - 1, 40, 14, "Fertig", true, close);
 		canvas.hit(fx, fy, fx + FIELD, fy + FIELD_H, () -> dragging = 1);
 		canvas.hit(hx, fy, hx + 12, fy + FIELD_H, () -> dragging = 2);

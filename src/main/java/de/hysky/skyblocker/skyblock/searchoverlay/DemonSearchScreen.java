@@ -73,7 +73,7 @@ public class DemonSearchScreen extends Screen {
 			case MUSEUM -> "Museum durchsuchen";
 			default -> "Suchen";
 		};
-		g.text(ui, DemonFont.bold(where, px), 12, 12, Glass.TEXT, false);
+		g.text(ui, DemonFont.bold(where, px), 12, 12, Glass.TEXT, true);
 		canvas.button(g, ui, mx, my, W - 26, 8, 16, 16, "✕", false, this::cancel);
 
 		// the search field
@@ -82,10 +82,10 @@ public class DemonSearchScreen extends Screen {
 		Glass.rim(g, 10, fy, W - 10, fy + 20, 0.45f);
 		String text = SearchOverManager.search;
 		int tx = 16 + ui.width("⌕ ");
-		g.text(ui, Component.literal("⌕"), 16, fy + 6, Glass.TEXT_DIM, false);
+		g.text(ui, Component.literal("⌕"), 16, fy + 6, Glass.TEXT_DIM, true);
 		if (allSelected && !text.isEmpty()) g.fill(tx - 1, fy + 4, tx + ui.width(text) + 1, fy + 15, Glass.argb(0.45f, 0x5DCAA5));
 		String shown = text.isEmpty() ? "Tippen zum Suchen – Enter zum Starten" : text + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-		g.text(ui, Component.literal(DemonCanvas.fit(ui, shown, W - 40 - tx)), tx, fy + 6, text.isEmpty() ? Glass.TEXT_DIM : Glass.TEXT, false);
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, shown, W - 40 - tx)), tx, fy + 6, text.isEmpty() ? Glass.TEXT_DIM : Glass.TEXT, true);
 		int y = fy + 26;
 
 		// Auction House only: max pet level and dungeon stars
@@ -94,14 +94,14 @@ public class DemonSearchScreen extends Screen {
 			int pw = ui.width(pet) + 16;
 			boolean ph = DemonCanvas.over(mx, my, 10, y, 10 + pw, y + 16);
 			g.fill(10, y, 10 + pw, y + 16, Glass.argb(ph ? 0.24f : 0.15f, SearchOverManager.maxPetLevel ? 0x5DCAA5 : 0xE24B4A));
-			g.text(ui, Component.literal(pet), 18, y + 4, SearchOverManager.maxPetLevel ? 0xFF9FE1CB : 0xFFF7C1C1, false);
+			g.text(ui, Component.literal(pet), 18, y + 4, SearchOverManager.maxPetLevel ? 0xFF9FE1CB : 0xFFF7C1C1, true);
 			canvas.hit(10, y, 10 + pw, y + 16, () -> SearchOverManager.maxPetLevel = !SearchOverManager.maxPetLevel);
 			String stars = "★ Sterne: " + (SearchOverManager.dungeonStars == 0 ? "alle" : SearchOverManager.dungeonStars);
 			int sw = ui.width(stars) + 16;
 			int sx = 10 + pw + 6;
 			boolean sh = DemonCanvas.over(mx, my, sx, y, sx + sw, y + 16);
 			g.fill(sx, y, sx + sw, y + 16, Glass.argb(sh ? 0.14f : 0.08f, 0xFFFFFF));
-			g.text(ui, Component.literal(stars), sx + 8, y + 4, Glass.TEXT, false);
+			g.text(ui, Component.literal(stars), sx + 8, y + 4, Glass.TEXT, true);
 			canvas.hit(sx, y, sx + sw, y + 16, () -> SearchOverManager.dungeonStars = (SearchOverManager.dungeonStars + 1) % 11);
 			y += 22;
 		}
@@ -122,7 +122,7 @@ public class DemonSearchScreen extends Screen {
 			if (h.isEmpty()) continue;
 			if (!any) {
 				y += 4;
-				g.text(ui, Component.literal("Zuletzt gesucht"), 12, y, Glass.TEXT_DIM, false);
+				g.text(ui, Component.literal("Zuletzt gesucht"), 12, y, Glass.TEXT_DIM, true);
 				y += 12;
 				any = true;
 			}
@@ -154,10 +154,10 @@ public class DemonSearchScreen extends Screen {
 			g.pose().popMatrix();
 			x = 32;
 		} else if (history) {
-			g.text(ui, Component.literal("↺"), 16, y + 5, Glass.TEXT_DIM, false);
+			g.text(ui, Component.literal("↺"), 16, y + 5, Glass.TEXT_DIM, true);
 			x = 30;
 		}
-		g.text(ui, Component.literal(DemonCanvas.fit(ui, text, right - x - 6)), x, y + 5, Glass.TEXT, false);
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, text, right - x - 6)), x, y + 5, Glass.TEXT, true);
 		canvas.hit(10, y, right, y + ROW, action);
 		return h;
 	}
@@ -244,6 +244,8 @@ public class DemonSearchScreen extends Screen {
 	@Override
 	public void onClose() {
 		SearchOverManager.pushSearch();
-		super.onClose();
+		// keep a small window open until Hypixel shows the results (no turning around with the mouse meanwhile)
+		if (this.minecraft != null) this.minecraft.gui.setScreen(new de.hysky.skyblocker.voidmod.DemonWaitScreen("Suche läuft"));
+		else super.onClose();
 	}
 }

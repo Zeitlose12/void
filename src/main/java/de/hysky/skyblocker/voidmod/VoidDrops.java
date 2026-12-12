@@ -51,6 +51,8 @@ public final class VoidDrops {
 		public String trophyDesign = DropDesign.TROPHY.name();
 		/** Seconds a card stays on screen. */
 		public float seconds = 4.5f;
+		/** Sound volume of a drop card, 0 (off) to 1. */
+		public float volume = 1f;
 		public List<Entry> drops = new ArrayList<>();
 	}
 

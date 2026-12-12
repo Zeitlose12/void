@@ -36,14 +36,22 @@ import net.minecraft.world.item.component.ItemLore;
  * "Sell Instantly", "Sell Inventory Now" and "Sell Sacks Now" need a second click (a local safety net only).
  */
 public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
-	private static final int W = 470;
-	private static final int H = 300;
-	private static final int SIDE = 124;
-	private static final int TILE_H = 24;
+	private static final int HEADER = 28;
+	private static final int SIDE = 106;
+	private static final int TILE_H = 23;
 	private static final int ARM_MS = 3000;
 	private static final Pattern PAGE = Pattern.compile("\\((\\d+)/(\\d+)\\)");
 	private static final Pattern PAGE_LORE = Pattern.compile("page (\\d+)", Pattern.CASE_INSENSITIVE);
-	private final DemonCanvas canvas = new DemonCanvas(W, H);
+	private final DemonCanvas canvas = new DemonCanvas(440, 280);
+	/** Window size for the current layout (big for lists, small for a few buttons). */
+	private int winW = 440;
+	private int winH = 280;
+	/** Categories of the last Demon window, kept on screen while Hypixel fills the next menu (no jumping). */
+	private static final List<int[]> LAST_CAT_SLOTS = new ArrayList<>();
+	private static final List<ItemStack> LAST_CATS = new ArrayList<>();
+	/** The category you just clicked: lit up right away, until Hypixel's menu shows it. */
+	private static String pendingCategory = "";
+	private static long pendingAt;
 	/** Demon's clean font, sized for this window. */
 	private Font ui = Minecraft.getInstance().font;
 	private boolean failed;
@@ -69,7 +77,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (t.contains("bazaar")) kind = "Bazaar";
 		else if (t.contains("auction")) kind = "Auction";
 		// Hypixel swaps menus on every click: no pop-in when one Demon window follows another
-		if (Minecraft.getInstance().gui.screen() instanceof VoidChestScreen) canvas.noAnimation();
+		net.minecraft.client.gui.screens.Screen before = Minecraft.getInstance().gui.screen();
+		if (before instanceof VoidChestScreen || before instanceof DemonWaitScreen) canvas.noAnimation();
 	}
 
 	/** Bazaar and Auction House menus that get Demon's layout (and any menu opened from one of them). */
@@ -82,7 +91,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			return true;
 		}
 		// a menu opened by a click in a Demon window (Bazaar sub pages, item pages, amount, price, confirm…)
-		return Minecraft.getInstance().gui.screen() instanceof VoidChestScreen;
+		net.minecraft.client.gui.screens.Screen now = Minecraft.getInstance().gui.screen();
+		return now instanceof VoidChestScreen || now instanceof DemonWaitScreen;
 	}
 
 	/** The title the search uses to know where you search: Bazaar sub pages count as Bazaar. */
@@ -155,7 +165,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	/** Buttons that belong in the side or bottom bar, wherever Hypixel put them. */
 	private static boolean isAction(String n) {
-		return n.equals("go back") || n.equals("close") || n.equals("price history") || n.startsWith("manage ") || n.startsWith("sell inventory")
+		return n.equals("go back") || n.equals("close") || n.contains("price history") || n.equals("view graphs") || n.contains("auction stats") || n.equals("manage bids") || n.startsWith("manage ") || n.startsWith("sell inventory")
 				|| n.startsWith("sell sacks") || n.contains("settings") || n.equals("view bids") || n.equals("bazaar history") || n.equals("reset settings");
 	}
 
@@ -232,18 +242,71 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 	}
 
+	private boolean anyItem() {
+		for (int i = 0; i < rows() * 9; i++) {
+			if (!this.menu.getSlot(i).getItem().isEmpty()) return true;
+		}
+		return false;
+	}
+
+	/** Bazaar item page: Buy/Sell Instantly, Buy Order, Sell Offer. */
+	private boolean itemPage(Layout l) {
+		boolean buy = false;
+		boolean sell = false;
+		for (int s : l.content) {
+			String n = name(item(s));
+			if (n.startsWith("buy instantly")) buy = true;
+			if (n.startsWith("sell instantly")) sell = true;
+		}
+		return buy && sell;
+	}
+
 	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		showingLast = waiting();
 		if (!showingLast) remember();
 		if (armedSlot >= 0 && System.currentTimeMillis() - armedAt > ARM_MS) armedSlot = -1;
-		int mx = canvas.x(mouseX);
-		int my = canvas.y(mouseY);
 		hovered = null;
 		Layout l = new Layout();
+		boolean item = !l.browser() && itemPage(l);
+		// window size like the previews: lists big, an item page medium, a few buttons small
+		int nw;
+		int nh;
+		if (l.browser()) {
+			nw = 440;
+			nh = 280;
+		} else if (item) {
+			nw = 360;
+			nh = 220;
+		} else if (l.content.size() <= 3) {
+			nw = 290;
+			nh = 150;
+		} else if (l.content.size() <= 8) {
+			nw = 360;
+			nh = 230;
+		} else {
+			nw = 420;
+			nh = 260;
+		}
+		if (nw != winW || nh != winH) {
+			winW = nw;
+			winH = nh;
+			canvas.resize(nw, nh);
+			canvas.layout(this.width, this.height);
+		}
+		int mx = canvas.x(mouseX);
+		int my = canvas.y(mouseY);
 		canvas.begin(g);
-		Glass.panel(g, 0, 0, W, H, 1f);
+		Glass.panel(g, 0, 0, winW, winH, 1f);
+		header(g, mx, my, l);
+		if (!showingLast && !anyItem()) {
+			// Hypixel hasn't sent the items yet: just the empty window, no "nothing found" flash
+			canvas.end(g);
+			return;
+		}
 		if (l.browser()) browser(g, mx, my, l);
+		else if (item) itemPage(g, mx, my, l);
 		else choices(g, mx, my, l);
+		bottomBar(g, mx, my, l);
 		canvas.end(g);
 		if (hovered != null) g.setTooltipForNextFrame(this.font, hovered, mouseX, mouseY);
 	}
@@ -252,112 +315,136 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		return DemonFont.pixels(canvas);
 	}
 
-	/** Title and the two buttons on the right of the title bar. */
-	private void titleBar(GuiGraphicsExtractor g, int mx, int my, int x, int maxW) {
-		int close = W - 24;
-		canvas.button(g, ui, mx, my, close, 8, 16, 16, "✕", false, this::onClose);
-		int classicW = ui.width("⇄ Klassisch") + 14;
-		canvas.button(g, ui, mx, my, close - 4 - classicW, 8, classicW, 16, "⇄ Klassisch", false, this::classic);
-		String t = this.title.getString().replace("➜", "›");
-		g.text(ui, DemonFont.bold(DemonCanvas.fit(ui, t, Math.min(maxW, close - 12 - classicW - x)), px()), x, 12, Glass.TEXT, false);
+	/** "Bazaar" / "Auktionshaus" in the accent colour, then where you are; ✕ and Klassisch on the right. */
+	private void header(GuiGraphicsExtractor g, int mx, int my, Layout l) {
+		g.fill(1, 1, winW - 1, HEADER, Glass.argb(0.05f, 0xFFFFFF));
+		Glass.line(g, 1, HEADER, winW - 1, HEADER + 1);
+		String raw = this.title.getString();
+		String low = raw.toLowerCase(Locale.ENGLISH);
+		String head;
+		String sub;
+		if (low.contains("co-op auction house")) {
+			head = "Co-op-Auktionshaus";
+			sub = "";
+		} else if (low.contains("auction") || kind.equals("Auction") && !low.contains("bazaar")) {
+			head = "Auktionshaus";
+			sub = low.startsWith("auctions: ") ? raw.substring(raw.indexOf(':') + 1).trim() : low.equals("auctions browser") || low.endsWith("auction house") ? "" : raw;
+		} else {
+			head = "Bazaar";
+			sub = raw.replaceFirst("(?i)^bazaar\\s*➜\\s*", "");
+			if (sub.equalsIgnoreCase("bazaar")) sub = "";
+		}
+		sub = sub.replace("➜", "›");
+		Component h = DemonFont.bold(head, px());
+		g.text(ui, h, 10, 10, Glass.ACCENT, true);
+		int close = winW - 24;
+		canvas.button(g, ui, mx, my, close, 6, 16, 16, "✕", false, this::onClose);
+		int classicW = ui.width("⇄ Klassisch") + 12;
+		int classicX = close - 4 - classicW;
+		canvas.button(g, ui, mx, my, classicX, 6, classicW, 16, "⇄ Klassisch", false, this::classic);
+		int right = classicX - 6;
+		// Bazaar: search in the header (the Auction House has it above the items)
+		if (l.search >= 0 && head.equals("Bazaar")) {
+			int sw = Math.min(110, right - (14 + ui.width(h) + 60));
+			if (sw > 50) {
+				int sx = right - sw;
+				boolean sh = DemonCanvas.over(mx, my, sx, 6, right, 22);
+				g.fill(sx, 6, right, 22, Glass.argb(sh ? 0.12f : 0.07f, 0xFFFFFF));
+				g.text(ui, Component.literal("⌕ Suchen"), sx + 6, 10, Glass.TEXT_DIM, true);
+				int slot = l.search;
+				canvas.hit(sx, 6, right, 22, () -> click(slot, 0));
+				right = sx - 6;
+			}
+		}
+		if (!sub.isEmpty()) g.text(ui, Component.literal(DemonCanvas.fit(ui, "› " + sub, right - (16 + ui.width(h)))), 14 + ui.width(h), 10, Glass.TEXT_DIM, true);
 	}
 
 	// ---- browser layout -------------------------------------------------------------------------------
 
 	private void browser(GuiGraphicsExtractor g, int mx, int my, Layout l) {
-		g.fill(1, 1, SIDE, H - 1, Glass.argb(0.04f, 0xFFFFFF));
-		Glass.line(g, SIDE, 1, SIDE + 1, H - 1);
-		g.text(ui, DemonFont.bold(DemonCanvas.fit(ui, this.title.getString().replace("➜", "›"), SIDE - 18), px()), 10, 12, Glass.TEXT, false);
-		int close = W - 24;
-		canvas.button(g, ui, mx, my, close, 8, 16, 16, "✕", false, this::onClose);
-		int classicW = ui.width("⇄ Klassisch") + 14;
-		canvas.button(g, ui, mx, my, close - 4 - classicW, 8, classicW, 16, "⇄ Klassisch", false, this::classic);
+		int bottomEdge = winH - 26;
+		g.fill(1, HEADER + 1, SIDE, bottomEdge, Glass.argb(0.03f, 0xFFFFFF));
+		Glass.line(g, SIDE, HEADER + 1, SIDE + 1, bottomEdge);
 
-		// categories, then the other buttons, on the left
-		int cy = 30;
-		for (int s : l.categories) cy = sideRow(g, mx, my, s, cy, item(s).hasFoil());
-		if (!l.actions.isEmpty()) {
-			cy += 4;
-			Glass.line(g, 8, cy, SIDE - 8, cy + 1);
-			cy += 6;
-			for (int s : l.actions) {
-				if (cy + 18 > H - 6) break;
-				cy = sideRow(g, mx, my, s, cy, false);
+		// categories stay put: while Hypixel fills the new menu, the last list is shown
+		long now = System.currentTimeMillis();
+		if (now - pendingAt > 2000) pendingCategory = "";
+		List<Integer> cats = l.categories;
+		boolean useLast = cats.size() < LAST_CATS.size() && now - openedAt < 1500;
+		if (!useLast && !cats.isEmpty() && !showingLast) {
+			LAST_CATS.clear();
+			LAST_CAT_SLOTS.clear();
+			for (int s : cats) {
+				LAST_CATS.add(item(s));
+				LAST_CAT_SLOTS.add(new int[] {s});
 			}
 		}
+		int cy = HEADER + 8;
+		int count = useLast ? LAST_CATS.size() : cats.size();
+		for (int i = 0; i < count; i++) {
+			ItemStack st = useLast ? LAST_CATS.get(i) : item(cats.get(i));
+			int slot = useLast ? LAST_CAT_SLOTS.get(i)[0] : cats.get(i);
+			String n = st.getHoverName().getString();
+			boolean active = pendingCategory.isEmpty() ? st.hasFoil() : pendingCategory.equals(n);
+			if (!pendingCategory.isEmpty() && st.hasFoil() && pendingCategory.equals(n) && !useLast) pendingCategory = "";
+			cy = categoryRow(g, mx, my, slot, st, cy, active);
+		}
 
-		int x0 = SIDE + 10;
-		int x1 = W - 10;
-		int top = 30;
-		// search: one click opens Hypixel's search (shown as Demon's search window)
-		if (l.search >= 0) {
-			boolean h = DemonCanvas.over(mx, my, x0, top, x1, top + 18);
-			Glass.tile(g, x0, top, x1, top + 18, 1f, h);
-			g.text(ui, Component.literal("⌕ Suchen"), x0 + 8, top + 5, Glass.TEXT_DIM, false);
+		int x0 = SIDE + 8;
+		int x1 = winW - 8;
+		int top = HEADER + 6;
+		// Auction House: search above the items
+		if (l.search >= 0 && !kind.equals("Bazaar")) {
+			boolean h = DemonCanvas.over(mx, my, x0, top, x1, top + 16);
+			g.fill(x0, top, x1, top + 16, Glass.argb(h ? 0.12f : 0.07f, 0xFFFFFF));
+			g.text(ui, Component.literal("⌕ Suchen"), x0 + 6, top + 4, Glass.TEXT_DIM, true);
 			int slot = l.search;
-			canvas.hit(x0, top, x1, top + 18, () -> click(slot, 0));
-			top += 24;
+			canvas.hit(x0, top, x1, top + 16, () -> click(slot, 0));
+			top += 20;
 		}
 		// sort and filters: left click = next choice, right click = previous (like Hypixel)
 		if (!l.chips.isEmpty()) {
 			int cx = x0;
 			for (int s : l.chips) {
 				String label = chipLabel(item(s));
-				int w = Math.min(x1 - cx, ui.width(label) + 16);
+				int w = Math.min(x1 - cx, ui.width(label) + 12);
 				if (w < 30) break;
-				boolean h = DemonCanvas.over(mx, my, cx, top, cx + w, top + 16);
-				g.fill(cx, top, cx + w, top + 16, Glass.argb(h ? 0.24f : 0.16f, 0x5DCAA5));
-				g.text(ui, Component.literal(DemonCanvas.fit(ui, label, w - 12)), cx + 8, top + 4, 0xFF9FE1CB, false);
+				boolean h = DemonCanvas.over(mx, my, cx, top, cx + w, top + 14);
+				g.fill(cx, top, cx + w, top + 14, Glass.argb(h ? 0.16f : 0.10f, 0xFFFFFF));
+				g.text(ui, Component.literal(DemonCanvas.fit(ui, label, w - 10)), cx + 6, top + 3, 0xFFE0E3EA, true);
 				if (h) hovered = item(s);
 				int slot = s;
-				canvas.hit(cx, top, cx + w, top + 16, () -> click(slot, pendingButton));
-				cx += w + 5;
+				canvas.hit(cx, top, cx + w, top + 14, () -> click(slot, pendingButton));
+				cx += w + 4;
 			}
-			top += 22;
+			top += 20;
 		}
-
-		// items left to right, three per row
-		int bottom = H - 30;
-		int cols = 3;
-		int colW = (x1 - x0 - (cols - 1) * 5) / cols;
-		int rowsVisible = Math.max(1, (bottom - top) / (TILE_H + 4));
-		int totalRows = (l.content.size() + cols - 1) / cols;
-		scroll = Math.max(0, Math.min(scroll, Math.max(0, totalRows - rowsVisible)));
-		canvas.scissor(g, x0 - 2, top, x1 + 2, bottom);
-		for (int i = scroll * cols; i < l.content.size(); i++) {
-			int r = i / cols - scroll;
-			if (r >= rowsVisible + 1) break;
-			int tx = x0 + (i % cols) * (colW + 5);
-			int ty = top + r * (TILE_H + 4);
-			itemTile(g, mx, my, l.content.get(i), tx, ty, colW, TILE_H, ty + TILE_H <= bottom);
-		}
-		canvas.unscissor(g);
-		if (l.content.isEmpty()) g.centeredText(ui, Component.literal(showingLast ? "lädt …" : "Keine Einträge"), (x0 + x1) / 2, top + 30, Glass.TEXT_DIM);
-		pager(g, mx, my, l, (x0 + x1) / 2, H - 24);
+		boolean pages = l.prev >= 0 || l.next >= 0 || !pageText(l).isEmpty();
+		int bottom = bottomEdge - (pages ? 24 : 4);
+		grid(g, mx, my, l.content, x0, x1, top, bottom);
+		if (pages) pager(g, mx, my, l, (x0 + x1) / 2, bottomEdge - 20);
 	}
 
-	private int sideRow(GuiGraphicsExtractor g, int mx, int my, int slot, int y, boolean active) {
-		ItemStack st = item(slot);
-		String n = name(st);
-		boolean armed = armedSlot == slot;
-		boolean locked = n.startsWith("sell sacks") && lightLocksSacks();
-		boolean h = DemonCanvas.over(mx, my, 6, y, SIDE - 6, y + 18);
-		if (armed) g.fill(6, y, SIDE - 6, y + 18, Glass.argb(0.35f, 0xE24B4A));
-		else if (active) {
-			g.fill(6, y, SIDE - 6, y + 18, Glass.argb(0.14f, 0x5DCAA5));
-			g.fill(6, y, 7, y + 18, Glass.ACCENT);
-		} else if (h) g.fill(6, y, SIDE - 6, y + 18, Glass.argb(0.06f, 0xFFFFFF));
+	private int categoryRow(GuiGraphicsExtractor g, int mx, int my, int slot, ItemStack st, int y, boolean active) {
+		boolean h = DemonCanvas.over(mx, my, 5, y, SIDE - 5, y + 16);
+		if (active) {
+			g.fill(5, y, SIDE - 5, y + 16, Glass.argb(0.16f, 0x5DCAA5));
+			g.fill(5, y, 6, y + 16, Glass.ACCENT);
+		} else if (h) g.fill(5, y, SIDE - 5, y + 16, Glass.argb(0.07f, 0xFFFFFF));
 		g.pose().pushMatrix();
-		g.pose().translate(10, y + 2);
-		g.pose().scale(0.875f, 0.875f);
+		g.pose().translate(9, y + 2);
+		g.pose().scale(0.75f, 0.75f);
 		g.item(st, 0, 0);
 		g.pose().popMatrix();
-		String label = armed ? "Nochmal klicken" : locked ? "Gesperrt (Light)" : st.getHoverName().getString();
-		int color = armed ? 0xFFF7C1C1 : locked ? 0xFFF09595 : active ? 0xFF9FE1CB : h ? Glass.TEXT : Glass.TEXT_DIM;
-		g.text(ui, Component.literal(DemonCanvas.fit(ui, label, SIDE - 40)), 28, y + 5, color, false);
+		String label = st.getHoverName().getString();
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, label, SIDE - 30)), 24, y + 4, active ? Glass.TEXT : 0xFFC8CCD4, true);
 		if (h) hovered = st;
-		canvas.hit(6, y, SIDE - 6, y + 18, () -> press(slot));
-		return y + 20;
+		canvas.hit(5, y, SIDE - 5, y + 16, () -> {
+			pendingCategory = label;
+			pendingAt = System.currentTimeMillis();
+			press(slot);
+		});
+		return y + 18;
 	}
 
 	/** "Sort: Lowest Price" from a sort/filter button: its name and the choice marked with ▶ in the lore. */
@@ -373,34 +460,51 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		return n;
 	}
 
+	/** Items left to right, three per row (wheel scrolls if there are more). */
+	private void grid(GuiGraphicsExtractor g, int mx, int my, List<Integer> slots, int x0, int x1, int top, int bottom) {
+		int cols = 3;
+		int w = (x1 - x0 - (cols - 1) * 4) / cols;
+		int rowsVisible = Math.max(1, (bottom - top + 3) / (TILE_H + 3));
+		int totalRows = (slots.size() + cols - 1) / cols;
+		scroll = Math.max(0, Math.min(scroll, Math.max(0, totalRows - rowsVisible)));
+		canvas.scissor(g, x0 - 2, top, x1 + 2, bottom);
+		for (int i = scroll * cols; i < slots.size(); i++) {
+			int r = i / cols - scroll;
+			if (r >= rowsVisible + 1) break;
+			int x = x0 + (i % cols) * (w + 4);
+			int y = top + r * (TILE_H + 3);
+			itemTile(g, mx, my, slots.get(i), x, y, w, TILE_H, y + TILE_H <= bottom);
+		}
+		canvas.unscissor(g);
+		if (slots.isEmpty()) g.centeredText(ui, Component.literal(showingLast ? "lädt …" : "Keine Einträge"), (x0 + x1) / 2, top + 30, Glass.TEXT_DIM);
+	}
+
 	private void itemTile(GuiGraphicsExtractor g, int mx, int my, int slot, int x, int y, int w, int h, boolean clickable) {
 		ItemStack st = item(slot);
 		boolean hover = clickable && DemonCanvas.over(mx, my, x, y, x + w, y + h);
-		Glass.tile(g, x, y, x + w, y + h, 1f, hover);
-		g.fill(x + 3, y + 3, x + 21, y + 21, Glass.argb(0.3f, 0x000000));
-		g.item(st, x + 4, y + 4);
-		g.itemDecorations(this.font, st, x + 4, y + 4);
+		g.fill(x, y, x + w, y + h, Glass.argb(hover ? 0.11f : 0.06f, 0xFFFFFF));
+		g.item(st, x + 3, y + (h - 16) / 2);
+		g.itemDecorations(this.font, st, x + 3, y + (h - 16) / 2);
 		String price = priceLine(st);
-		g.text(ui, clip(st.getHoverName(), w - 30), x + 25, price.isEmpty() ? y + 8 : y + 3, -1, false);
-		if (!price.isEmpty()) g.text(ui, Component.literal(DemonCanvas.fit(ui, price, w - 30)), x + 25, y + 13, Glass.GOLD, false);
+		g.text(ui, clip(st.getHoverName(), w - 26), x + 22, price.isEmpty() ? y + (h - 8) / 2 : y + 2, -1, true);
+		if (!price.isEmpty()) g.text(ui, Component.literal(DemonCanvas.fit(ui, price, w - 26)), x + 22, y + 12, 0xFFFFAA00, true);
 		if (hover) hovered = st;
 		if (clickable) canvas.hit(x, y, x + w, y + h, () -> press(slot));
 	}
 
 	private void pager(GuiGraphicsExtractor g, int mx, int my, Layout l, int cx, int y) {
 		String page = pageText(l);
-		if (l.prev < 0 && l.next < 0 && page.isEmpty()) return;
 		int tw = ui.width(page);
-		g.centeredText(ui, Component.literal(page), cx, y + 5, Glass.TEXT_DIM);
-		int pw = ui.width("‹ Zurück") + 14;
-		int nw = ui.width("Weiter ›") + 14;
+		g.centeredText(ui, Component.literal(page), cx, y + 4, 0xFF8A8F9C);
+		int pw = ui.width("‹ Zurück") + 12;
+		int nw = ui.width("Weiter ›") + 12;
 		if (l.prev >= 0) {
 			int slot = l.prev;
-			canvas.button(g, ui, mx, my, cx - tw / 2 - 10 - pw, y, pw, 16, "‹ Zurück", false, () -> click(slot, 0));
+			canvas.button(g, ui, mx, my, cx - tw / 2 - 8 - pw, y, pw, 15, "‹ Zurück", false, () -> click(slot, 0));
 		}
 		if (l.next >= 0) {
 			int slot = l.next;
-			canvas.button(g, ui, mx, my, cx + tw / 2 + 10, y, nw, 16, "Weiter ›", true, () -> click(slot, 0));
+			canvas.button(g, ui, mx, my, cx + tw / 2 + 8, y, nw, 15, "Weiter ›", false, () -> click(slot, 0));
 		}
 	}
 
@@ -426,102 +530,183 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		return -1;
 	}
 
-	// ---- choices layout -------------------------------------------------------------------------------
+	// ---- bottom bar ---------------------------------------------------------------------------------
 
-	private void choices(GuiGraphicsExtractor g, int mx, int my, Layout l) {
-		titleBar(g, mx, my, 12, W - 24);
-		Glass.line(g, 1, 30, W - 1, 31);
-		int x0 = 12;
-		int x1 = W - 12;
-		int top = 40;
-		int bottom = H - 34;
-		if (l.content.isEmpty()) {
-			g.centeredText(ui, Component.literal(showingLast ? "lädt …" : "Keine Einträge"), W / 2, (top + bottom) / 2, Glass.TEXT_DIM);
-		} else if (l.content.size() <= 8) {
-			bigTiles(g, mx, my, l.content, x0, x1, top, bottom);
-		} else {
-			gridTiles(g, mx, my, l.content, x0, x1, top, bottom);
-		}
-		// bottom bar: back, sell inventory, orders, settings… (and pages)
-		Glass.line(g, 1, H - 30, W - 1, H - 29);
-		int bx = x0;
-		int by = H - 24;
-		if (l.prev >= 0 || l.next >= 0) pager(g, mx, my, l, W - 110, by);
-		int limit = l.prev >= 0 || l.next >= 0 ? W - 230 : x1;
+	/** Back, sell inventory, orders, settings, close …: always at the bottom, like the previews. */
+	private void bottomBar(GuiGraphicsExtractor g, int mx, int my, Layout l) {
+		int y = winH - 21;
+		Glass.line(g, 1, winH - 26, winW - 1, winH - 25);
+		int bx = 8;
 		for (int s : l.actions) {
 			ItemStack st = item(s);
 			String n = name(st);
 			boolean armed = armedSlot == s;
 			boolean locked = n.startsWith("sell sacks") && lightLocksSacks();
-			String label = armed ? "Nochmal klicken" : locked ? "Gesperrt (Light)" : st.getHoverName().getString();
-			int w = Math.min(130, ui.width(label) + 30);
-			if (bx + w > limit) break;
-			boolean h = DemonCanvas.over(mx, my, bx, by, bx + w, by + 18);
-			if (armed) g.fill(bx, by, bx + w, by + 18, Glass.argb(0.35f, 0xE24B4A));
-			else Glass.tile(g, bx, by, bx + w, by + 18, 1f, h);
+			String label = armed ? "Nochmal klicken" : locked ? "Gesperrt (Light)" : shortLabel(st);
+			int w = ui.width(label) + 24;
+			if (bx + w > winW - 8) break;
+			boolean h = DemonCanvas.over(mx, my, bx, y, bx + w, y + 16);
+			g.fill(bx, y, bx + w, y + 16, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
 			g.pose().pushMatrix();
-			g.pose().translate(bx + 3, by + 2);
-			g.pose().scale(0.875f, 0.875f);
+			g.pose().translate(bx + 3, y + 2);
+			g.pose().scale(0.75f, 0.75f);
 			g.item(st, 0, 0);
 			g.pose().popMatrix();
-			g.text(ui, Component.literal(DemonCanvas.fit(ui, label, w - 26)), bx + 22, by + 5, armed ? 0xFFF7C1C1 : locked ? 0xFFF09595 : Glass.TEXT, false);
+			g.text(ui, Component.literal(label), bx + 18, y + 4, armed ? 0xFFF7C1C1 : locked ? 0xFFFF8080 : Glass.TEXT, true);
 			if (h) hovered = st;
 			int slot = s;
-			canvas.hit(bx, by, bx + w, by + 18, () -> press(slot));
+			canvas.hit(bx, y, bx + w, y + 16, () -> press(slot));
 			bx += w + 4;
 		}
 	}
 
-	/** Few choices (item page, amounts, prices, confirm): big tiles with their key lines from the lore. */
-	private void bigTiles(GuiGraphicsExtractor g, int mx, int my, List<Integer> slots, int x0, int x1, int top, int bottom) {
-		int cols = slots.size() == 1 ? 1 : 2;
+	/** Short German labels for Hypixel's usual buttons (the tooltip still shows Hypixel's text). */
+	private static String shortLabel(ItemStack st) {
+		String n = name(st);
+		if (n.equals("go back")) return "Zurück";
+		if (n.equals("close")) return "Schließen";
+		if (n.startsWith("sell inventory")) return "Inventar verkaufen";
+		if (n.startsWith("manage orders")) return "Aufträge";
+		if (n.equals("bazaar history")) return "Verlauf";
+		if (n.contains("settings") && !n.startsWith("reset")) return "Einstellungen";
+		if (n.equals("reset settings")) return "Filter zurücksetzen";
+		if (n.contains("price history")) return "Preisverlauf";
+		if (n.equals("view graphs")) return "Graphen";
+		if (n.equals("manage bids")) return "Meine Gebote";
+		if (n.contains("auction stats")) return "Statistik";
+		return st.getHoverName().getString();
+	}
+
+	// ---- item page ----------------------------------------------------------------------------------
+
+	/** A Bazaar item: the item on top, then the four big buttons (like the preview). */
+	private void itemPage(GuiGraphicsExtractor g, int mx, int my, Layout l) {
+		int product = -1;
+		int[] order = {-1, -1, -1, -1};
+		for (int s : l.content) {
+			String n = name(item(s));
+			if (n.startsWith("buy instantly")) order[0] = s;
+			else if (n.startsWith("sell instantly")) order[1] = s;
+			else if (n.startsWith("create buy order")) order[2] = s;
+			else if (n.startsWith("create sell offer")) order[3] = s;
+			else if (product < 0) product = s;
+		}
+		int top = HEADER + 6;
+		if (product >= 0) {
+			ItemStack p = item(product);
+			g.pose().pushMatrix();
+			g.pose().translate(10, top);
+			g.pose().scale(1.25f, 1.25f);
+			g.item(p, 0, 0);
+			g.pose().popMatrix();
+			g.text(ui, p.getHoverName(), 34, top + 2, -1, true);
+			if (DemonCanvas.over(mx, my, 8, top, 30, top + 20)) hovered = p;
+			top += 26;
+		}
+		String[] titles = {"Sofort kaufen", "Sofort verkaufen", "Kaufauftrag erstellen", "Verkaufsangebot erstellen"};
+		int[] tints = {0x5DCAA5, 0xFAC775, 0x5DCAA5, 0xFAC775};
+		int tw = (winW - 24) / 2;
+		int th = Math.min(46, (winH - 30 - top - 6) / 2);
+		for (int i = 0; i < 4; i++) {
+			int slot = order[i];
+			if (slot < 0) continue;
+			ItemStack st = item(slot);
+			int x = 8 + (i % 2) * (tw + 8);
+			int y = top + (i / 2) * (th + 6);
+			boolean hover = DemonCanvas.over(mx, my, x, y, x + tw, y + th);
+			boolean armed = armedSlot == slot;
+			g.fill(x, y, x + tw, y + th, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(hover ? 0.20f : 0.12f, tints[i]));
+			g.item(st, x + 5, y + 5);
+			int titleColor = (tints[i] == 0x5DCAA5) ? 0xFF55FF55 : 0xFFFFFF55;
+			g.text(ui, Component.literal(armed ? "Nochmal klicken zum Verkaufen" : titles[i]), x + 25, y + 6, armed ? 0xFFF7C1C1 : titleColor, true);
+			int ly = y + 18;
+			for (Component line : infoLines(st, 3)) {
+				if (ly + 9 > y + th - 1) break;
+				g.text(ui, clip(german(line), tw - 30), x + 25, ly, 0xFFAAAAAA, true);
+				ly += 10;
+			}
+			if (hover) hovered = st;
+			canvas.hit(x, y, x + tw, y + th, () -> press(slot));
+		}
+	}
+
+	/** Hypixel's usual Bazaar words in German, colours kept. */
+	private static Component german(Component line) {
+		net.minecraft.network.chat.MutableComponent out = Component.empty();
+		line.visit((style, text) -> {
+			String t = text.replace("Price per unit:", "Preis pro Stück:").replace("Stack price:", "Stack:")
+					.replace("Inventory:", "Im Inventar:").replace("None!", "keine").replace("Top Orders:", "Beste Aufträge:")
+					.replace("Top Offers:", "Beste Angebote:").replace(" coins each", " pro Stück").replace(" coins", "")
+					.replace(" in ", " in ").replace(" order", " Auftrag").replace(" offer", " Angebot").replace(" from ", " von ");
+			out.append(Component.literal(t).withStyle(style));
+			return java.util.Optional.empty();
+		}, net.minecraft.network.chat.Style.EMPTY);
+		return out;
+	}
+
+	// ---- choices layout -------------------------------------------------------------------------------
+
+	private void choices(GuiGraphicsExtractor g, int mx, int my, Layout l) {
+		int x0 = 8;
+		int x1 = winW - 8;
+		int top = HEADER + 8;
+		int bottom = winH - 30;
+		boolean pages = l.prev >= 0 || l.next >= 0;
+		if (pages) bottom -= 20;
+		if (l.content.isEmpty()) {
+			g.centeredText(ui, Component.literal(showingLast ? "lädt …" : "Keine Einträge"), winW / 2, (top + bottom) / 2, Glass.TEXT_DIM);
+		} else if (l.content.size() <= 3) {
+			bigTiles(g, mx, my, l.content, x0, x1, top, bottom, true);
+		} else if (l.content.size() <= 8) {
+			bigTiles(g, mx, my, l.content, x0, x1, top, bottom, false);
+		} else {
+			grid(g, mx, my, l.content, x0, x1, top, bottom);
+		}
+		if (pages) pager(g, mx, my, l, winW / 2, bottom + 4);
+	}
+
+	/** Few choices (amounts, prices, confirm, the AH start page): big tiles with their key lines. */
+	private void bigTiles(GuiGraphicsExtractor g, int mx, int my, List<Integer> slots, int x0, int x1, int top, int bottom, boolean column) {
+		int cols = column ? slots.size() : (slots.size() == 1 ? 1 : 2);
 		int rows = (slots.size() + cols - 1) / cols;
-		int tileH = Math.min(62, (bottom - top - (rows - 1) * 6) / rows);
-		int w = cols == 1 ? Math.min(300, x1 - x0) : (x1 - x0 - 6) / 2;
-		int startX = cols == 1 ? (x0 + x1 - w) / 2 : x0;
+		int tileH = Math.min(column ? 70 : 52, (bottom - top - (rows - 1) * 6) / rows);
+		int w = (x1 - x0 - (cols - 1) * 6) / cols;
 		for (int i = 0; i < slots.size(); i++) {
 			int slot = slots.get(i);
 			ItemStack st = item(slot);
 			String n = name(st);
-			int x = startX + (i % cols) * (w + 6);
+			int x = x0 + (i % cols) * (w + 6);
 			int y = top + (i / cols) * (tileH + 6);
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + w, y + tileH);
 			boolean armed = armedSlot == slot;
-			int tint = n.contains("buy") ? 0x5DCAA5 : n.contains("sell") ? 0xFAC775 : n.contains("confirm") ? 0x5DCAA5 : n.contains("cancel") ? 0xE24B4A : 0xFFFFFF;
+			int tint = n.contains("buy") || n.contains("confirm") ? 0x5DCAA5 : n.contains("sell") ? 0xFAC775 : n.contains("cancel") ? 0xE24B4A : 0xFFFFFF;
 			if (armed) g.fill(x, y, x + w, y + tileH, Glass.argb(0.38f, 0xE24B4A));
-			else g.fill(x, y, x + w, y + tileH, Glass.argb(tint == 0xFFFFFF ? (hover ? 0.12f : 0.06f) : (hover ? 0.22f : 0.13f), tint));
-			if (hover && !armed) Glass.rim(g, x, y, x + w, y + tileH, 0.2f);
-			g.fill(x + 6, y + 6, x + 26, y + 26, Glass.argb(0.3f, 0x000000));
-			g.item(st, x + 8, y + 8);
-			g.itemDecorations(this.font, st, x + 8, y + 8);
-			g.text(ui, armed ? Component.literal("Nochmal klicken zum Verkaufen") : clip(st.getHoverName(), w - 40), x + 32, y + 8, armed ? 0xFFF7C1C1 : -1, false);
-			int ly = y + 20;
-			for (Component line : infoLines(st, 3)) {
-				if (ly + 9 > y + tileH - 2) break;
-				g.text(ui, clip(line, w - 40), x + 32, ly, Glass.TEXT_DIM, false);
-				ly += 10;
+			else g.fill(x, y, x + w, y + tileH, Glass.argb(tint == 0xFFFFFF ? (hover ? 0.11f : 0.06f) : (hover ? 0.20f : 0.12f), tint));
+			if (column) {
+				// start page: icon in the middle, name and first info line under it
+				g.pose().pushMatrix();
+				g.pose().translate(x + w / 2f - 10, y + 6);
+				g.pose().scale(1.25f, 1.25f);
+				g.item(st, 0, 0);
+				g.pose().popMatrix();
+				Component name = armed ? Component.literal("Nochmal klicken") : clip(st.getHoverName(), w - 8);
+				g.centeredText(ui, name, x + w / 2, y + 32, armed ? 0xFFF7C1C1 : -1);
+				List<Component> info = infoLines(st, 1);
+				if (!info.isEmpty()) g.centeredText(ui, clip(german(info.getFirst()), w - 8), x + w / 2, y + 44, 0xFFAAAAAA);
+			} else {
+				g.item(st, x + 5, y + 5);
+				g.itemDecorations(this.font, st, x + 5, y + 5);
+				g.text(ui, armed ? Component.literal("Nochmal klicken zum Verkaufen") : clip(st.getHoverName(), w - 30), x + 25, y + 6, armed ? 0xFFF7C1C1 : -1, true);
+				int ly = y + 18;
+				for (Component line : infoLines(st, 3)) {
+					if (ly + 9 > y + tileH - 1) break;
+					g.text(ui, clip(german(line), w - 30), x + 25, ly, 0xFFAAAAAA, true);
+					ly += 10;
+				}
 			}
 			if (hover) hovered = st;
 			canvas.hit(x, y, x + w, y + tileH, () -> press(slot));
 		}
-	}
-
-	/** Many items (a Bazaar sub page): a grid of tiles, left to right. */
-	private void gridTiles(GuiGraphicsExtractor g, int mx, int my, List<Integer> slots, int x0, int x1, int top, int bottom) {
-		int cols = 3;
-		int w = (x1 - x0 - (cols - 1) * 5) / cols;
-		int rowsVisible = Math.max(1, (bottom - top) / (TILE_H + 4));
-		int totalRows = (slots.size() + cols - 1) / cols;
-		scroll = Math.max(0, Math.min(scroll, Math.max(0, totalRows - rowsVisible)));
-		canvas.scissor(g, x0 - 2, top, x1 + 2, bottom);
-		for (int i = scroll * cols; i < slots.size(); i++) {
-			int r = i / cols - scroll;
-			if (r >= rowsVisible + 1) break;
-			int x = x0 + (i % cols) * (w + 5);
-			int y = top + r * (TILE_H + 4);
-			itemTile(g, mx, my, slots.get(i), x, y, w, TILE_H, y + TILE_H <= bottom);
-		}
-		canvas.unscissor(g);
 	}
 
 	/** The lore lines that carry information (prices, amounts, times), not the "Click to …" hints. */

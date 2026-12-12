@@ -29,8 +29,14 @@ public final class DemonFont {
 
 	/** The font picked in the settings ("inter", "nunito" or "minecraft"). */
 	public static String choice() {
-		String c = VoidSettings.get().font;
-		return c == null ? "inter" : c;
+		VoidSettings.Data d = VoidSettings.get();
+		// Demon 15: Minecraft's own font (like Light) is the new default - switch once, then your choice counts
+		if (!d.fontLight) {
+			d.fontLight = true;
+			d.font = "minecraft";
+			VoidSettings.save();
+		}
+		return d.font == null ? "minecraft" : d.font;
 	}
 
 	public static String label(String choice) {

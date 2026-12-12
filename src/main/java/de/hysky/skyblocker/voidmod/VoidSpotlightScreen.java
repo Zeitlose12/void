@@ -106,8 +106,8 @@ public class VoidSpotlightScreen extends Screen {
 		hits.clear();
 		// search bar
 		Glass.panel(g, x0, top, x1(), top + 28, 1f);
-		g.text(this.font, Component.literal("⌕"), x0 + 10, top + 9, Glass.TEXT_DIM, false);
-		g.text(this.font, Component.literal("Strg + K"), x1() - 56, top + 10, Glass.argb(0.4f, 0xFFFFFF), false);
+		g.text(this.font, Component.literal("⌕"), x0 + 10, top + 9, Glass.TEXT_DIM, true);
+		g.text(this.font, Component.literal("Strg + K"), x1() - 56, top + 10, Glass.argb(0.4f, 0xFFFFFF), true);
 		super.extractRenderState(g, mouseX, mouseY, delta);
 
 		int y = top + 34;
@@ -121,10 +121,11 @@ public class VoidSpotlightScreen extends Screen {
 				if (hover) selected = i;
 				if (i == selected) Glass.tile(g, x0 + 4, ry, x1() - 4, ry + 20, 1f, true);
 				g.item(e.stack().getStackOrEmpty(), x0 + 10, ry + 2);
-				g.text(this.font, e.stack().getStackOrEmpty().getHoverName(), x0 + 32, ry + 6, -1, false);
+				net.minecraft.network.chat.Component hn = e.stack().getStackOrEmpty().getHoverName();
+				g.text(this.font, hn.getString().equals(e.name()) ? hn : net.minecraft.network.chat.Component.literal(e.name()).withStyle(hn.getStyle()), x0 + 32, ry + 6, -1, true);
 				if (i == 0 && !e.lower().contains(query.trim().toLowerCase(java.util.Locale.ENGLISH))) {
 					String hint = "Meintest du das?";
-					g.text(this.font, Component.literal(hint), x1() - 12 - this.font.width(hint), ry + 6, Glass.TEXT_DIM, false);
+					g.text(this.font, Component.literal(hint), x1() - 12 - this.font.width(hint), ry + 6, Glass.TEXT_DIM, true);
 				}
 				final VoidSpotlight.Entry pickEntry = e;
 				hits.add(new Hit(x0 + 4, ry, x1() - 4, ry + 20, () -> pick(pickEntry.stack(), true)));
@@ -157,12 +158,12 @@ public class VoidSpotlightScreen extends Screen {
 		pose.scale(1.6f, 1.6f);
 		g.item(s, 0, 0);
 		pose.popMatrix();
-		g.text(this.font, s.getHoverName().copy().withStyle(ChatFormatting.BOLD), x0 + 42, y + 10, -1, false);
+		g.text(this.font, s.getHoverName().copy().withStyle(ChatFormatting.BOLD), x0 + 42, y + 10, -1, true);
 		SkyblockItemRarity rarity = s.getSkyblockRarity();
-		if (rarity != SkyblockItemRarity.UNKNOWN) g.text(this.font, Component.literal(rarity.name), x0 + 42, y + 22, 0xFF000000 | rarity.color, false);
+		if (rarity != SkyblockItemRarity.UNKNOWN) g.text(this.font, Component.literal(rarity.name), x0 + 42, y + 22, 0xFF000000 | rarity.color, true);
 		if (!history.isEmpty()) {
 			boolean bh = hover(mouseX, mouseY, x1() - 60, y + 8, x1() - 8, y + 20);
-			g.text(this.font, Component.literal("‹ Zurück"), x1() - 54, y + 10, bh ? Glass.TEXT : Glass.TEXT_DIM, false);
+			g.text(this.font, Component.literal("‹ Zurück"), x1() - 54, y + 10, bh ? Glass.TEXT : Glass.TEXT_DIM, true);
 			hits.add(new Hit(x1() - 60, y + 8, x1() - 8, y + 20, this::back));
 		}
 
@@ -175,10 +176,10 @@ public class VoidSpotlightScreen extends Screen {
 			int row = i / 2;
 			int px = x0 + 12 + col * (W / 2);
 			int ry = py + row * 20;
-			g.text(this.font, Component.literal(prices.get(i)[0]), px, ry + 2, Glass.TEXT_DIM, false);
-			g.text(this.font, Component.literal(prices.get(i)[1]), px, ry + 11, Glass.GOLD, false);
+			g.text(this.font, Component.literal(prices.get(i)[0]), px, ry + 2, Glass.TEXT_DIM, true);
+			g.text(this.font, Component.literal(prices.get(i)[1]), px, ry + 11, Glass.GOLD, true);
 		}
-		if (prices.isEmpty()) g.text(this.font, Component.literal("Keine Preisdaten"), x0 + 12, py + 4, Glass.TEXT_DIM, false);
+		if (prices.isEmpty()) g.text(this.font, Component.literal("Keine Preisdaten"), x0 + 12, py + 4, Glass.TEXT_DIM, true);
 
 		// tabs: plain text with an underline, spaced out, a line below
 		int ty = py + 64;
@@ -200,7 +201,7 @@ public class VoidSpotlightScreen extends Screen {
 		// recipe
 		int ry = ty + 20;
 		if (list.isEmpty()) {
-			g.text(this.font, Component.literal(showUsages ? "Wird in keinem Rezept verwendet" : "Kein Rezept – wird nicht hergestellt"), x0 + 12, ry + 6, Glass.TEXT_DIM, false);
+			g.text(this.font, Component.literal(showUsages ? "Wird in keinem Rezept verwendet" : "Kein Rezept – wird nicht hergestellt"), x0 + 12, ry + 6, Glass.TEXT_DIM, true);
 			return;
 		}
 		page = Math.max(0, Math.min(page, list.size() - 1));
@@ -212,7 +213,7 @@ public class VoidSpotlightScreen extends Screen {
 		double lmx = (mouseX - ax) / RECIPE_SCALE;
 		double lmy = (mouseY - ry) / RECIPE_SCALE;
 		ScreenPosition arrow = recipe.getArrowLocation(AREA_W, AREA_H);
-		if (arrow != null) g.text(this.font, Component.literal("→"), arrow.x() + 4, arrow.y() + 4, Glass.TEXT_DIM, false);
+		if (arrow != null) g.text(this.font, Component.literal("→"), arrow.x() + 4, arrow.y() + 4, Glass.TEXT_DIM, true);
 		@Nullable ItemStack hovered = null;
 		List<SkyblockRecipe.RecipeSlot> slots = new ArrayList<>(recipe.getInputSlots(AREA_W, AREA_H));
 		int inputs = slots.size();
@@ -269,7 +270,7 @@ public class VoidSpotlightScreen extends Screen {
 	private int tab(GuiGraphicsExtractor g, int mx, int my, int x, int y, String label, boolean on, Runnable action) {
 		int w = this.font.width(label);
 		boolean h = hover(mx, my, x - 3, y - 2, x + w + 3, y + 15);
-		g.text(this.font, Component.literal(label), x, y + 3, on || h ? Glass.TEXT : Glass.TEXT_DIM, false);
+		g.text(this.font, Component.literal(label), x, y + 3, on || h ? Glass.TEXT : Glass.TEXT_DIM, true);
 		if (on) g.fill(x - 2, y + 13, x + w + 2, y + 15, Glass.ACCENT);
 		hits.add(new Hit(x - 3, y - 2, x + w + 3, y + 15, action));
 		return x + w;

@@ -16,13 +16,15 @@ import net.minecraft.network.chat.Component;
  * drawn and clicked in the window's own coordinates (0,0 = top left of the window).
  */
 public final class DemonCanvas {
-	public final int w;
-	public final int h;
+	public int w;
+	public int h;
 	public float scale = 1;
 	public float ox;
 	public float oy;
 	/** Most screen pixels per window unit (keeps a window from getting huge on big screens). */
 	public int maxPixels = 3;
+	/** Largest size relative to Minecraft's GUI scale (1 = exactly Minecraft's size, like Light). */
+	public float maxScale = 1f;
 	private final List<Hit> hits = new ArrayList<>();
 	private final long openedAt = System.currentTimeMillis();
 	private boolean animate = true;
@@ -37,12 +39,20 @@ public final class DemonCanvas {
 		this.h = h;
 	}
 
+	/** A new window size (e.g. a smaller window for a menu with few buttons); call {@link #layout} after. */
+	public void resize(int newW, int newH) {
+		w = newW;
+		h = newH;
+	}
+
 	/** Centre the window on a screen of this (GUI) size and pick the scale. */
 	public void layout(int screenW, int screenH) {
 		int gui = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
 		float fit = Math.min((screenW - 12f) / w, (screenH - 12f) / h);
 		float wanted = Math.min(fit, 2f);
 		int pixels = Math.min(maxPixels, (int) Math.floor(gui * wanted + 1e-4));
+		// like Light: drawn in Minecraft's own GUI size, never blown up
+		pixels = Math.min(pixels, Math.max(1, (int) Math.round(gui * maxScale)));
 		float s = pixels / (float) gui;
 		if (s < 1f) s = Math.min(1f, fit);
 		scale = s;

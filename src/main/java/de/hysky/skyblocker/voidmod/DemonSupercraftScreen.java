@@ -122,9 +122,9 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		canvas.button(g, ui, mx, my, close - 4 - classicW, 8, classicW, 16, "⇄ Klassisch", false, this::classic);
 		int titleW = close - 4 - classicW - 18;
 		Component head = DemonFont.bold("Supercraft", px);
-		g.text(ui, head, 12, 12, Glass.TEXT, false);
+		g.text(ui, head, 12, 12, Glass.TEXT, true);
 		int nameX = 12 + ui.width(head) + 6;
-		g.text(ui, Component.literal(DemonCanvas.fit(ui, this.title.getString(), titleW - (nameX - 12))), nameX, 12, Glass.TEXT_DIM, false);
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, this.title.getString(), titleW - (nameX - 12))), nameX, 12, Glass.TEXT_DIM, true);
 		Glass.line(g, 1, 30, W - 1, 31);
 
 		if (!loaded) {
@@ -144,7 +144,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 			int slot = GRID[i];
 			if (!decoration(item(slot))) canvas.hit(x, y, x + 20, y + 20, () -> open(slot));
 		}
-		g.text(ui, Component.literal("→"), gx + 68, gy + 27, Glass.TEXT_DIM, false);
+		g.text(ui, Component.literal("→"), gx + 68, gy + 27, Glass.TEXT_DIM, true);
 		g.fill(gx + 80, gy + 19, gx + 104, gy + 43, Glass.argb(0.25f, 0xC77DFF));
 		slotItem(g, mx, my, item(RESULT), gx + 84, gy + 23);
 
@@ -152,7 +152,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		int lx = 126;
 		int rx = W - 10;
 		int ly = 38;
-		g.text(ui, Component.literal("Zutaten"), lx, ly, Glass.TEXT_DIM, false);
+		g.text(ui, Component.literal("Zutaten"), lx, ly, Glass.TEXT_DIM, true);
 		ly += 12;
 		int bazaarW = ui.width("Bazaar") + 12;
 		for (Map.Entry<String, IngredientRow> e : ingredients().entrySet()) {
@@ -164,8 +164,8 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 			slotItem(g, mx, my, s.copyWithCount(1), lx + 1, ly + 1);
 			String count = "×" + s.getCount();
 			int countX = rx - bazaarW - 6 - ui.width(count);
-			g.text(ui, Component.literal(DemonCanvas.fit(ui, e.getKey(), countX - (lx + 20) - 4)), lx + 20, ly + 5, Glass.TEXT, false);
-			g.text(ui, Component.literal(count), countX, ly + 5, Glass.GOLD, false);
+			g.text(ui, Component.literal(DemonCanvas.fit(ui, e.getKey(), countX - (lx + 20) - 4)), lx + 20, ly + 5, Glass.TEXT, true);
+			g.text(ui, Component.literal(count), countX, ly + 5, Glass.GOLD, true);
 			canvas.hit(lx, ly, rx - bazaarW - 4, ly + 18, () -> open(slot));
 			String name = e.getKey();
 			canvas.button(g, ui, mx, my, rx - bazaarW - 2, ly + 2, bazaarW, 14, "Bazaar", false,
@@ -184,7 +184,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 				if (text.isBlank()) continue;
 				if (text.toLowerCase(Locale.ENGLISH).contains("missing")) missing = true;
 				if (shown == 5) continue;
-				g.text(ui, line, 12, sy, 0xFFFFFFFF, false);
+				g.text(ui, line, 12, sy, 0xFFFFFFFF, true);
 				sy += 10;
 				shown++;
 			}

@@ -43,6 +43,8 @@ public class VoidDropsScreen extends Screen {
 	private boolean searchFocused;
 	/** Ctrl+A: the whole search text is selected (typing replaces it, Backspace clears it). */
 	private boolean allSelected;
+	/** Item under the mouse (its tooltip is drawn after the window). */
+	private @Nullable ItemStack tooltip;
 	private List<Entry> results = new ArrayList<>();
 	private int scroll;
 
@@ -65,12 +67,17 @@ public class VoidDropsScreen extends Screen {
 		ItemRepository.getItemsStream().forEach(f -> {
 			ItemStack s = f.getStackOrEmpty();
 			if (s.isEmpty()) return;
-			String name = DropCard.displayName(s);
-			boolean book = !name.equals(s.getHoverName().getString());
-			// also the item id ("ENCHANTMENT_ULTIMATE_CHIMERA_1" -> "chimera"), so books are found by their enchant
 			String id = f.getNeuName();
-			String idWords = id.toLowerCase(Locale.ROOT).replace("enchantment_", "").replace("ultimate_", "").replace('_', ' ');
-			out.add(new Entry(id, s, name, name.toLowerCase(Locale.ROOT) + " | " + idWords, book));
+			// books get their enchant's name from the id ("Looting VII"), searchable as "looting 7" too
+			String enchant = DropCard.enchantName(id);
+			boolean book = enchant != null;
+			String name = book ? enchant : DropCard.displayName(s);
+			String search = name.toLowerCase(Locale.ROOT);
+			if (book) {
+				String num = id.substring(id.lastIndexOf('_') + 1);
+				search += " | " + name.toLowerCase(Locale.ROOT).replaceAll(" [ivx]+$", "") + " " + num;
+			}
+			out.add(new Entry(id, s, name, search, book));
 		});
 		// while Skyblocker is still loading its item database, don't keep a half list
 		if (ready) index = out;
@@ -115,12 +122,13 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		tooltip = null;
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
 		VoidDrops.Data d = VoidDrops.get();
 		canvas.begin(g);
 		Glass.panel(g, 0, 0, W, H, 1f);
-		g.text(this.ui, DemonFont.bold("✦ Drop-Karten", DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, false);
+		g.text(this.ui, DemonFont.bold("✦ Drop-Karten", DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
 		canvas.button(g, this.ui, mx, my, W - 24, 8, 16, 16, "✕", false, this::onClose);
 
 		// switches and time
@@ -137,10 +145,26 @@ public class VoidDropsScreen extends Screen {
 		Glass.tile(g, tx - 40, y + 2, tx - 2, y + 18, 1f, false);
 		g.centeredText(this.ui, Component.literal(time), tx - 21, y + 6, Glass.TEXT);
 		canvas.button(g, this.ui, mx, my, tx - 58, y + 2, 16, 16, "−", false, () -> d.seconds = Math.max(2f, d.seconds - 0.5f));
-		g.text(this.ui, Component.literal("Anzeige"), tx - 58 - 4 - this.ui.width("Anzeige"), y + 6, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal("Anzeige"), tx - 58 - 4 - this.ui.width("Anzeige"), y + 6, Glass.TEXT_DIM, true);
+
+		// sound volume
+		y = 56;
+		String vol = Math.round(d.volume * 100) + " %";
+		g.text(this.ui, Component.literal("Lautstärke"), 12, y + 4, Glass.TEXT_DIM, true);
+		int vx = 18 + this.ui.width("Lautstärke");
+		canvas.button(g, this.ui, mx, my, vx, y, 16, 16, "−", false, () -> {
+			d.volume = Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
+			VoidDrops.save();
+		});
+		Glass.tile(g, vx + 18, y, vx + 58, y + 16, 1f, false);
+		g.centeredText(this.ui, Component.literal(d.volume < 0.01f ? "aus" : vol), vx + 38, y + 4, Glass.TEXT);
+		canvas.button(g, this.ui, mx, my, vx + 60, y, 16, 16, "+", false, () -> {
+			d.volume = Math.min(1f, Math.round((d.volume + 0.1f) * 10) / 10f);
+			VoidDrops.save();
+		});
 
 		// search
-		y = 60;
+		y = 78;
 		boolean sh = DemonCanvas.over(mx, my, 12, y, W - 12, y + 18);
 		Glass.tile(g, 12, y, W - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, W - 12, y + 18, 0.6f);
@@ -150,19 +174,20 @@ public class VoidDropsScreen extends Screen {
 			int sx = 18 + this.ui.width("⌕ ");
 			g.fill(sx - 1, y + 3, sx + this.ui.width(query) + 1, y + 14, Glass.argb(0.45f, 0x5DCAA5));
 		}
-		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, false);
+		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
 		canvas.hit(12, y, W - 12, y + 18, () -> searchFocused = true);
 
-		int top = 86;
+		int top = 104;
 		int bottom = H - 10;
 		if (query.trim().length() >= 2) results(g, mx, my, top, bottom);
 		else list(g, mx, my, d, top, bottom);
 		canvas.end(g);
+		if (tooltip != null) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
 		DropCard.draw(g);
 	}
 
 	private void list(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int top, int bottom) {
-		g.text(this.ui, Component.literal("Deine Drops (" + d.drops.size() + ")"), 12, top, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal("Deine Drops (" + d.drops.size() + ")"), 12, top, Glass.TEXT_DIM, true);
 		top += 12;
 		int visible = (bottom - top) / ROW;
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, d.drops.size() - visible)));
@@ -173,8 +198,10 @@ public class VoidDropsScreen extends Screen {
 			Glass.tile(g, 12, ry, W - 12, ry + ROW - 3, 1f, hover);
 			ItemStack s = stack(e.id);
 			g.item(s, 17, ry + 2);
-			String name = s.isEmpty() ? e.id : DropCard.displayName(s);
-			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, W - 200)), 40, ry + 7, Glass.TEXT, false);
+			String enchant = DropCard.enchantName(e.id);
+			String name = enchant != null ? enchant : s.isEmpty() ? e.id : DropCard.displayName(s);
+			if (hover && !s.isEmpty()) tooltip = s;
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, W - 200)), 40, ry + 7, Glass.TEXT, true);
 			DropDesign design = e.design();
 			int chipX = W - 150;
 			boolean ch = DemonCanvas.over(mx, my, chipX, ry + 3, chipX + 80, ry + 18);
@@ -205,11 +232,12 @@ public class VoidDropsScreen extends Screen {
 			boolean hover = DemonCanvas.over(mx, my, 12, ry, W - 12, ry + ROW - 3);
 			Glass.tile(g, 12, ry, W - 12, ry + ROW - 3, 1f, hover);
 			g.item(e.stack, 17, ry + 2);
-			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, e.name, W - 190)), 40, ry + 7, Glass.TEXT, false);
-			if (e.book) g.text(this.ui, Component.literal("Enchant"), W - 150, ry + 7, Glass.TEXT_DIM, false);
+			if (hover) tooltip = e.stack;
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, e.name, W - 190)), 40, ry + 7, Glass.TEXT, true);
+			if (e.book) g.text(this.ui, Component.literal("Enchant"), W - 150, ry + 7, Glass.TEXT_DIM, true);
 			boolean added = VoidDrops.get().drops.stream().anyMatch(x -> x.id.equals(e.id));
 			if (added) {
-				g.text(this.ui, Component.literal("✔ drin"), W - 64, ry + 7, Glass.ACCENT, false);
+				g.text(this.ui, Component.literal("✔ drin"), W - 64, ry + 7, Glass.ACCENT, true);
 			} else {
 				canvas.button(g, this.ui, mx, my, W - 90, ry + 3, 74, 15, "+ hinzufügen", true, () -> {
 					VoidDrops.add(e.id);
@@ -225,14 +253,14 @@ public class VoidDropsScreen extends Screen {
 		int w = 32 + this.ui.width(label) + (design == null ? 0 : this.ui.width(design.label + " ›") + 10);
 		Glass.tile(g, x, y, x + w, y + 20, 1f, DemonCanvas.over(mx, my, x, y, x + w, y + 20));
 		Glass.toggle(g, x + 6, y + 5, on, 1f);
-		g.text(this.ui, Component.literal(label), x + 29, y + 6, Glass.TEXT, false);
+		g.text(this.ui, Component.literal(label), x + 29, y + 6, Glass.TEXT, true);
 		canvas.hit(x, y, x + 29 + this.ui.width(label), y + 20, () -> {
 			toggle.run();
 			VoidDrops.save();
 		});
 		if (design != null && nextDesign != null) {
 			int dx = x + 33 + this.ui.width(label);
-			g.text(this.ui, Component.literal(design.label + " ›"), dx + 2, y + 6, Glass.argb(1f, design.color(System.currentTimeMillis(), 0)), false);
+			g.text(this.ui, Component.literal(design.label + " ›"), dx + 2, y + 6, Glass.argb(1f, design.color(System.currentTimeMillis(), 0)), true);
 			canvas.hit(dx, y, x + w, y + 20, () -> {
 				nextDesign.run();
 				VoidDrops.save();

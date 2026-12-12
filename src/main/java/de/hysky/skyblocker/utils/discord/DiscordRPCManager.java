@@ -87,7 +87,7 @@ public class DiscordRPCManager {
 					if (!DiscordIPC.isConnected()) {
 						connectedAppId = appId;
 						if (DiscordIPC.start(appId, null)) {
-							LOGGER.info("[Skyblocker] Discord RPC connected successfully");
+							LOGGER.info("[Skyblocker] Discord RPC connected successfully ({})", demon ? "Demon app " + appId : "Skyblocker app");
 						} else {
 							if (initialization) {
 								LOGGER.error("[Skyblocker] Discord RPC failed to connect");
@@ -100,7 +100,8 @@ public class DiscordRPCManager {
 					DiscordIPC.stop();
 					LOGGER.info("[Skyblocker] Discord RPC disconnected");
 				} else if (initialization) {
-					LOGGER.info("[Skyblocker] Discord RPC is currently disabled, will not connect");
+					LOGGER.info("[Skyblocker] Discord RPC is currently disabled, will not connect (Demon status on: {}, app id set: {})",
+							de.hysky.skyblocker.voidmod.VoidSettings.get().discordEnabled, de.hysky.skyblocker.voidmod.DemonDiscord.appId() > 0);
 				}
 			}, SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
 		}

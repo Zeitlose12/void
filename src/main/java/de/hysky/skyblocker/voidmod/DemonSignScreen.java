@@ -83,14 +83,14 @@ public class DemonSignScreen extends Screen {
 		int my = canvas.y(mouseY);
 		canvas.begin(g);
 		Glass.panel(g, 0, 0, W, H, 1f);
-		g.text(ui, DemonFont.bold(prompt.isEmpty() ? "Eingeben" : DemonCanvas.fit(ui, prompt, W - 24), DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, false);
+		g.text(ui, DemonFont.bold(prompt.isEmpty() ? "Eingeben" : DemonCanvas.fit(ui, prompt, W - 24), DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
 		int fy = 32;
 		g.fill(10, fy, W - 10, fy + 22, Glass.argb(0.12f, 0xFFFFFF));
 		Glass.rim(g, 10, fy, W - 10, fy + 22, 0.5f);
 		if (allSelected && !text.isEmpty()) g.fill(15, fy + 5, 17 + ui.width(text), fy + 16, Glass.argb(0.45f, 0x5DCAA5));
 		String shown = text + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-		g.text(ui, Component.literal(shown), 16, fy + 7, Glass.TEXT, false);
-		g.text(ui, Component.literal("z. B. 64, 1k oder 2.5m"), 12, fy + 28, Glass.TEXT_DIM, false);
+		g.text(ui, Component.literal(shown), 16, fy + 7, Glass.TEXT, true);
+		g.text(ui, Component.literal("z. B. 64, 1k oder 2.5m"), 12, fy + 28, Glass.TEXT_DIM, true);
 		int by = H - 28;
 		int okW = ui.width("Bestätigen (Enter)") + 16;
 		canvas.button(g, ui, mx, my, W - 10 - okW, by, okW, 18, "Bestätigen (Enter)", true, this::onClose);
@@ -147,6 +147,14 @@ public class DemonSignScreen extends Screen {
 		allSelected = false;
 		if (event.button() == 0) canvas.click(event.x(), event.y());
 		return true;
+	}
+
+	@Override
+	public void onClose() {
+		send();
+		// keep a small window open until Hypixel shows the next menu
+		if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonWaitScreen("Wird gesendet"));
+		else super.onClose();
 	}
 
 	/** Like Minecraft's sign editor: the sign is sent once, when the window goes away. */

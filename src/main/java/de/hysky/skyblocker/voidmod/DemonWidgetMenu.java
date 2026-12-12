@@ -98,40 +98,40 @@ public final class DemonWidgetMenu {
 		g.fill(x + 1, y + 1, x + W - 1, y + h - 1, Glass.argb(0.78f, 0x12141E));
 		Glass.panel(g, x, y, x + W, y + h, 1f);
 		int cy = y + 8;
-		g.text(font, DemonFont.bold(DemonCanvas.fit(font, t.widget.getInformation().displayName().getString(), W - 20), px), x + 10, cy, Glass.TEXT, false);
+		g.text(font, DemonFont.bold(DemonCanvas.fit(font, t.widget.getInformation().displayName().getString(), W - 20), px), x + 10, cy, Glass.TEXT, true);
 		cy += 14;
 
 		int r = x + W - 10;
 		// free to move: stays exactly where you drag it
 		boolean free = isFree(editor, t);
 		boolean canAuto = editor.voidCanBeAuto(t);
-		g.text(font, Component.literal("Frei verschieben"), x + 10, cy + 4, Glass.TEXT, false);
+		g.text(font, Component.literal("Frei verschieben"), x + 10, cy + 4, Glass.TEXT, true);
 		Glass.toggle(g, r - 18, cy + 3, free, 1f);
 		cy += ROW;
 		String hint = free ? "bleibt genau, wo du es hinziehst" : canAuto ? "wird automatisch angeordnet" : "festgesetzt – lässt sich nicht ziehen";
-		g.text(font, Component.literal(hint), x + 10, cy, Glass.TEXT_DIM, false);
+		g.text(font, Component.literal(hint), x + 10, cy, Glass.TEXT_DIM, true);
 		cy += 10;
 
 		// size
-		g.text(font, Component.literal("Größe"), x + 10, cy + 4, Glass.TEXT, false);
+		g.text(font, Component.literal("Größe"), x + 10, cy + 4, Glass.TEXT, true);
 		String pct = Math.round(t.widget.voidScale() * 100) + " %";
 		button(g, font, mx, my, r - 14, cy + 1, 14, "+");
 		g.centeredText(font, Component.literal(pct), r - 36, cy + 4, Glass.TEXT);
 		button(g, font, mx, my, r - 72, cy + 1, 14, "−");
 		cy += ROW;
-		g.text(font, Component.literal("oder Mausrad über dem Widget"), x + 10, cy, Glass.TEXT_DIM, false);
+		g.text(font, Component.literal("oder Mausrad über dem Widget"), x + 10, cy, Glass.TEXT_DIM, true);
 		cy += 10;
 
 		// only on this island
 		boolean only = VoidSettings.get().hudIslandOnly.contains(t.widget.getInternalID());
-		g.text(font, Component.literal("Nur auf dieser Insel"), x + 10, cy + 4, Glass.TEXT, false);
+		g.text(font, Component.literal("Nur auf dieser Insel"), x + 10, cy + 4, Glass.TEXT, true);
 		Glass.toggle(g, r - 18, cy + 3, only, 1f);
 		cy += ROW;
 
 		// the widget's own options (Skyblocker's buttons)
 		if (!options.isEmpty()) {
 			g.fill(x + 8, cy + 2, x + W - 8, cy + 3, Glass.argb(0.12f, 0xFFFFFF));
-			g.text(font, Component.literal("Optionen dieses Widgets"), x + 10, cy + 6, Glass.TEXT_DIM, false);
+			g.text(font, Component.literal("Optionen dieses Widgets"), x + 10, cy + 6, Glass.TEXT_DIM, true);
 			cy += 16;
 			for (AbstractWidget w : options) {
 				w.setPosition(x + 8, cy);
