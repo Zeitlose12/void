@@ -51,6 +51,10 @@ public final class VoidDrops {
 		public String trophyDesign = DropDesign.TROPHY.name();
 		/** Seconds a card stays on screen. */
 		public float seconds = 4.5f;
+		/** Look per kind of drop: "ANIMATION" (slash / slot reel / jump) or "CARD" (the classic card). */
+		public String slayerStyle = "ANIMATION";
+		public String rngStyle = "ANIMATION";
+		public String trophyStyle = "ANIMATION";
 		/** Sound volume of a drop card, 0 (off) to 1. */
 		public float volume = 1f;
 		public List<Entry> drops = new ArrayList<>();

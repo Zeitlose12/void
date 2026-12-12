@@ -27,7 +27,7 @@ import de.hysky.skyblocker.utils.FlexibleItemStack;
  */
 public class VoidDropsScreen extends Screen {
 	private static final int W = 460;
-	private static final int H = 320;
+	private static final int H = 350;
 	private static final int ROW = 24;
 	private static final int GLFW_ESCAPE = 256;
 	private static final int GLFW_BACKSPACE = 259;
@@ -165,8 +165,19 @@ public class VoidDropsScreen extends Screen {
 			VoidDrops.save();
 		});
 
-		// search
+		// look per kind of drop: its own animation or the classic card, each with a test button
 		y = 82;
+		g.text(this.ui, Component.literal("Animation"), 12, y + 4, Glass.TEXT_DIM, true);
+		int ax = 18 + this.ui.width("Animation");
+		ax = styleButton(g, mx, my, ax, y, "Slayer", "Hieb", d.slayerStyle, () -> d.slayerStyle = flip(d.slayerStyle),
+				() -> DropCard.show(sample("JUDGEMENT_CORE"), DropDesign.SLAYER, null));
+		ax = styleButton(g, mx, my, ax, y, "RNG", "Glücksrad", d.rngStyle, () -> d.rngStyle = flip(d.rngStyle),
+				() -> DropCard.show(sample("ULTIMATE_CHIMERA;5"), DropDesign.RNG, null));
+		styleButton(g, mx, my, ax, y, "Trophy", "Sprung", d.trophyStyle, () -> d.trophyStyle = flip(d.trophyStyle),
+				() -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND"));
+
+		// search
+		y = 106;
 		boolean sh = DemonCanvas.over(mx, my, 12, y, W - 12, y + 18);
 		Glass.tile(g, 12, y, W - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, W - 12, y + 18, 0.6f);
@@ -179,7 +190,7 @@ public class VoidDropsScreen extends Screen {
 		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
 		canvas.hit(12, y, W - 12, y + 18, () -> searchFocused = true);
 
-		int top = 110;
+		int top = 134;
 		int bottom = H - 10;
 		if (query.trim().length() >= 2) results(g, mx, my, top, bottom);
 		else list(g, mx, my, d, top, bottom);
@@ -249,6 +260,29 @@ public class VoidDropsScreen extends Screen {
 				});
 			}
 		}
+	}
+
+	private static String flip(String style) {
+		return "CARD".equals(style) ? "ANIMATION" : "CARD";
+	}
+
+	/** An item from the item list for the test buttons (a nether star if it isn't loaded yet). */
+	private static ItemStack sample(String id) {
+		FlexibleItemStack f = ItemRepository.getItemStack(id);
+		ItemStack s = f == null ? ItemStack.EMPTY : f.getStackOrEmpty();
+		return s.isEmpty() ? new ItemStack(net.minecraft.world.item.Items.NETHER_STAR) : s;
+	}
+
+	/** "Slayer: Hieb ▶" – click the name to switch between the animation and the card, ▶ to try it. */
+	private int styleButton(GuiGraphicsExtractor g, int mx, int my, int x, int y, String kind, String anim, String style, Runnable flip, Runnable test) {
+		String label = kind + ": " + ("CARD".equals(style) ? "Karte" : anim);
+		int w = this.ui.width(label) + 12;
+		canvas.button(g, this.ui, mx, my, x, y, w, 16, label, !"CARD".equals(style), () -> {
+			flip.run();
+			VoidDrops.save();
+		});
+		canvas.button(g, this.ui, mx, my, x + w + 2, y, 16, 16, "▶", false, test);
+		return x + w + 24;
 	}
 
 	private int chip(GuiGraphicsExtractor g, int mx, int my, int x, int y, String label, boolean on, @Nullable DropDesign design, Runnable toggle, @Nullable Runnable nextDesign) {

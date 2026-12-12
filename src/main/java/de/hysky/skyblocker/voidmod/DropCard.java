@@ -77,7 +77,9 @@ public final class DropCard {
 			if (dyed != null) dye = dyed.rgb() & 0xFFFFFF;
 			else if (nameColor != null) dye = nameColor.getValue() & 0xFFFFFF;
 		}
-		current = new Card(stack.copy(), design, price, tierText, tierColor, dye, System.currentTimeMillis());
+		ItemStack copy = stack.copy();
+		if (DropAnimations.animated(design)) DropAnimations.prepare(design, copy);
+		current = new Card(copy, design, price, tierText, tierColor, dye, System.currentTimeMillis());
 		Minecraft mc = Minecraft.getInstance();
 		float volume = VoidDrops.get().volume;
 		if (mc.player != null && volume > 0.01f) mc.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, volume, 1f);
@@ -125,6 +127,11 @@ public final class DropCard {
 		alpha *= out;
 		float lift = (1f - out) * 14f;
 		int accent = c.design == DropDesign.DYE ? c.dyeColor : c.design.color(now, 0);
+		// Slayer / RNG / Trophy can use their own animation instead of the card (drop card settings)
+		if (DropAnimations.animated(c.design)) {
+			DropAnimations.draw(g, font, c.stack, c.design, c.price, c.tier, c.tierColor, t, alpha, now);
+			return;
+		}
 
 		Matrix3x2fStack pose = g.pose();
 		float cx = sw / 2f;
@@ -262,7 +269,8 @@ public final class DropCard {
 			g.outline(-i * 2, -i * 2, W + i * 4, H + i * 4, Glass.argb(alpha * pulse * (0.5f - i * 0.1f), accent));
 		}
 		// frame and body
-		g.fill(0, 0, W, H, Glass.argb(alpha, accent));
+		if (c.design == DropDesign.RAINBOW) DropAnimations.frame(g, 0, 0, W, H, 3, c.design, alpha, now);
+		else g.fill(0, 0, W, H, Glass.argb(alpha, accent));
 		int bg = c.design == DropDesign.DYE ? mix(c.dyeColor, 0x05050A, 0.82f) : c.design.background;
 		g.fill(3, 3, W - 3, H - 3, Glass.argb(alpha, bg));
 		g.fill(3, 3, W - 3, 4, Glass.argb(alpha * 0.25f, 0xFFFFFF));

@@ -32,8 +32,8 @@ public enum DropDesign {
 	/** Accent color at a moment in time; only the rainbow design changes over time. */
 	public int color(long ms, int index) {
 		if (this != RAINBOW) return color;
-		float hue = (ms / 1000f * 0.35f + index * 0.07f) % 1f;
-		return Color.HSBtoRGB(hue, 0.65f, 1f) & 0xFFFFFF;
+		float hue = (ms / 1000f * 0.5f + index * 0.07f) % 1f;
+		return Color.HSBtoRGB(hue, 0.8f, 1f) & 0xFFFFFF;
 	}
 
 	public static DropDesign byName(String name, DropDesign fallback) {
