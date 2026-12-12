@@ -916,9 +916,25 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		return "";
 	}
 
+	/** The whole name in its rarity colour (pets: "[Lvl 100]" too), cut to fit. */
 	private Component clip(Component name, int width) {
-		if (ui.width(name) <= width) return name;
-		return Component.literal(DemonCanvas.fit(ui, name.getString(), width)).withStyle(name.getStyle());
+		String text = name.getString();
+		net.minecraft.network.chat.TextColor color = rarityColor(name);
+		String shown = ui.width(text) <= width ? text : DemonCanvas.fit(ui, text, width);
+		return color == null ? Component.literal(shown).withStyle(name.getStyle()) : Component.literal(shown).withStyle(st -> st.withColor(color));
+	}
+
+	/**
+	 * The colour of the last part of the name that has letters: that's the item's own name in its rarity colour
+	 * (skipping a grey "[Lvl 100]" in front and stars behind it).
+	 */
+	private static net.minecraft.network.chat.@Nullable TextColor rarityColor(Component name) {
+		net.minecraft.network.chat.TextColor[] found = new net.minecraft.network.chat.TextColor[1];
+		name.visit((style, text) -> {
+			if (style.getColor() != null && text.chars().anyMatch(Character::isLetter)) found[0] = style.getColor();
+			return java.util.Optional.empty();
+		}, net.minecraft.network.chat.Style.EMPTY);
+		return found[0];
 	}
 
 	// ---- clicks -----------------------------------------------------------------------------------------
