@@ -11,7 +11,8 @@ public enum DropDesign {
 	DYE("Dye", "DYE DROP!", 0x5DCAA5, 0x0B2A22),
 	TROPHY("Trophy", "TROPHY FISH!", 0x85D8FF, 0x0C2030),
 	GOLD("Gold", "CRAZY RARE!", 0xFAC775, 0x2B1A05),
-	RAINBOW("Rainbow", "RARE DROP!", 0xFFFFFF, 0x120E1C);
+	RAINBOW("Rainbow", "RARE DROP!", 0xFFFFFF, 0x120E1C),
+	CRIMSON("Crimson", "INSANE DROP!", 0xFF3030, 0x2A0505);
 
 	public final String label;
 	public final String title;

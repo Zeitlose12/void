@@ -16,8 +16,9 @@ import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
 
 /**
- * The three drop animations besides the card: Slayer = blade slash, RNG = slot reel, Trophy fish = jump out of the
- * water. The real item is always shown big. Pure drawing on your own screen, nothing is sent anywhere.
+ * The drop animations besides the card: Slayer = blade slash, RNG = slot reel, Gold = jackpot, Rainbow = supernova,
+ * Crimson = blood moon, Dye = paint, Trophy fish / frogs = jump out of the water. The real item is always shown big.
+ * Pure drawing on your own screen, nothing is sent anywhere.
  */
 final class DropAnimations {
 	private static final long REEL_MS = 1600;
@@ -31,14 +32,17 @@ final class DropAnimations {
 		return switch (design) {
 			case SLAYER -> !"CARD".equals(d.slayerStyle);
 			case TROPHY -> !"CARD".equals(d.trophyStyle);
-			case RNG, GOLD, RAINBOW -> !"CARD".equals(d.rngStyle);
-			default -> false;
+			case RNG -> !"CARD".equals(d.rngStyle);
+			case GOLD -> !"CARD".equals(d.goldStyle);
+			case RAINBOW -> !"CARD".equals(d.rainbowStyle);
+			case CRIMSON -> !"CARD".equals(d.crimsonStyle);
+			case DYE -> !"CARD".equals(d.dyeStyle);
 		};
 	}
 
 	/** Called once when a drop shows: the slot reel gets some of your other drops to roll past. */
 	static void prepare(DropDesign design, ItemStack target) {
-		if (design == DropDesign.SLAYER || design == DropDesign.TROPHY || design == DropDesign.DYE) return;
+		if (design != DropDesign.RNG) return;
 		List<ItemStack> others = new ArrayList<>();
 		List<VoidDrops.Entry> drops = new ArrayList<>(VoidDrops.get().drops);
 		Collections.shuffle(drops);
@@ -55,7 +59,7 @@ final class DropAnimations {
 	}
 
 	static void draw(GuiGraphicsExtractor g, Font font, ItemStack stack, DropDesign design, String price, String tier, int tierColor,
-			long t, float alpha, long now) {
+			int accent, long t, float alpha, long now) {
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
 		float cx = sw / 2f;
@@ -63,6 +67,10 @@ final class DropAnimations {
 		switch (design) {
 			case SLAYER -> slash(g, font, stack, design, price, t, alpha, cx, cy, sw);
 			case TROPHY -> jump(g, font, stack, price, tier, tierColor, t, alpha, cx, cy);
+			case GOLD -> jackpot(g, font, stack, price, t, alpha, cx, cy, sh);
+			case RAINBOW -> supernova(g, font, stack, price, t, alpha, cx, cy, sw, sh, now);
+			case CRIMSON -> bloodMoon(g, font, stack, price, t, alpha, cx, cy, sw, sh);
+			case DYE -> paint(g, font, stack, price, accent, t, alpha, cx, cy, now);
 			default -> reel(g, font, stack, design, price, t, alpha, cx, cy, now);
 		}
 	}
@@ -207,7 +215,293 @@ final class DropAnimations {
 		nameAndPrice(g, font, stack, price, t, 950, alpha, cx, cy + 32);
 	}
 
+
+	// ---- Dye: paint drops fall, splash, run down, and a colour swirl paints the dye in ----
+
+	private static void paint(GuiGraphicsExtractor g, Font font, ItemStack stack, String price, int color, long t, float alpha,
+			float cx, float cy, long now) {
+		int dark = shade(color, 0.55f);
+		// falling drops with a short trail
+		for (int i = 0; i < 8; i++) {
+			long start = i * 45L;
+			float p = clamp((t - start) / 420f);
+			if (t < start || p >= 1f) continue;
+			float x = cx - 84 + i * 24 + (i % 2) * 6;
+			float y = cy - 130 + (130 - 6) * p * p;
+			g.fill((int) x, (int) y - 10, (int) x + 2, (int) y - 3, Glass.argb(alpha * 0.45f, color));
+			disc(g, x + 1, y, 3, 3, Glass.argb(alpha, color));
+		}
+		// the splash: a blob that bursts, drops flying out
+		if (t > 420) {
+			float sp = backOut(clamp((t - 420) / 380f));
+			float blobAlpha = t < 900 ? 0.95f : Math.max(0.35f, 0.95f - (t - 900) / 800f);
+			disc(g, cx, cy, 30 * sp, 26 * sp, Glass.argb(alpha * blobAlpha, color));
+			float fly = clamp((t - 420) / 600f);
+			for (int i = 0; i < 14; i++) {
+				double a = i / 14.0 * Math.PI * 2;
+				float d = (26 + (i % 3) * 10) * (0.3f + fly);
+				disc(g, cx + (float) Math.cos(a) * d, cy + (float) Math.sin(a) * d * 0.8f + fly * fly * 10, 2 + i % 3, 2 + i % 3,
+						Glass.argb(alpha * (1f - fly * 0.6f), i % 4 == 0 ? dark : color));
+			}
+			// paint running down
+			for (int i = 0; i < 6; i++) {
+				float len = clamp((t - 520 - i * 40) / 900f) * (18 + (i % 3) * 9);
+				if (len <= 0) continue;
+				float x = cx - 26 + i * 10 + (i % 2) * 3;
+				g.fill((int) x, (int) (cy + 16), (int) x + 3, (int) (cy + 16 + len), Glass.argb(alpha * 0.9f, color));
+				disc(g, x + 1.5f, cy + 16 + len, 2.2f, 2.6f, Glass.argb(alpha, color));
+			}
+		}
+		// a colour swirl around the dye
+		if (t > 850) {
+			float in = clamp((t - 850) / 400f);
+			int[] cols = {color, 0xFFFFFF, dark};
+			for (int k = 0; k < 3; k++) {
+				float r = (40 + k * 5) * in;
+				for (int i = 0; i < 28; i++) {
+					double a = i / 28.0 * Math.PI * 2 + now / (420.0 - k * 80) * (k == 1 ? -1 : 1);
+					int x = (int) (cx + Math.cos(a) * r);
+					int y = (int) (cy + Math.sin(a) * r * 0.78f);
+					g.fill(x - 1, y - 1, x + 1, y + 1, Glass.argb(alpha * in * 0.85f, cols[k]));
+				}
+			}
+		}
+		if (t > 780 && alpha > 0.4f) item(g, stack, cx, cy, 3.0f * backOut(clamp((t - 780) / 380f)));
+		// "DYE DROP!" painted in letter by letter
+		if (t > 900) {
+			String title = "DYE DROP!";
+			int n = Math.min(title.length(), (int) ((t - 900) / 55) + 1);
+			Component whole = Component.literal(title).withStyle(ChatFormatting.BOLD);
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(cx, cy - 58);
+			pose.scale(2.2f, 2.2f);
+			int x = -font.width(whole) / 2;
+			for (int i = 0; i < n; i++) {
+				Component ch = Component.literal(String.valueOf(title.charAt(i))).withStyle(ChatFormatting.BOLD);
+				g.text(font, ch, x, 0, Glass.argb(alpha, i % 2 == 0 ? color : shade(color, 0.8f)), true);
+				x += font.width(ch);
+			}
+			pose.popMatrix();
+		}
+		nameAndPrice(g, font, stack, price, t, 1300, alpha, cx, cy + 40);
+	}
+
+	// ---- Gold: golden rays, coins burst out, the title slams in, a coin pile stays ----
+
+	private static void jackpot(GuiGraphicsExtractor g, Font font, ItemStack stack, String price, long t, float alpha,
+			float cx, float cy, int sh) {
+		Matrix3x2fStack pose = g.pose();
+		float grow = clamp(t / 400f);
+		float len = sh * 0.65f * grow;
+		pose.pushMatrix();
+		pose.translate(cx, cy);
+		pose.rotate(t / 2400f);
+		for (int i = 0; i < 16; i++) {
+			pose.pushMatrix();
+			pose.rotate((float) (i / 16.0 * Math.PI * 2));
+			g.fill(0, -5, (int) len, 5, Glass.argb(alpha * 0.16f, 0xFAC775));
+			g.fill(0, -1, (int) len, 1, Glass.argb(alpha * 0.22f, 0xFFE7A8));
+			pose.popMatrix();
+		}
+		pose.popMatrix();
+		// coins burst out and fall
+		if (t > 300) {
+			float s = (t - 300) / 1000f;
+			for (int i = 0; i < 26; i++) {
+				double a = rnd(i, 1) * Math.PI * 2;
+				float speed = 70 + rnd(i, 2) * 90;
+				float x = cx + (float) Math.cos(a) * speed * s;
+				float y = cy + (float) Math.sin(a) * speed * s * 0.8f + 120 * s * s;
+				float fade = clamp(1.6f - s);
+				if (fade <= 0) continue;
+				coin(g, x, y, Glass.argb(alpha * fade, 0xF5B82E), Glass.argb(alpha * fade, 0xFFE08A));
+			}
+		}
+		// a pile of coins under the item
+		if (t > 1100) {
+			int n = Math.min(18, (int) ((t - 1100) / 40));
+			for (int i = 0; i < n; i++) {
+				float x = cx - 54 + i * 6.4f;
+				float y = cy + 62 - (i % 4) * 2 - (i > 5 && i < 12 ? 3 : 0);
+				coin(g, x, y, Glass.argb(alpha, 0xF5B82E), Glass.argb(alpha, 0xFFE08A));
+			}
+		}
+		if (t > 480 && alpha > 0.4f) item(g, stack, cx, cy, 3.2f * backOut(clamp((t - 480) / 380f)));
+		if (t > 700) {
+			float p = clamp((t - 700) / 220f);
+			float scale = 2.2f + (1f - p) * 1.6f;
+			float shake = t < 1050 ? (float) Math.sin(t / 18.0) * 2.5f * (1f - clamp((t - 700) / 350f)) : 0f;
+			pose.pushMatrix();
+			pose.translate(cx + shake, cy - 56);
+			pose.scale(scale, scale);
+			g.centeredText(font, Component.literal("CRAZY RARE!").withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(alpha * p, 0xFAC775));
+			pose.popMatrix();
+		}
+		nameAndPrice(g, font, stack, price, t, 1000, alpha, cx, cy + 32);
+	}
+
+	// ---- Rainbow: light is pulled in, a flash, a colourful shock wave and sparks, the item shoots out ----
+
+	private static void supernova(GuiGraphicsExtractor g, Font font, ItemStack stack, String price, long t, float alpha,
+			float cx, float cy, int sw, int sh, long now) {
+		if (t < 620) {
+			for (int i = 0; i < 24; i++) {
+				double a = i / 24.0 * Math.PI * 2;
+				float r = 95f * (1f - ((t / 620f + i * 0.137f) % 1f));
+				float r2 = Math.max(0, r - 9);
+				line(g, cx + (float) Math.cos(a) * r, cy + (float) Math.sin(a) * r, cx + (float) Math.cos(a) * r2, cy + (float) Math.sin(a) * r2,
+						Glass.argb(alpha * 0.7f, 0xFFFFFF));
+			}
+			float pulse = 3f + 2f * (float) Math.abs(Math.sin(t / 70.0)) + t / 200f;
+			disc(g, cx, cy, pulse + 3, pulse + 3, Glass.argb(alpha * 0.4f, 0xFFFFFF));
+			disc(g, cx, cy, pulse, pulse, Glass.argb(alpha, 0xFFFFFF));
+			return;
+		}
+		long b = t - 620;
+		// a short soft flash
+		if (b < 260) g.fill(0, 0, sw, sh, Glass.argb(alpha * 0.32f * (1f - b / 260f), 0xFFFFFF));
+		// shock wave rings
+		if (b < 900) {
+			for (int k = 0; k < 4; k++) {
+				float r = b * 0.32f + k * 11;
+				float fade = 1f - b / 900f;
+				ring(g, cx, cy, r, r * 0.8f, Glass.argb(alpha * fade, DropDesign.RAINBOW.color(now, k * 4)));
+			}
+		}
+		// sparks: fly out fast, then drift down slowly
+		for (int i = 0; i < 40; i++) {
+			double a = rnd(i, 3) * Math.PI * 2;
+			float speed = 0.09f + rnd(i, 4) * 0.08f;
+			float fly = Math.min(b, 700) * speed + Math.max(0, b - 700) * speed * 0.15f;
+			float x = cx + (float) Math.cos(a) * fly;
+			float y = cy + (float) Math.sin(a) * fly * 0.8f + Math.max(0, b - 700) * 0.02f;
+			float fade = b < 1500 ? 1f : Math.max(0f, 1f - (b - 1500) / 1200f);
+			if (fade <= 0) continue;
+			int col = DropDesign.RAINBOW.color(now, i * 2);
+			g.fill((int) x, (int) y, (int) x + 2, (int) y + 2, Glass.argb(alpha * fade, col));
+		}
+		// the item shoots out a bit too big and settles
+		if (alpha > 0.4f) item(g, stack, cx, cy, 2.8f * backOut(clamp(b / 300f)) + 0.8f * clamp(b / 150f) * (1f - clamp(b / 500f)));
+		if (b > 150) {
+			String title = "RARE DROP!";
+			float a = clamp((b - 150) / 250f) * alpha;
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(cx, cy - 56);
+			pose.scale(2.2f, 2.2f);
+			Component whole = Component.literal(title).withStyle(ChatFormatting.BOLD);
+			int x = -font.width(whole) / 2;
+			for (int i = 0; i < title.length(); i++) {
+				Component ch = Component.literal(String.valueOf(title.charAt(i))).withStyle(ChatFormatting.BOLD);
+				g.text(font, ch, x, 0, Glass.argb(a, DropDesign.RAINBOW.color(now, i)), true);
+				x += font.width(ch);
+			}
+			pose.popMatrix();
+		}
+		nameAndPrice(g, font, stack, price, t, 1200, alpha, cx, cy + 36);
+	}
+
+	// ---- Crimson: the screen edges turn blood red, a red moon rises and cracks open, the item inside ----
+
+	private static void bloodMoon(GuiGraphicsExtractor g, Font font, ItemStack stack, String price, long t, float alpha,
+			float cx, float cy, int sw, int sh) {
+		float edge = clamp(t / 600f) * (t > 2200 ? Math.max(0.55f, 1f - (t - 2200) / 1500f) : 1f);
+		for (int i = 0; i < 14; i++) {
+			int c = Glass.argb(alpha * edge * 0.30f * (1f - i / 14f), 0x7A0000);
+			int th = 3;
+			g.fill(0, i * th, sw, i * th + th, c);
+			g.fill(0, sh - i * th - th, sw, sh - i * th, c);
+			g.fill(i * th, (i + 1) * th, i * th + th, sh - (i + 1) * th, c);
+			g.fill(sw - i * th - th, (i + 1) * th, sw - i * th, sh - (i + 1) * th, c);
+		}
+		float rise = backOut(clamp((t - 250) / 750f));
+		float shake = t > 1000 && t < 1300 ? (float) Math.sin(t / 15.0) * 2f : 0f;
+		float my = cy + 130 * (1f - rise);
+		if (t > 250) {
+			disc(g, cx + shake, my, 36, 36, Glass.argb(alpha * 0.25f, 0xFF2020));
+			disc(g, cx + shake, my, 30, 30, Glass.argb(alpha * 0.92f, 0x8B0000));
+			disc(g, cx - 9 + shake, my - 8, 8, 8, Glass.argb(alpha * 0.6f, 0xA31515));
+			disc(g, cx + 10 + shake, my + 9, 5, 5, Glass.argb(alpha * 0.5f, 0x6A0000));
+		}
+		// cracks burst out of the moon
+		if (t > 1000) {
+			float c = clamp((t - 1000) / 300f);
+			for (int i = 0; i < 6; i++) {
+				double a = i * 1.05 + 0.3;
+				float r0 = 26;
+				float r1 = r0 + 24 * c;
+				line(g, cx + (float) Math.cos(a) * r0, my + (float) Math.sin(a) * r0, cx + (float) Math.cos(a) * r1, my + (float) Math.sin(a) * r1,
+						Glass.argb(alpha, 0xFF4040));
+			}
+		}
+		if (t > 1050 && alpha > 0.4f) item(g, stack, cx + shake, my, 2.9f * backOut(clamp((t - 1050) / 380f)));
+		if (t > 1100) {
+			float p = clamp((t - 1100) / 250f);
+			float s2 = t < 1450 ? (float) Math.sin(t / 16.0) * 2f * (1f - p) : 0f;
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(cx + s2, cy - 58);
+			pose.scale(2.2f, 2.2f);
+			g.centeredText(font, Component.literal("INSANE DROP!").withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(alpha * p, 0xFF3030));
+			pose.popMatrix();
+		}
+		nameAndPrice(g, font, stack, price, t, 1400, alpha, cx, cy + 44);
+	}
+
 	// ---- shared ----
+
+	/** A filled ellipse, drawn as one row of pixels per line. */
+	private static void disc(GuiGraphicsExtractor g, float cx, float cy, float rx, float ry, int argb) {
+		if (rx < 0.5f || ry < 0.5f) return;
+		int r = (int) Math.ceil(ry);
+		for (int dy = -r; dy <= r; dy++) {
+			float f = 1f - (dy * dy) / (ry * ry);
+			if (f <= 0) continue;
+			int w = (int) (rx * Math.sqrt(f));
+			g.fill((int) cx - w, (int) cy + dy, (int) cx + w + 1, (int) cy + dy + 1, argb);
+		}
+	}
+
+	/** A thin ellipse outline made of small dots. */
+	private static void ring(GuiGraphicsExtractor g, float cx, float cy, float rx, float ry, int argb) {
+		int n = Math.max(24, (int) (rx * 0.9f));
+		for (int i = 0; i < n; i++) {
+			double a = i / (double) n * Math.PI * 2;
+			int x = (int) (cx + Math.cos(a) * rx);
+			int y = (int) (cy + Math.sin(a) * ry);
+			g.fill(x - 1, y - 1, x + 1, y + 1, argb);
+		}
+	}
+
+	private static void line(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, int argb) {
+		Matrix3x2fStack pose = g.pose();
+		float len = (float) Math.hypot(x1 - x0, y1 - y0);
+		if (len < 0.5f) return;
+		pose.pushMatrix();
+		pose.translate(x0, y0);
+		pose.rotate((float) Math.atan2(y1 - y0, x1 - x0));
+		g.fill(0, 0, (int) Math.ceil(len), 1, argb);
+		pose.popMatrix();
+	}
+
+	private static void coin(GuiGraphicsExtractor g, float x, float y, int body, int shine) {
+		g.fill((int) x - 3, (int) y - 2, (int) x + 3, (int) y + 2, body);
+		g.fill((int) x - 2, (int) y - 1, (int) x + 2, (int) y, shine);
+	}
+
+	/** The same "random" number for the same coin or spark every frame. */
+	private static float rnd(int i, int salt) {
+		int h = i * 0x9E3779B1 + salt * 0x85EBCA77;
+		h ^= h >>> 15;
+		h *= 0x2C1B3C6D;
+		h ^= h >>> 12;
+		return (h & 0xFFFF) / 65535f;
+	}
+
+	private static int shade(int rgb, float f) {
+		return ((int) (((rgb >> 16) & 255) * f) << 16) | ((int) (((rgb >> 8) & 255) * f) << 8) | (int) ((rgb & 255) * f);
+	}
 
 	private static void item(GuiGraphicsExtractor g, ItemStack stack, float x, float y, float scale) {
 		Matrix3x2fStack pose = g.pose();

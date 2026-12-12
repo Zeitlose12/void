@@ -127,9 +127,9 @@ public final class DropCard {
 		alpha *= out;
 		float lift = (1f - out) * 14f;
 		int accent = c.design == DropDesign.DYE ? c.dyeColor : c.design.color(now, 0);
-		// Slayer / RNG / Trophy can use their own animation instead of the card (drop card settings)
+		// every look can use its own animation instead of the card (drop card settings)
 		if (DropAnimations.animated(c.design)) {
-			DropAnimations.draw(g, font, c.stack, c.design, c.price, c.tier, c.tierColor, t, alpha, now);
+			DropAnimations.draw(g, font, c.stack, c.design, c.price, c.tier, c.tierColor, accent, t, alpha, now);
 			return;
 		}
 

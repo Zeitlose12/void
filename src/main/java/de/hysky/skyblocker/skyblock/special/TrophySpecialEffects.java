@@ -40,8 +40,9 @@ public class TrophySpecialEffects {
 			if (matcher.matches()) {
 				FlexibleItemStack stack = getStackFromName(matcher.group("item"));
 
-				if (stack != null && stack.getStack() != null && !stack.getStackOrThrow().isEmpty() && VoidDrops.get().trophy) {
-					DropCard.show(stack.getStackOrThrow(), DropDesign.byName(VoidDrops.get().trophyDesign, DropDesign.TROPHY), "◆ DIAMOND"); // Void
+				if (stack != null && stack.getStack() != null && !stack.getStackOrThrow().isEmpty() && VoidDrops.get().trophy
+						&& VoidDrops.trophyOn(stack.getNeuName())) {
+					DropCard.show(stack.getStackOrThrow(), DropDesign.TROPHY, "◆ DIAMOND"); // Demon: trophy look only for trophy fish / frogs
 				}
 			}
 		} catch (Exception e) { // In case there's a regex failure or something else bad happens

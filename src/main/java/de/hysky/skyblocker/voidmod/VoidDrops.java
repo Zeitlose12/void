@@ -4,7 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -30,6 +33,8 @@ public final class VoidDrops {
 	public static final class Entry {
 		public String id = "";
 		public String design = DropDesign.RNG.name();
+		/** Category name ({@link DropCategory}); "" = you still have to pick one, null = not looked at yet. */
+		public @Nullable String category;
 
 		public Entry() {}
 
@@ -57,6 +62,13 @@ public final class VoidDrops {
 		public String slayerStyle = "ANIMATION";
 		public String rngStyle = "ANIMATION";
 		public String trophyStyle = "ANIMATION";
+		public String goldStyle = "ANIMATION";
+		public String rainbowStyle = "ANIMATION";
+		public String crimsonStyle = "ANIMATION";
+		public String dyeStyle = "ANIMATION";
+		/** Dyes and trophy fish / frogs you switched off (item ids). */
+		public Set<String> offDyes = new LinkedHashSet<>();
+		public Set<String> offTrophy = new LinkedHashSet<>();
 		/** Sound volume of a drop card, 0 (off) to 1. */
 		public float volume = 1f;
 		public List<Entry> drops = new ArrayList<>();
@@ -79,6 +91,12 @@ public final class VoidDrops {
 			save();
 		}
 		if (d.drops == null) d.drops = new ArrayList<>();
+		if (d.offDyes == null) d.offDyes = new LinkedHashSet<>();
+		if (d.offTrophy == null) d.offTrophy = new LinkedHashSet<>();
+		if (d.goldStyle == null) d.goldStyle = "ANIMATION";
+		if (d.rainbowStyle == null) d.rainbowStyle = "ANIMATION";
+		if (d.crimsonStyle == null) d.crimsonStyle = "ANIMATION";
+		if (d.dyeStyle == null) d.dyeStyle = "ANIMATION";
 		data = d;
 		return d;
 	}
@@ -101,10 +119,33 @@ public final class VoidDrops {
 	}
 
 	public static boolean add(String neuId) {
+		return add(neuId, null);
+	}
+
+	/** Adds a drop with its category (null = find it later, "" = you pick it). */
+	public static boolean add(String neuId, @Nullable String category) {
 		if (neuId.isEmpty() || find(neuId) != null) return false;
-		get().drops.add(new Entry(neuId, DropDesign.RNG));
+		Entry e = new Entry(neuId, category != null && category.equals(DropCategory.SLAYER.name()) ? DropDesign.SLAYER : DropDesign.RNG);
+		e.category = category;
+		get().drops.add(e);
 		save();
 		return true;
+	}
+
+	/** Whether the card shows for this dye (switched on in the Dyes tab). */
+	public static boolean dyeOn(@Nullable String id) {
+		return id == null || !contains(get().offDyes, id);
+	}
+
+	/** Whether the card shows for this trophy fish / frog (switched on in the Trophy tab). */
+	public static boolean trophyOn(@Nullable String id) {
+		return id == null || !contains(get().offTrophy, id);
+	}
+
+	private static boolean contains(Set<String> set, String id) {
+		String up = id.toUpperCase(Locale.ROOT);
+		for (String s : set) if (s.toUpperCase(Locale.ROOT).equals(up)) return true;
+		return false;
 	}
 
 	public static void remove(Entry entry) {

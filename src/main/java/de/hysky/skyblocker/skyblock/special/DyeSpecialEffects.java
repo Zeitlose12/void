@@ -44,8 +44,8 @@ public class DyeSpecialEffects {
 				if (matcher.matches() && matcher.group("player").equals(CLIENT.getUser().getName())) {
 					ItemStack stack = findDyeStack(matcher.group("dye"));
 
-					if (!stack.isEmpty() && VoidDrops.get().dye) {
-						DropCard.show(stack, DropDesign.byName(VoidDrops.get().dyeDesign, DropDesign.DYE), null); // Void
+					if (!stack.isEmpty() && VoidDrops.get().dye && VoidDrops.dyeOn(stack.getSkyblockApiId())) {
+						DropCard.show(stack, DropDesign.DYE, null); // Demon: dyes always get the dye look
 					}
 				}
 			} catch (Exception e) {
