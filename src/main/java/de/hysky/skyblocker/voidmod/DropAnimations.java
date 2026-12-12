@@ -91,13 +91,15 @@ final class DropAnimations {
 			Component left = Component.literal("SLAYER").withStyle(ChatFormatting.BOLD);
 			Component right = Component.literal("DROP!").withStyle(ChatFormatting.BOLD);
 			float fly = (1f - p) * sw * 0.45f;
+			// both words together sit centred over the item ("SLAYER" is wider than "DROP!")
+			float shift = (font.width(left) - font.width(right)) / 2f * 2.2f;
 			pose.pushMatrix();
-			pose.translate(cx - fly, cy - 52);
+			pose.translate(cx + shift - fly, cy - 52);
 			pose.scale(2.2f, 2.2f);
 			g.text(font, left, -font.width(left) - 2, 0, Glass.argb(alpha, design.color), true);
 			pose.popMatrix();
 			pose.pushMatrix();
-			pose.translate(cx + fly, cy - 52);
+			pose.translate(cx + shift + fly, cy - 52);
 			pose.scale(2.2f, 2.2f);
 			g.text(font, right, 2, 0, Glass.argb(alpha, design.color), true);
 			pose.popMatrix();

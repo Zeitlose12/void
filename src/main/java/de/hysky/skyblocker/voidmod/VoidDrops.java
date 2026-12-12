@@ -39,7 +39,9 @@ public final class VoidDrops {
 		}
 
 		public DropDesign design() {
-			return DropDesign.byName(design, DropDesign.RNG);
+			DropDesign d = DropDesign.byName(design, DropDesign.RNG);
+			// dye and trophy looks are only for dyes and trophy fish / frogs
+			return d == DropDesign.DYE || d == DropDesign.TROPHY ? DropDesign.RNG : d;
 		}
 	}
 

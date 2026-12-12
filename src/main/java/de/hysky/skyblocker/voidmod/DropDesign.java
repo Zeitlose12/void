@@ -29,6 +29,13 @@ public enum DropDesign {
 		return values()[(ordinal() + 1) % values().length];
 	}
 
+	/** Next design for a drop in your list: dye and trophy are only for dyes and trophy fish / frogs. */
+	public DropDesign nextForDrop() {
+		DropDesign d = next();
+		while (d == DYE || d == TROPHY) d = d.next();
+		return d;
+	}
+
 	/** Accent color at a moment in time; only the rainbow design changes over time. */
 	public int color(long ms, int index) {
 		if (this != RAINBOW) return color;
