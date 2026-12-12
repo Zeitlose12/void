@@ -169,6 +169,27 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				|| n.startsWith("sell sacks") || n.contains("settings") || n.equals("view bids") || n.equals("bazaar history") || n.equals("reset settings");
 	}
 
+	/** The Auction House start page (normal or co-op), not the browser. */
+	private boolean ahHub() {
+		String t = this.title.getString().toLowerCase(Locale.ENGLISH);
+		return t.endsWith("auction house");
+	}
+
+	/** Start-page buttons that are big tiles in the preview: browse, create, my bids, my auctions. */
+	private static boolean hubTile(String n) {
+		return n.startsWith("auctions browser") || n.startsWith("browse") || n.startsWith("create") || n.equals("view bids")
+				|| n.equals("manage bids") || n.equals("manage auctions") || n.equals("your bids") || n.equals("your auctions");
+	}
+
+	/** German title, colour and short line for the start-page tiles; null keeps Hypixel's own text. */
+	private static String @Nullable [] hubText(String n) {
+		if (n.startsWith("auctions browser") || n.startsWith("browse")) return new String[] {"Durchsuchen", "Alle Angebote", "FFAA00"};
+		if (n.startsWith("create")) return new String[] {"Erstellen", "BIN oder Gebot", "55FF55"};
+		if (n.contains("bids")) return new String[] {"Meine Gebote", "Gebote ansehen", "FFFF55"};
+		if (n.contains("auctions")) return new String[] {"Meine Auktionen", "Eigene verwalten", "55FFFF"};
+		return null;
+	}
+
 	/** Sell buttons that need a second click. */
 	private static boolean needsConfirm(String n) {
 		return n.startsWith("sell instantly") || n.startsWith("sell inventory") || n.startsWith("sell sacks") || n.equals("sell all");
@@ -219,6 +240,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				else if (isNext(nm)) next = s;
 				else if (isPrev(nm)) prev = s;
 				else if (isChip(nm)) chips.add(s);
+				else if (ahHub() && hubTile(nm)) content.add(s);
 				else if (isAction(nm) || (rows() >= 3 && s >= lastRow)) actions.add(s);
 				else content.add(s);
 			}
@@ -277,8 +299,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		} else if (item) {
 			nw = 360;
 			nh = 220;
-		} else if (l.content.size() <= 3) {
-			nw = 290;
+		} else if (l.content.size() <= 3 || ahHub() && l.content.size() <= 4) {
+			nw = l.content.size() <= 3 ? 290 : 370;
 			nh = 150;
 		} else if (l.content.size() <= 8) {
 			nw = 360;
@@ -397,7 +419,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (l.search >= 0 && !kind.equals("Bazaar")) {
 			boolean h = DemonCanvas.over(mx, my, x0, top, x1, top + 16);
 			g.fill(x0, top, x1, top + 16, Glass.argb(h ? 0.12f : 0.07f, 0xFFFFFF));
-			g.text(ui, Component.literal("⌕ Suchen"), x0 + 6, top + 4, Glass.TEXT_DIM, true);
+			String q = searchQuery();
+			g.text(ui, Component.literal(DemonCanvas.fit(ui, q.isEmpty() ? "⌕ Suchen" : "⌕ " + q, x1 - x0 - 12)), x0 + 6, top + 4, q.isEmpty() ? Glass.TEXT_DIM : 0xFFC8CCD4, true);
 			int slot = l.search;
 			canvas.hit(x0, top, x1, top + 16, () -> click(slot, 0));
 			top += 20;
@@ -423,6 +446,13 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int bottom = bottomEdge - (pages ? 24 : 4);
 		grid(g, mx, my, l.content, x0, x1, top, bottom);
 		if (pages) pager(g, mx, my, l, (x0 + x1) / 2, bottomEdge - 20);
+	}
+
+	/** What you searched for: Hypixel puts it in the title, 'Auctions: "scatha"'. */
+	private String searchQuery() {
+		String raw = this.title.getString();
+		if (!raw.toLowerCase(Locale.ENGLISH).startsWith("auctions: ")) return "";
+		return raw.substring(raw.indexOf(':') + 1).trim().replace("\"", "");
 	}
 
 	private int categoryRow(GuiGraphicsExtractor g, int mx, int my, int slot, ItemStack st, int y, boolean active) {
@@ -454,10 +484,21 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (lore != null) {
 			for (Component line : lore.lines()) {
 				String s = line.getString().trim();
-				if (s.startsWith("▶") || s.startsWith("➤") || s.startsWith("»")) return n + ": " + s.substring(1).trim();
+				if (s.startsWith("▶") || s.startsWith("➤") || s.startsWith("»")) return shortChip(n, s.substring(1).trim());
 			}
 		}
 		return n;
+	}
+
+	/** "Item Tier: No filter" -> "Tier: alle", "BIN Filter: BIN Only" -> "BIN Only", like the preview. */
+	private static String shortChip(String name, String choice) {
+		String n = name.toLowerCase(Locale.ENGLISH);
+		String c = choice.toLowerCase(Locale.ENGLISH);
+		boolean all = c.startsWith("no filter") || c.equals("show all") || c.equals("all");
+		if (n.contains("tier") || n.contains("rarity")) return "Tier: " + (all ? "alle" : choice);
+		if (n.contains("bin")) return all ? "BIN + Auktion" : choice.replace("Auctions Only", "Nur Auktionen");
+		if (n.startsWith("sort")) return "Sort: " + choice;
+		return all ? name + ": alle" : name + ": " + choice;
 	}
 
 	/** Items left to right, three per row (wheel scrolls if there are more). */
@@ -501,6 +542,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (l.prev >= 0) {
 			int slot = l.prev;
 			canvas.button(g, ui, mx, my, cx - tw / 2 - 8 - pw, y, pw, 15, "‹ Zurück", false, () -> click(slot, 0));
+		} else if (l.next >= 0) {
+			// first page: the back button stays visible but greyed, so nothing jumps around
+			int bx = cx - tw / 2 - 8 - pw;
+			g.fill(bx, y, bx + pw, y + 15, Glass.argb(0.04f, 0xFFFFFF));
+			g.text(ui, Component.literal("‹"), bx + 6, y + 4, 0xFF5A5E68, true);
 		}
 		if (l.next >= 0) {
 			int slot = l.next;
@@ -655,7 +701,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (pages) bottom -= 20;
 		if (l.content.isEmpty()) {
 			g.centeredText(ui, Component.literal(showingLast ? "lädt …" : "Keine Einträge"), winW / 2, (top + bottom) / 2, Glass.TEXT_DIM);
-		} else if (l.content.size() <= 3) {
+		} else if (l.content.size() <= 3 || ahHub() && l.content.size() <= 4) {
 			bigTiles(g, mx, my, l.content, x0, x1, top, bottom, true);
 		} else if (l.content.size() <= 8) {
 			bigTiles(g, mx, my, l.content, x0, x1, top, bottom, false);
@@ -689,10 +735,16 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				g.pose().scale(1.25f, 1.25f);
 				g.item(st, 0, 0);
 				g.pose().popMatrix();
-				Component name = armed ? Component.literal("Nochmal klicken") : clip(st.getHoverName(), w - 8);
-				g.centeredText(ui, name, x + w / 2, y + 32, armed ? 0xFFF7C1C1 : -1);
-				List<Component> info = infoLines(st, 1);
-				if (!info.isEmpty()) g.centeredText(ui, clip(german(info.getFirst()), w - 8), x + w / 2, y + 44, 0xFFAAAAAA);
+				String[] hub = ahHub() ? hubText(n) : null;
+				if (hub != null && !armed) {
+					g.centeredText(ui, Component.literal(hub[0]), x + w / 2, y + 32, 0xFF000000 | Integer.parseInt(hub[2], 16));
+					g.centeredText(ui, Component.literal(hub[1]), x + w / 2, y + 44, 0xFFAAAAAA);
+				} else {
+					Component name = armed ? Component.literal("Nochmal klicken") : clip(st.getHoverName(), w - 8);
+					g.centeredText(ui, name, x + w / 2, y + 32, armed ? 0xFFF7C1C1 : -1);
+					List<Component> info = infoLines(st, 1);
+					if (!info.isEmpty()) g.centeredText(ui, clip(german(info.getFirst()), w - 8), x + w / 2, y + 44, 0xFFAAAAAA);
+				}
 			} else {
 				g.item(st, x + 5, y + 5);
 				g.itemDecorations(this.font, st, x + 5, y + 5);
@@ -734,7 +786,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			String l = s.toLowerCase(Locale.ENGLISH).trim();
 			if (l.startsWith("buy price:") || l.startsWith("starting bid:") || l.startsWith("buy it now:") || l.startsWith("top bid:")
 					|| l.startsWith("sell price:") || l.startsWith("price per unit:") || l.startsWith("price:")) {
-				return s.substring(s.indexOf(':') + 1).replace("coins", "").trim();
+				return s.substring(s.indexOf(':') + 1).replace("coins", "").trim().replace(',', '.');
 			}
 		}
 		return "";
