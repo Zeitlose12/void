@@ -57,6 +57,12 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private boolean failed;
 	private boolean showingLast;
 	private @Nullable ItemStack hovered;
+	/** Tooltip scrolling: how far the tooltip of {@link #tipStack} is moved up, and the most it can move. */
+	private @Nullable ItemStack tipStack;
+	private int tipScroll;
+	private int tipMax;
+	private @Nullable ItemStack tipLinesFor;
+	private List<net.minecraft.util.FormattedCharSequence> tipLines = List.of();
 	private int scroll;
 	/** Left (0) or right (1) mouse button of the click being handled. */
 	private int pendingButton;
@@ -298,9 +304,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int nh;
 		if (l.browser()) {
 			nw = 480;
-			int rowsN = (l.content.size() + 2) / 3;
-			int need = HEADER + 6 + (l.search >= 0 && !kind.equals("Bazaar") ? 20 : 0) + (l.chips.isEmpty() ? 0 : 20)
-					+ rowsN * (TILE_H + 3) + 24 + 30;
+			// always room for a full page (8 rows of 3) plus search and filters: same size on every page, no jumping
+			int need = HEADER + 6 + 40 + 8 * (TILE_H + 3) + 24 + 30;
 			nh = Math.max(300, Math.min(need, this.height - 16));
 		} else if (item) {
 			nw = 360;
@@ -338,7 +343,38 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		else choices(g, mx, my, l);
 		bottomBar(g, mx, my, l);
 		canvas.end(g);
-		if (hovered != null) g.setTooltipForNextFrame(this.font, hovered, mouseX, mouseY);
+		if (hovered != null) tooltip(g, hovered, mouseX, mouseY);
+	}
+
+	/**
+	 * The item tooltip, like Minecraft's, but one taller than the screen starts at the top and scrolls with the
+	 * mouse wheel (Demon's window has no real slots, so tooltip-scroll mods can't do it here).
+	 */
+	private void tooltip(GuiGraphicsExtractor g, ItemStack stack, int mouseX, int mouseY) {
+		if (stack != tipStack) {
+			tipStack = stack;
+			tipScroll = 0;
+		}
+		if (stack != tipLinesFor) {
+			tipLinesFor = stack;
+			List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+			for (Component c : net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) lines.add(c.getVisualOrderText());
+			tipLines = lines;
+		}
+		g.setTooltipForNextFrame(this.font, tipLines, (screenW, screenH, x, y, w, h) -> {
+			int tx = x + 12;
+			if (tx + w > screenW - 4) tx = Math.max(4, x - 16 - w);
+			int ty;
+			if (h + 8 > screenH) {
+				tipMax = h + 8 - screenH;
+				tipScroll = Math.min(tipScroll, tipMax);
+				ty = 4 - tipScroll;
+			} else {
+				tipMax = 0;
+				ty = Math.max(4, Math.min(y - 12, screenH - h - 4));
+			}
+			return new org.joml.Vector2i(tx, ty);
+		}, mouseX, mouseY, false);
 	}
 
 	private float px() {
@@ -888,8 +924,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		// over an item the wheel scrolls its long tooltip (Scrollable Tooltips), never the page
-		if (hovered != null) return false;
+		// over an item the wheel scrolls its tooltip (when it is taller than the screen), never the page
+		if (hovered != null) {
+			tipScroll = Math.max(0, Math.min(tipMax, tipScroll + (scrollY < 0 ? 24 : -24)));
+			return true;
+		}
 		scroll += scrollY < 0 ? 1 : -1;
 		if (scroll < 0) scroll = 0;
 		return true;
