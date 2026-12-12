@@ -33,7 +33,7 @@ public class DemonSignScreen extends Screen {
 	private boolean sent;
 
 	public DemonSignScreen(SignBlockEntity sign, boolean front) {
-		super(Component.literal("Eingeben"));
+		super(Component.literal("Enter"));
 		this.sign = sign;
 		this.front = front;
 		Component[] messages = sign.getText(front).getMessages(false);
@@ -83,19 +83,19 @@ public class DemonSignScreen extends Screen {
 		int my = canvas.y(mouseY);
 		canvas.begin(g);
 		Glass.panel(g, 0, 0, W, H, 1f);
-		g.text(ui, DemonFont.bold(prompt.isEmpty() ? "Eingeben" : DemonCanvas.fit(ui, prompt, W - 24), DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
+		g.text(ui, DemonFont.bold(prompt.isEmpty() ? "Enter" : DemonCanvas.fit(ui, prompt, W - 24), DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
 		int fy = 32;
 		g.fill(10, fy, W - 10, fy + 22, Glass.argb(0.12f, 0xFFFFFF));
 		Glass.rim(g, 10, fy, W - 10, fy + 22, 0.5f);
 		if (allSelected && !text.isEmpty()) g.fill(15, fy + 5, 17 + ui.width(text), fy + 16, Glass.argb(0.45f, 0x5DCAA5));
 		String shown = text + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		g.text(ui, Component.literal(shown), 16, fy + 7, Glass.TEXT, true);
-		g.text(ui, Component.literal("z. B. 64, 1k oder 2.5m"), 12, fy + 28, Glass.TEXT_DIM, true);
+		g.text(ui, Component.literal("e.g. 64, 1k or 2.5m"), 12, fy + 28, Glass.TEXT_DIM, true);
 		int by = H - 28;
-		int okW = ui.width("Bestätigen (Enter)") + 16;
-		canvas.button(g, ui, mx, my, W - 10 - okW, by, okW, 18, "Bestätigen (Enter)", true, this::onClose);
-		int cw = ui.width("Abbrechen") + 16;
-		canvas.button(g, ui, mx, my, W - 10 - okW - 6 - cw, by, cw, 18, "Abbrechen", false, () -> {
+		int okW = ui.width("Confirm (Enter)") + 16;
+		canvas.button(g, ui, mx, my, W - 10 - okW, by, okW, 18, "Confirm (Enter)", true, this::onClose);
+		int cw = ui.width("Cancel") + 16;
+		canvas.button(g, ui, mx, my, W - 10 - okW - 6 - cw, by, cw, 18, "Cancel", false, () -> {
 			text = "";
 			onClose();
 		});
@@ -153,7 +153,7 @@ public class DemonSignScreen extends Screen {
 	public void onClose() {
 		send();
 		// keep a small window open until Hypixel shows the next menu
-		if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonWaitScreen("Wird gesendet"));
+		if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonWaitScreen("Sending"));
 		else super.onClose();
 	}
 

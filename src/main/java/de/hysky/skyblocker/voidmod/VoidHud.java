@@ -90,7 +90,7 @@ public final class VoidHud {
 		int x1 = x0 + PANEL_W;
 		int y1 = height - 4;
 		Glass.panel(g, x0, y0, x1, y1, 1f);
-		g.text(font, Component.literal("HUD bearbeiten").withStyle(ChatFormatting.BOLD), x0 + 8, y0 + 8, Glass.TEXT, false);
+		g.text(font, Component.literal("Edit HUD").withStyle(ChatFormatting.BOLD), x0 + 8, y0 + 8, Glass.TEXT, false);
 		g.text(font, Component.literal("◂"), x1 - 12, y0 + 8, Glass.TEXT_DIM, false);
 
 		// Kompakt | Frei
@@ -98,17 +98,17 @@ public final class VoidHud {
 		int half = (PANEL_W - 16) / 2;
 		g.fill(x0 + 8, sy, x1 - 8, sy + 14, Glass.argb(0.08f, 0xFFFFFF));
 		g.fill(d.hudCompact ? x0 + 9 : x0 + 8 + half, sy + 1, d.hudCompact ? x0 + 8 + half : x1 - 9, sy + 13, Glass.argb(0.22f, 0xFFFFFF));
-		g.centeredText(font, Component.literal("Kompakt"), x0 + 8 + half / 2, sy + 3, d.hudCompact ? Glass.TEXT : Glass.TEXT_DIM);
-		g.centeredText(font, Component.literal("Frei"), x0 + 8 + half + half / 2, sy + 3, d.hudCompact ? Glass.TEXT_DIM : Glass.TEXT);
+		g.centeredText(font, Component.literal("Compact"), x0 + 8 + half / 2, sy + 3, d.hudCompact ? Glass.TEXT : Glass.TEXT_DIM);
+		g.centeredText(font, Component.literal("Free"), x0 + 8 + half + half / 2, sy + 3, d.hudCompact ? Glass.TEXT_DIM : Glass.TEXT);
 
 		// one layout
 		int oy = sy + 20;
-		g.text(font, Component.literal("Ein Layout für alle Inseln"), x0 + 8, oy + 2, Glass.TEXT, false);
+		g.text(font, Component.literal("One layout for all islands"), x0 + 8, oy + 2, Glass.TEXT, false);
 		Glass.toggle(g, x1 - 26, oy + 1, d.hudOneLayout, 1f);
 
 		// background darkness slider
 		int by = oy + 18;
-		g.text(font, Component.literal("Hintergrund"), x0 + 8, by + 2, Glass.TEXT, false);
+		g.text(font, Component.literal("Background"), x0 + 8, by + 2, Glass.TEXT, false);
 		int tx0 = x1 - 8 - TRACK_W;
 		g.fill(tx0, by + 5, tx0 + TRACK_W, by + 7, Glass.argb(0.18f, 0xFFFFFF));
 		g.fill(tx0, by + 5, tx0 + Math.round(TRACK_W * d.hudBackground), by + 7, Glass.ACCENT);
@@ -125,14 +125,14 @@ public final class VoidHud {
 		g.fill(x0 + 8, ly, x1 - 8, ly + 14, Glass.argb(0.08f, 0xFFFFFF));
 		g.fill(tab ? x0 + 8 + lhalf : x0 + 9, ly + 1, tab ? x1 - 9 : x0 + 8 + lhalf, ly + 13, Glass.argb(0.22f, 0xFFFFFF));
 		g.centeredText(font, Component.literal("HUD"), x0 + 8 + lhalf / 2, ly + 3, tab ? Glass.TEXT_DIM : Glass.TEXT);
-		g.centeredText(font, Component.literal("Tab (Taste)"), x0 + 8 + lhalf + lhalf / 2, ly + 3, tab ? Glass.TEXT : Glass.TEXT_DIM);
+		g.centeredText(font, Component.literal("Tab (key)"), x0 + 8 + lhalf + lhalf / 2, ly + 3, tab ? Glass.TEXT : Glass.TEXT_DIM);
 		boolean oh = mx >= x0 + 8 && mx < x1 - 8 && my >= ly + 18 && my < ly + 32;
-		g.text(font, Component.literal("Weitere Optionen ›"), x0 + 8, ly + 21, oh ? Glass.ACCENT : Glass.TEXT_DIM, false);
+		g.text(font, Component.literal("More options ›"), x0 + 8, ly + 21, oh ? Glass.ACCENT : Glass.TEXT_DIM, false);
 
 		int listTop = oy + 72;
 		if (selected != null) {
 			boolean only = d.hudIslandOnly.contains(selected.getInternalID());
-			g.text(font, Component.literal("Nur auf dieser Insel"), x0 + 8, listTop + 2, d.hudOneLayout ? Glass.TEXT : Glass.TEXT_DIM, false);
+			g.text(font, Component.literal("Only on this island"), x0 + 8, listTop + 2, d.hudOneLayout ? Glass.TEXT : Glass.TEXT_DIM, false);
 			Glass.toggle(g, x1 - 26, listTop + 1, only, d.hudOneLayout ? 1f : 0.4f);
 			listTop += 16;
 		}
@@ -144,7 +144,7 @@ public final class VoidHud {
 		int resetY = y1 - 20;
 		boolean resetHover = mx >= x0 + 8 && mx < x1 - 8 && my >= resetY && my < resetY + 14;
 		g.fill(x0 + 8, resetY, x1 - 8, resetY + 14, Glass.argb(resetHover ? 0.22f : 0.10f, 0xFFFFFF));
-		g.centeredText(font, Component.literal("↺ Zurücksetzen"), (x0 + x1) / 2, resetY + 3, Glass.TEXT);
+		g.centeredText(font, Component.literal("↺ Reset"), (x0 + x1) / 2, resetY + 3, Glass.TEXT);
 		int rows = Math.max(1, (resetY - 4 - listTop) / 14);
 		scroll = Math.min(scroll, Math.max(0, all.size() - rows));
 		for (int i = scroll; i < all.size() && i < scroll + rows; i++) {
@@ -158,7 +158,7 @@ public final class VoidHud {
 			g.text(font, Component.literal(name), x0 + 9, ry + 3, Glass.TEXT, false);
 			Glass.toggle(g, x1 - 26, ry + 2, editor.voidIsShown(w), 1f);
 		}
-		if (all.size() > rows) g.centeredText(font, Component.literal("Mausrad: mehr"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
+		if (all.size() > rows) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
 	}
 
 	/** True when the click was on the panel (then the editor doesn't get it). */

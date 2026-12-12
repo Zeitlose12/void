@@ -25,7 +25,7 @@ import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
 
 /**
  * Hypixel's recipe menu (opened by Quick Supercraft) in Demon's glass look: the recipe, the ingredients
- * with a Bazaar shortcut, what Hypixel says about your materials, and "Craften". "Craften" is exactly one
+ * with a Bazaar shortcut, what Hypixel says about your materials, and "Craft". "Craft" is exactly one
  * click on Hypixel's Supercraft button (the golden pickaxe), "Max" one shift-click - Hypixel does the crafting.
  * Clicking an ingredient is one click on it in Hypixel's menu (Hypixel then opens that item's recipe); the
  * window stays in place while Hypixel sends the next menu, so switching between recipes doesn't flicker.
@@ -118,8 +118,8 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		// title bar
 		int close = W - 24;
 		canvas.button(g, ui, mx, my, close, 8, 16, 16, "✕", false, this::onClose);
-		int classicW = ui.width("⇄ Klassisch") + 14;
-		canvas.button(g, ui, mx, my, close - 4 - classicW, 8, classicW, 16, "⇄ Klassisch", false, this::classic);
+		int classicW = ui.width("⇄ Classic") + 14;
+		canvas.button(g, ui, mx, my, close - 4 - classicW, 8, classicW, 16, "⇄ Classic", false, this::classic);
 		int titleW = close - 4 - classicW - 18;
 		Component head = DemonFont.bold("Supercraft", px);
 		g.text(ui, head, 12, 12, Glass.TEXT, true);
@@ -128,7 +128,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		Glass.line(g, 1, 30, W - 1, 31);
 
 		if (!loaded) {
-			g.centeredText(ui, Component.literal("lädt …"), W / 2, H / 2 - 4, Glass.TEXT_DIM);
+			g.centeredText(ui, Component.literal("loading …"), W / 2, H / 2 - 4, Glass.TEXT_DIM);
 			canvas.end(g);
 			return;
 		}
@@ -152,7 +152,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		int lx = 126;
 		int rx = W - 10;
 		int ly = 38;
-		g.text(ui, Component.literal("Zutaten"), lx, ly, Glass.TEXT_DIM, true);
+		g.text(ui, Component.literal("Ingredients"), lx, ly, Glass.TEXT_DIM, true);
 		ly += 12;
 		int bazaarW = ui.width("Bazaar") + 12;
 		for (Map.Entry<String, IngredientRow> e : ingredients().entrySet()) {
@@ -190,13 +190,13 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 		}
 
-		// buttons: each as wide as its text, "Craften" takes the rest
+		// buttons: each as wide as its text, "Craft" takes the rest
 		int by = H - 30;
 		int backW = 0;
 		int back = find(Items.ARROW, "go back");
 		if (back >= 0) {
-			backW = ui.width("‹ Zurück") + 14;
-			canvas.button(g, ui, mx, my, W - 10 - backW, by, backW, 20, "‹ Zurück", false, () -> open(back));
+			backW = ui.width("‹ Back") + 14;
+			canvas.button(g, ui, mx, my, W - 10 - backW, by, backW, 20, "‹ Back", false, () -> open(back));
 		}
 		if (craft >= 0) {
 			int maxW = ui.width("Max (Shift)") + 14;
@@ -204,9 +204,9 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 			if (missing) {
 				// nothing to craft: a dimmed button that does nothing
 				Glass.tile(g, 10, by, 10 + craftW, by + 20, 0.6f, false);
-				g.centeredText(ui, Component.literal("Zutaten fehlen"), 10 + craftW / 2, by + 6, Glass.TEXT_DIM);
+				g.centeredText(ui, Component.literal("Missing ingredients"), 10 + craftW / 2, by + 6, Glass.TEXT_DIM);
 			} else {
-				canvas.button(g, ui, mx, my, 10, by, craftW, 20, "Craften", true, () -> click(craft, false));
+				canvas.button(g, ui, mx, my, 10, by, craftW, 20, "Craft", true, () -> click(craft, false));
 			}
 			canvas.button(g, ui, mx, my, 10 + craftW + 6, by, maxW, 20, "Max (Shift)", false, () -> click(craft, true));
 		}

@@ -51,7 +51,7 @@ public class VoidDropsScreen extends Screen {
 	private record Entry(String id, ItemStack stack, String name, String search, boolean book) {}
 
 	public VoidDropsScreen(@Nullable Screen parent) {
-		super(Component.literal("Demon · Drop-Karten"));
+		super(Component.literal("Demon · Drop cards"));
 		this.parent = parent;
 	}
 
@@ -130,7 +130,7 @@ public class VoidDropsScreen extends Screen {
 		VoidDrops.Data d = VoidDrops.get();
 		canvas.begin(g);
 		Glass.panel(g, 0, 0, W, H, 1f);
-		g.text(this.ui, DemonFont.bold("✦ Drop-Karten", DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
+		g.text(this.ui, DemonFont.bold("✦ Drop cards", DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
 		canvas.button(g, this.ui, mx, my, W - 24, 8, 16, 16, "✕", false, this::onClose);
 
 		// switches and time
@@ -143,23 +143,23 @@ public class VoidDropsScreen extends Screen {
 				() -> d.trophyDesign = DropDesign.byName(d.trophyDesign, DropDesign.TROPHY).next().name());
 		// sound volume and how long a card stays, in one row under the switches
 		y = 58;
-		String time = String.format(Locale.GERMAN, "%.1f s", d.seconds);
+		String time = String.format(Locale.ROOT, "%.1f s", d.seconds);
 		int tx = W - 12;
 		tx = canvas.button(g, this.ui, mx, my, tx - 16, y, 16, 16, "+", false, () -> d.seconds = Math.min(10f, d.seconds + 0.5f)) - 16;
 		Glass.tile(g, tx - 40, y, tx - 2, y + 16, 1f, false);
 		g.centeredText(this.ui, Component.literal(time), tx - 21, y + 4, Glass.TEXT);
 		canvas.button(g, this.ui, mx, my, tx - 58, y, 16, 16, "−", false, () -> d.seconds = Math.max(2f, d.seconds - 0.5f));
-		g.text(this.ui, Component.literal("Anzeigedauer"), tx - 58 - 6 - this.ui.width("Anzeigedauer"), y + 4, Glass.TEXT_DIM, true);
+		g.text(this.ui, Component.literal("Duration"), tx - 58 - 6 - this.ui.width("Duration"), y + 4, Glass.TEXT_DIM, true);
 
 		String vol = Math.round(d.volume * 100) + " %";
-		g.text(this.ui, Component.literal("Lautstärke"), 12, y + 4, Glass.TEXT_DIM, true);
-		int vx = 18 + this.ui.width("Lautstärke");
+		g.text(this.ui, Component.literal("Volume"), 12, y + 4, Glass.TEXT_DIM, true);
+		int vx = 18 + this.ui.width("Volume");
 		canvas.button(g, this.ui, mx, my, vx, y, 16, 16, "−", false, () -> {
 			d.volume = Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
 			VoidDrops.save();
 		});
 		Glass.tile(g, vx + 18, y, vx + 58, y + 16, 1f, false);
-		g.centeredText(this.ui, Component.literal(d.volume < 0.01f ? "aus" : vol), vx + 38, y + 4, Glass.TEXT);
+		g.centeredText(this.ui, Component.literal(d.volume < 0.01f ? "off" : vol), vx + 38, y + 4, Glass.TEXT);
 		canvas.button(g, this.ui, mx, my, vx + 60, y, 16, 16, "+", false, () -> {
 			d.volume = Math.min(1f, Math.round((d.volume + 0.1f) * 10) / 10f);
 			VoidDrops.save();
@@ -169,11 +169,11 @@ public class VoidDropsScreen extends Screen {
 		y = 82;
 		g.text(this.ui, Component.literal("Animation"), 12, y + 4, Glass.TEXT_DIM, true);
 		int ax = 18 + this.ui.width("Animation");
-		ax = styleButton(g, mx, my, ax, y, "Slayer", "Hieb", d.slayerStyle, () -> d.slayerStyle = flip(d.slayerStyle),
+		ax = styleButton(g, mx, my, ax, y, "Slayer", "Slash", d.slayerStyle, () -> d.slayerStyle = flip(d.slayerStyle),
 				() -> DropCard.show(sample("JUDGEMENT_CORE"), DropDesign.SLAYER, null));
-		ax = styleButton(g, mx, my, ax, y, "RNG", "Glücksrad", d.rngStyle, () -> d.rngStyle = flip(d.rngStyle),
+		ax = styleButton(g, mx, my, ax, y, "RNG", "Slot reel", d.rngStyle, () -> d.rngStyle = flip(d.rngStyle),
 				() -> DropCard.show(sample("ULTIMATE_CHIMERA;5"), DropDesign.RNG, null));
-		styleButton(g, mx, my, ax, y, "Trophy", "Sprung", d.trophyStyle, () -> d.trophyStyle = flip(d.trophyStyle),
+		styleButton(g, mx, my, ax, y, "Trophy", "Jump", d.trophyStyle, () -> d.trophyStyle = flip(d.trophyStyle),
 				() -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND"));
 
 		// search
@@ -181,7 +181,7 @@ public class VoidDropsScreen extends Screen {
 		boolean sh = DemonCanvas.over(mx, my, 12, y, W - 12, y + 18);
 		Glass.tile(g, 12, y, W - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, W - 12, y + 18, 0.6f);
-		String hint = query.isEmpty() && !searchFocused ? "⌕ Drop hinzufügen – Item oder Enchant suchen (z. B. Mirror)"
+		String hint = query.isEmpty() && !searchFocused ? "⌕ Add drop – search item or enchant (e.g. Mirror)"
 				: "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		if (allSelected) {
 			int sx = 18 + this.ui.width("⌕ ");
@@ -200,7 +200,7 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	private void list(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int top, int bottom) {
-		g.text(this.ui, Component.literal("Deine Drops (" + d.drops.size() + ")"), 12, top, Glass.TEXT_DIM, true);
+		g.text(this.ui, Component.literal("Your drops (" + d.drops.size() + ")"), 12, top, Glass.TEXT_DIM, true);
 		top += 12;
 		int visible = (bottom - top) / ROW;
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, d.drops.size() - visible)));
@@ -228,13 +228,13 @@ public class VoidDropsScreen extends Screen {
 			canvas.button(g, this.ui, mx, my, W - 38, ry + 3, 22, 15, "✕", false, () -> VoidDrops.remove(e));
 		}
 		if (d.drops.isEmpty()) {
-			g.centeredText(this.ui, Component.literal("Noch keine Drops – oben suchen und hinzufügen."), W / 2, top + 20, Glass.TEXT_DIM);
+			g.centeredText(this.ui, Component.literal("No drops yet – search above and add one."), W / 2, top + 20, Glass.TEXT_DIM);
 		}
 	}
 
 	private void results(GuiGraphicsExtractor g, int mx, int my, int top, int bottom) {
 		if (results.isEmpty()) {
-			g.centeredText(this.ui, Component.literal("Nichts gefunden"), W / 2, top + 16, Glass.TEXT_DIM);
+			g.centeredText(this.ui, Component.literal("Nothing found"), W / 2, top + 16, Glass.TEXT_DIM);
 			return;
 		}
 		int visible = (bottom - top) / ROW;
@@ -250,9 +250,9 @@ public class VoidDropsScreen extends Screen {
 			if (e.book) g.text(this.ui, Component.literal("Enchant"), W - 150, ry + 7, Glass.TEXT_DIM, true);
 			boolean added = VoidDrops.get().drops.stream().anyMatch(x -> x.id.equals(e.id));
 			if (added) {
-				g.text(this.ui, Component.literal("✔ drin"), W - 64, ry + 7, Glass.ACCENT, true);
+				g.text(this.ui, Component.literal("✔ added"), W - 64, ry + 7, Glass.ACCENT, true);
 			} else {
-				canvas.button(g, this.ui, mx, my, W - 90, ry + 3, 74, 15, "+ hinzufügen", true, () -> {
+				canvas.button(g, this.ui, mx, my, W - 90, ry + 3, 74, 15, "+ Add", true, () -> {
 					VoidDrops.add(e.id);
 					query = "";
 					searchFocused = false;
@@ -273,9 +273,9 @@ public class VoidDropsScreen extends Screen {
 		return s.isEmpty() ? new ItemStack(net.minecraft.world.item.Items.NETHER_STAR) : s;
 	}
 
-	/** "Slayer: Hieb ▶" – click the name to switch between the animation and the card, ▶ to try it. */
+	/** "Slayer: Slash ▶" – click the name to switch between the animation and the card, ▶ to try it. */
 	private int styleButton(GuiGraphicsExtractor g, int mx, int my, int x, int y, String kind, String anim, String style, Runnable flip, Runnable test) {
-		String label = kind + ": " + ("CARD".equals(style) ? "Karte" : anim);
+		String label = kind + ": " + ("CARD".equals(style) ? "Card" : anim);
 		int w = this.ui.width(label) + 12;
 		canvas.button(g, this.ui, mx, my, x, y, w, 16, label, !"CARD".equals(style), () -> {
 			flip.run();

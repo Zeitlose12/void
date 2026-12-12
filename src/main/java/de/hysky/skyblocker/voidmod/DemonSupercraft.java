@@ -16,7 +16,7 @@ import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
 public final class DemonSupercraft {
 	private static @Nullable String expected;
 	private static long expectedAt;
-	/** Set when you clicked an ingredient or "Zurück" in Demon's recipe window: Hypixel's next menu keeps the look. */
+	/** Set when you clicked an ingredient or "Back" in Demon's recipe window: Hypixel's next menu keeps the look. */
 	private static long continueAt;
 	private static boolean continued;
 

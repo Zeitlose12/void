@@ -93,8 +93,8 @@ public final class DropCard {
 			v /= 1000;
 			u++;
 		}
-		String s = v >= 100 || u == 0 ? String.format(Locale.GERMAN, "%.0f", v) : String.format(Locale.GERMAN, "%.1f", v);
-		if (s.endsWith(",0")) s = s.substring(0, s.length() - 2);
+		String s = v >= 100 || u == 0 ? String.format(Locale.ROOT, "%.0f", v) : String.format(Locale.ROOT, "%.1f", v);
+		if (s.endsWith(".0")) s = s.substring(0, s.length() - 2);
 		return s + units[u];
 	}
 

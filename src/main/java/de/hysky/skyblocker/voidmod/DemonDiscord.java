@@ -12,7 +12,7 @@ import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.Utils;
 
 /**
- * Demon's Discord status ("Spielt Demon"): your own Discord app with the Demon logo, the island you're on (with its
+ * Demon's Discord status ("Playing Demon"): your own Discord app with the Demon logo, the island you're on (with its
  * icon), your SkyBlock level, your own text (e.g. your Diana rank) and optionally your purse. Settings are in
  * /demon → Einstellungen → Discord. It only talks to the Discord app on your PC - nothing goes to Hypixel.
  */

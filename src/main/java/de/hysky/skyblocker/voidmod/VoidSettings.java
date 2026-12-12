@@ -43,7 +43,7 @@ public final class VoidSettings {
 		public boolean hudCompact = false;
 		/** Widgets that keep their own place on each island. */
 		public java.util.Set<String> hudIslandOnly = new java.util.HashSet<>();
-		/** Discord status ("Spielt Demon") with your own Discord app. */
+		/** Discord status ("Playing Demon") with your own Discord app. */
 		public boolean discordEnabled = true;
 		public String discordAppId = "1581265149648441426";
 		public boolean discordIsland = true;
@@ -55,7 +55,7 @@ public final class VoidSettings {
 		public String font = "minecraft";
 		/** Set once Demon switched to the Light-style Minecraft font. */
 		public boolean fontLight = false;
-		/** Widgets with "Frei verschieben" off: they stay put and can't be dragged by accident. */
+		/** Widgets with "Move freely" off: they stay put and can't be dragged by accident. */
 		public java.util.Set<String> hudLocked = new java.util.HashSet<>();
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;

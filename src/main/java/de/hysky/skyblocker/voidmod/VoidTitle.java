@@ -114,7 +114,7 @@ public final class VoidTitle {
 		float ty;
 
 		JoinButton(int x, int y, Button.OnPress onPress) {
-			super(x, y, 200, 20, Component.literal("▶ Hypixel beitreten").withStyle(ChatFormatting.GREEN), onPress, DEFAULT_NARRATION);
+			super(x, y, 200, 20, Component.literal("▶ Join Hypixel").withStyle(ChatFormatting.GREEN), onPress, DEFAULT_NARRATION);
 			drawnX = x;
 			drawnY = y;
 		}

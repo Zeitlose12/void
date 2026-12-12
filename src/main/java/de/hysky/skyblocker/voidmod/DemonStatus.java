@@ -55,9 +55,9 @@ public final class DemonStatus {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		List<String> missing = new ArrayList<>();
-		if (NEURepoManager.isLoading() || !ItemRepository.filesImported()) missing.add("Item-Datenbank");
-		if (TooltipInfoType.BAZAAR.getData() == null) missing.add("Bazaar-Preise");
-		if (TooltipInfoType.LOWEST_BINS.getData() == null) missing.add("AH-Preise");
+		if (NEURepoManager.isLoading() || !ItemRepository.filesImported()) missing.add("item database");
+		if (TooltipInfoType.BAZAAR.getData() == null) missing.add("Bazaar prices");
+		if (TooltipInfoType.LOWEST_BINS.getData() == null) missing.add("AH prices");
 		long waited = System.currentTimeMillis() - joinedAt;
 		if (!missing.isEmpty() && waited < GIVE_UP_MS) {
 			// still loading in the background - look again in 5 s, no message yet
@@ -66,9 +66,9 @@ public final class DemonStatus {
 		}
 		MutableComponent line = Component.literal("◆ Demon ").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD);
 		if (missing.isEmpty()) {
-			line.append(Component.literal("✔ Alles geladen – Einstellungen, Item-Locks, Item-Datenbank und Preise sind bereit.").withStyle(ChatFormatting.GREEN));
+			line.append(Component.literal("✔ All loaded – settings, item locks, item database and prices are ready.").withStyle(ChatFormatting.GREEN));
 		} else {
-			line.append(Component.literal("⚠ Nach 3 Minuten immer noch nicht geladen: " + String.join(", ", missing) + ". Bitte latest.log prüfen.").withStyle(ChatFormatting.GOLD));
+			line.append(Component.literal("⚠ Still not loaded after 3 minutes: " + String.join(", ", missing) + ". Please check latest.log.").withStyle(ChatFormatting.GOLD));
 		}
 		mc.player.sendSystemMessage(line);
 	}

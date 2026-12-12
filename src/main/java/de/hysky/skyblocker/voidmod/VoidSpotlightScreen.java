@@ -61,7 +61,7 @@ public class VoidSpotlightScreen extends Screen {
 	private record Hit(int ax, int ay, int bx, int by, Runnable action) {}
 
 	public VoidSpotlightScreen(@Nullable Screen parent) {
-		super(Component.literal("Demon · Suche"));
+		super(Component.literal("Demon · Search"));
 		this.parent = parent;
 	}
 
@@ -72,7 +72,7 @@ public class VoidSpotlightScreen extends Screen {
 		EditBox box = new EditBox(this.font, x0 + 26, top + 7, W - 90, 14, Component.literal("Search"));
 		box.setBordered(false);
 		box.setMaxLength(60);
-		box.setHint(Component.literal("Item suchen…").withStyle(ChatFormatting.GRAY));
+		box.setHint(Component.literal("Search item…").withStyle(ChatFormatting.GRAY));
 		box.setValue(query);
 		box.setResponder(q -> {
 			query = q;
@@ -107,7 +107,7 @@ public class VoidSpotlightScreen extends Screen {
 		// search bar
 		Glass.panel(g, x0, top, x1(), top + 28, 1f);
 		g.text(this.font, Component.literal("⌕"), x0 + 10, top + 9, Glass.TEXT_DIM, true);
-		g.text(this.font, Component.literal("Strg + K"), x1() - 56, top + 10, Glass.argb(0.4f, 0xFFFFFF), true);
+		g.text(this.font, Component.literal("Ctrl + K"), x1() - 56, top + 10, Glass.argb(0.4f, 0xFFFFFF), true);
 		super.extractRenderState(g, mouseX, mouseY, delta);
 
 		int y = top + 34;
@@ -124,7 +124,7 @@ public class VoidSpotlightScreen extends Screen {
 				net.minecraft.network.chat.Component hn = e.stack().getStackOrEmpty().getHoverName();
 				g.text(this.font, hn.getString().equals(e.name()) ? hn : net.minecraft.network.chat.Component.literal(e.name()).withStyle(hn.getStyle()), x0 + 32, ry + 6, -1, true);
 				if (i == 0 && !e.lower().contains(query.trim().toLowerCase(java.util.Locale.ENGLISH))) {
-					String hint = "Meintest du das?";
+					String hint = "Did you mean this?";
 					g.text(this.font, Component.literal(hint), x1() - 12 - this.font.width(hint), ry + 6, Glass.TEXT_DIM, true);
 				}
 				final VoidSpotlight.Entry pickEntry = e;
@@ -133,7 +133,7 @@ public class VoidSpotlightScreen extends Screen {
 			return;
 		}
 		if (item == null) {
-			if (!query.isBlank()) g.centeredText(this.font, Component.literal("Nichts gefunden"), this.width / 2, y + 8, Glass.TEXT_DIM);
+			if (!query.isBlank()) g.centeredText(this.font, Component.literal("Nothing found"), this.width / 2, y + 8, Glass.TEXT_DIM);
 			return;
 		}
 		recipeWindow(g, mouseX, mouseY, y);
@@ -163,7 +163,7 @@ public class VoidSpotlightScreen extends Screen {
 		if (rarity != SkyblockItemRarity.UNKNOWN) g.text(this.font, Component.literal(rarity.name), x0 + 42, y + 22, 0xFF000000 | rarity.color, true);
 		if (!history.isEmpty()) {
 			boolean bh = hover(mouseX, mouseY, x1() - 60, y + 8, x1() - 8, y + 20);
-			g.text(this.font, Component.literal("‹ Zurück"), x1() - 54, y + 10, bh ? Glass.TEXT : Glass.TEXT_DIM, true);
+			g.text(this.font, Component.literal("‹ Back"), x1() - 54, y + 10, bh ? Glass.TEXT : Glass.TEXT_DIM, true);
 			hits.add(new Hit(x1() - 60, y + 8, x1() - 8, y + 20, this::back));
 		}
 
@@ -179,16 +179,16 @@ public class VoidSpotlightScreen extends Screen {
 			g.text(this.font, Component.literal(prices.get(i)[0]), px, ry + 2, Glass.TEXT_DIM, true);
 			g.text(this.font, Component.literal(prices.get(i)[1]), px, ry + 11, Glass.GOLD, true);
 		}
-		if (prices.isEmpty()) g.text(this.font, Component.literal("Keine Preisdaten"), x0 + 12, py + 4, Glass.TEXT_DIM, true);
+		if (prices.isEmpty()) g.text(this.font, Component.literal("No price data"), x0 + 12, py + 4, Glass.TEXT_DIM, true);
 
 		// tabs: plain text with an underline, spaced out, a line below
 		int ty = py + 64;
 		int tx = x0 + 12;
-		tx = tab(g, mouseX, mouseY, tx, ty, "Rezept (" + recipes.size() + ")", !showUsages, () -> {
+		tx = tab(g, mouseX, mouseY, tx, ty, "Recipe (" + recipes.size() + ")", !showUsages, () -> {
 			showUsages = false;
 			page = 0;
 		}) + 18;
-		tx = tab(g, mouseX, mouseY, tx, ty, "Verwendet in (" + usages.size() + ")", showUsages, () -> {
+		tx = tab(g, mouseX, mouseY, tx, ty, "Used in (" + usages.size() + ")", showUsages, () -> {
 			showUsages = true;
 			page = 0;
 		}) + 18;
@@ -201,7 +201,7 @@ public class VoidSpotlightScreen extends Screen {
 		// recipe
 		int ry = ty + 20;
 		if (list.isEmpty()) {
-			g.text(this.font, Component.literal(showUsages ? "Wird in keinem Rezept verwendet" : "Kein Rezept – wird nicht hergestellt"), x0 + 12, ry + 6, Glass.TEXT_DIM, true);
+			g.text(this.font, Component.literal(showUsages ? "Not used in any recipe" : "No recipe – not crafted"), x0 + 12, ry + 6, Glass.TEXT_DIM, true);
 			return;
 		}
 		page = Math.max(0, Math.min(page, list.size() - 1));
@@ -260,7 +260,7 @@ public class VoidSpotlightScreen extends Screen {
 			boolean bh = hover(mouseX, mouseY, x0 + 12, by, x1() - 12, by + 20);
 			Glass.tile(g, x0 + 12, by, x1() - 12, by + 20, 1f, true);
 			Glass.rim(g, x0 + 12, by, x1() - 12, by + 20, bh ? 0.9f : 0.5f);
-			g.centeredText(this.font, Component.literal("+ Quick Supercraft öffnen"), (x0 + x1()) / 2, by + 6, Glass.ACCENT);
+			g.centeredText(this.font, Component.literal("+ Open Quick Supercraft"), (x0 + x1()) / 2, by + 6, Glass.ACCENT);
 			final String id = item.getSkyblockApiId();
 			final String name = s.getHoverName().getString();
 			hits.add(new Hit(x0 + 12, by, x1() - 12, by + 20, () -> DemonSupercraft.open(id, name)));
@@ -293,11 +293,11 @@ public class VoidSpotlightScreen extends Screen {
 			Object2DoubleMap<String> lbin = TooltipInfoType.LOWEST_BINS.getData();
 			if (lbin != null && lbin.containsKey(api)) out.add(new String[]{"Lowest BIN", DropCard.coins(lbin.getDouble(api))});
 			Object2DoubleMap<String> avg = TooltipInfoType.THREE_DAY_AVERAGE.getData();
-			if (avg != null && avg.containsKey(api)) out.add(new String[]{"Ø 3 Tage BIN", DropCard.coins(avg.getDouble(api))});
+			if (avg != null && avg.containsKey(api)) out.add(new String[]{"3 day avg BIN", DropCard.coins(avg.getDouble(api))});
 			Object2DoubleMap<String> npc = TooltipInfoType.NPC.getData();
-			if (npc != null && npc.containsKey(api)) out.add(new String[]{"NPC-Verkauf", DropCard.coins(npc.getDouble(api))});
+			if (npc != null && npc.containsKey(api)) out.add(new String[]{"NPC sell", DropCard.coins(npc.getDouble(api))});
 			double craft = ItemUtils.getCraftCost(neu);
-			if (craft > 0) out.add(new String[]{"Herstellung", DropCard.coins(craft)});
+			if (craft > 0) out.add(new String[]{"Crafting", DropCard.coins(craft)});
 		} catch (Exception _) {
 			// price data not loaded yet
 		}

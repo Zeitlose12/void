@@ -40,7 +40,7 @@ import de.hysky.skyblocker.utils.Utils;
  * Demon's menu (/demon). Left: categories, and at the bottom HUD editor, drop cards and settings.
  * Middle: one glass card per feature with its main switch - only the switch toggles. Click a card and all
  * its options show on the right, with a colour picker for colours. It edits the same config as
- * Skyblocker's classic menu (Settings → "Klassisches Menü").
+ * Skyblocker's classic menu (Settings → "Classic menu").
  */
 public class VoidMenuScreen extends Screen {
 	private static final int W = 540;
@@ -221,7 +221,7 @@ public class VoidMenuScreen extends Screen {
 			picker = null;
 			this.minecraft.execute(() -> this.minecraft.gui.setScreen(this.parent));
 			if (this.minecraft.player != null) {
-				this.minecraft.player.sendSystemMessage(Component.literal("◆ Demon: Im Menü ist ein Fehler aufgetreten – Fenster geschlossen statt Absturz.").withStyle(ChatFormatting.RED));
+				this.minecraft.player.sendSystemMessage(Component.literal("◆ Demon: the menu hit an error – closed the window instead of crashing.").withStyle(ChatFormatting.RED));
 			}
 		}
 	}
@@ -261,15 +261,15 @@ public class VoidMenuScreen extends Screen {
 			y += 16;
 		}
 		int by = H - 66;
-		navItem(g, mx, my, by, "▦ HUD bearbeiten", false, () -> {
+		navItem(g, mx, my, by, "▦ Edit HUD", false, () -> {
 			// edit the island you are on (Hub when you are not in SkyBlock)
 			Location here = Utils.getLocation();
 			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
 			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
 		});
-		navItem(g, mx, my, by + 15, "✦ Drop-Karten", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
+		navItem(g, mx, my, by + 15, "✦ Drop cards", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
 		navItem(g, mx, my, by + 30, "◎ Discord", page == DISCORD && query.isEmpty(), () -> openPage(DISCORD));
-		navItem(g, mx, my, by + 45, "⚙ Einstellungen", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
+		navItem(g, mx, my, by + 45, "⚙ Settings", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
 	}
 
 	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, Runnable action) {
@@ -306,8 +306,8 @@ public class VoidMenuScreen extends Screen {
 	}
 
 	private String pageName() {
-		if (!query.isEmpty()) return "Suche";
-		if (page == SETTINGS) return "Einstellungen";
+		if (!query.isEmpty()) return "Search";
+		if (page == SETTINGS) return "Settings";
 		if (page == DISCORD) return "Discord";
 		return page >= 0 && page < categories.size() ? categories.get(page).name().getString() : "";
 	}
@@ -319,7 +319,7 @@ public class VoidMenuScreen extends Screen {
 		boolean sh = DemonCanvas.over(mx, my, x0, 6, x1, 22);
 		g.fill(x0, 6, x1, 22, Glass.argb(searchFocused ? 0.14f : sh ? 0.10f : 0.07f, 0xFFFFFF));
 		if (searchFocused) Glass.rim(g, x0, 6, x1, 22, 0.5f);
-		String shown = query.isEmpty() && !searchFocused ? "⌕ Feature suchen" : "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+		String shown = query.isEmpty() && !searchFocused ? "⌕ Search features" : "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		if (allSelected) {
 			int sx = x0 + 6 + this.ui.width("⌕ ");
 			g.fill(sx - 1, 8, sx + this.ui.width(query) + 1, 19, Glass.argb(0.45f, 0x5DCAA5));
@@ -393,7 +393,7 @@ public class VoidMenuScreen extends Screen {
 			y += 22;
 			if (open) y = openPanel(g, mx, my, card, x, r, y, top, bottom);
 		}
-		if (cards.isEmpty()) g.centeredText(this.ui, Component.literal("Nichts gefunden"), (x + r) / 2, top + 24, Glass.TEXT_DIM);
+		if (cards.isEmpty()) g.centeredText(this.ui, Component.literal("Nothing found"), (x + r) / 2, top + 24, Glass.TEXT_DIM);
 		canvas.unscissor(g);
 		mainHeight = y + mainScroll - top;
 		scrollbar(g, top, bottom);
@@ -484,7 +484,7 @@ public class VoidMenuScreen extends Screen {
 		StringBuilder out = new StringBuilder();
 		for (Component c : source.description()) {
 			String s = c.getString().trim();
-			if (s.isEmpty() || s.contains(".@Tooltip") || s.equalsIgnoreCase("Beschreibung") || s.equalsIgnoreCase("Description")) continue;
+			if (s.isEmpty() || s.contains(".@Tooltip") || s.equalsIgnoreCase("Description") || s.equalsIgnoreCase("Description")) continue;
 			if (!out.isEmpty()) out.append('\n');
 			out.append(s);
 		}
@@ -505,7 +505,7 @@ public class VoidMenuScreen extends Screen {
 		} else if (o instanceof KeyMappingOption km) {
 			KeyMapping key = km.keyMapping();
 			boolean listening = key == listeningKey;
-			String text = listening ? "> Taste <" : key.getTranslatedKeyMessage().getString();
+			String text = listening ? "> Key <" : key.getTranslatedKeyMessage().getString();
 			controlW = Math.min(64, Math.max(40, this.ui.width(text) + 10));
 			canvas.button(g, this.ui, mx, my, right - controlW, y + 1, controlW, ROW - 3, text, listening, () -> listeningKey = listening ? null : key);
 		} else if (bool(o) != null) {
@@ -527,7 +527,7 @@ public class VoidMenuScreen extends Screen {
 			float min = fc.min() == null ? -Float.MAX_VALUE : fc.min();
 			float max = fc.max() == null ? Float.MAX_VALUE : fc.max();
 			float step = fc.step() != null && fc.step() > 0 ? fc.step() : fc.min() != null && fc.max() != null ? Math.max(0.05f, (max - min) / 20f) : 0.1f;
-			controlW = number(g, mx, my, String.format(Locale.GERMAN, "%.2f", fo.binding().get()), right, y,
+			controlW = number(g, mx, my, String.format(Locale.ROOT, "%.2f", fo.binding().get()), right, y,
 					() -> set(fo, Math.max(min, fo.binding().get() - step)),
 					() -> set(fo, Math.min(max, fo.binding().get() + step)));
 		} else if (controller instanceof ColourController) {
@@ -540,7 +540,7 @@ public class VoidMenuScreen extends Screen {
 			canvas.hit(right - 22, top, right + 2, bottom, () -> picker = new DemonColorPicker(rgb,
 					c -> set(co, new java.awt.Color(c)), () -> picker = null));
 		} else {
-			String label = "Klassisch ›";
+			String label = "Classic ›";
 			controlW = this.ui.width(label) + 2;
 			boolean h = DemonCanvas.over(mx, my, right - controlW, y, right, y + ROW);
 			g.text(this.ui, Component.literal(label), right - controlW, y + 3, h ? Glass.ACCENT : Glass.TEXT_DIM, true);
@@ -607,25 +607,25 @@ public class VoidMenuScreen extends Screen {
 		int l = MAIN_L;
 		int r = DETAIL_R;
 		int y = HEADER + 8;
-		y = switchRow(g, mx, my, l, r, y, "Discord-Status anzeigen („Spielt Demon“)", d.discordEnabled, () -> d.discordEnabled = !d.discordEnabled);
-		y = fieldRow(g, mx, my, l, r, y, "Application ID", "id", d.discordAppId, "Zahl aus dem Discord Developer Portal");
-		y = switchRow(g, mx, my, l, r, y, "Insel anzeigen (mit Bild)", d.discordIsland, () -> d.discordIsland = !d.discordIsland);
-		y = switchRow(g, mx, my, l, r, y, "SkyBlock-Level anzeigen", d.discordLevel, () -> d.discordLevel = !d.discordLevel);
-		y = fieldRow(g, mx, my, l, r, y, "Eigener Text", "text", d.discordText, "z. B. Diana · Platz 300 all-time");
-		y = switchRow(g, mx, my, l, r, y, "Purse anzeigen", d.discordPurse, () -> d.discordPurse = !d.discordPurse);
-		y = switchRow(g, mx, my, l, r, y, "Untere Zeile wechselt (alle 10 s)", d.discordCycle, () -> d.discordCycle = !d.discordCycle);
+		y = switchRow(g, mx, my, l, r, y, "Show Discord status (\"Playing Demon\")", d.discordEnabled, () -> d.discordEnabled = !d.discordEnabled);
+		y = fieldRow(g, mx, my, l, r, y, "Application ID", "id", d.discordAppId, "Number from the Discord Developer Portal");
+		y = switchRow(g, mx, my, l, r, y, "Show island (with image)", d.discordIsland, () -> d.discordIsland = !d.discordIsland);
+		y = switchRow(g, mx, my, l, r, y, "Show SkyBlock level", d.discordLevel, () -> d.discordLevel = !d.discordLevel);
+		y = fieldRow(g, mx, my, l, r, y, "Custom text", "text", d.discordText, "e.g. Diana · #300 all-time");
+		y = switchRow(g, mx, my, l, r, y, "Show purse", d.discordPurse, () -> d.discordPurse = !d.discordPurse);
+		y = switchRow(g, mx, my, l, r, y, "Bottom line rotates (every 10 s)", d.discordCycle, () -> d.discordCycle = !d.discordCycle);
 
 		// how it looks in Discord
 		y += 4;
 		Glass.tile(g, l, y, r, y + 46, 1f, false);
-		g.text(this.ui, DemonFont.bold("Spielt Demon", DemonFont.pixels(canvas)), l + 8, y + 5, Glass.TEXT, true);
+		g.text(this.ui, DemonFont.bold("Playing Demon", DemonFont.pixels(canvas)), l + 8, y + 5, Glass.TEXT, true);
 		String top = (d.discordIsland ? "Crimson Isle" : "") + (d.discordIsland && d.discordLevel ? " · " : "")
 				+ (d.discordLevel ? "SkyBlock Level " + Math.max(0, d.lastLevel) : "");
 		String bottom = d.discordText.isBlank() ? (d.discordPurse ? "Purse: …" : "") : d.discordText;
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, top.isEmpty() ? "Hypixel SkyBlock" : top, r - l - 16)), l + 8, y + 17, Glass.TEXT_DIM, true);
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, bottom, r - l - 16)), l + 8, y + 28, Glass.TEXT_DIM, true);
 		y += 52;
-		for (net.minecraft.util.FormattedCharSequence line : this.ui.split(Component.literal("Tipp: In NoRisk die Discord-Anzeige ausschalten – sonst zeigt Discord nur NoRisks „SkyBlock“ statt Demon."), r - l)) {
+		for (net.minecraft.util.FormattedCharSequence line : this.ui.split(Component.literal("Tip: turn off NoRisk's and SkyHanni's Discord status, otherwise Discord shows theirs instead of Demon."), r - l)) {
 			g.text(this.ui, line, l, y, Glass.TEXT_DIM, true);
 			y += 10;
 		}
@@ -670,15 +670,15 @@ public class VoidMenuScreen extends Screen {
 
 		// title screen
 		int y = HEADER + 6;
-		g.text(this.ui, Component.literal("Startbildschirm"), l, y, Glass.TEXT_DIM, true);
+		g.text(this.ui, Component.literal("Title screen"), l, y, Glass.TEXT_DIM, true);
 		y += 12;
 		Glass.tile(g, l, y, r, y + 44, 1f, false);
 		String name = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
 		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.2f, System.currentTimeMillis());
 		y += 50;
-		y = switchRow(g, mx, my, l, r, y, "Eigener Startbildschirm", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
+		y = switchRow(g, mx, my, l, r, y, "Custom title screen", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
 
-		g.text(this.ui, Component.literal("Farben des Namens"), l + 6, y + 4, Glass.TEXT, true);
+		g.text(this.ui, Component.literal("Name colors"), l + 6, y + 4, Glass.TEXT, true);
 		int sx = r - 6;
 		if (d.nameColors.size() > 2) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "−", false, () -> {
 			d.nameColors.remove(d.nameColors.size() - 1);
@@ -702,18 +702,18 @@ public class VoidMenuScreen extends Screen {
 			sx = x - 4;
 		}
 		y += ROW + 2;
-		y = switchRow(g, mx, my, l, r, y, "Fett", d.nameBold, () -> {
+		y = switchRow(g, mx, my, l, r, y, "Bold", d.nameBold, () -> {
 			d.nameBold = !d.nameBold;
 			VoidNameStyle.invalidate();
 		});
-		y = switchRow(g, mx, my, l, r, y, "Welle (Farben laufen durch)", d.nameWave, () -> {
+		y = switchRow(g, mx, my, l, r, y, "Wave (colors run through)", d.nameWave, () -> {
 			d.nameWave = !d.nameWave;
 			VoidNameStyle.invalidate();
 		});
 
 		// font of Demon's windows
 		y += 4;
-		g.text(this.ui, Component.literal("Schrift der Demon-Fenster"), l + 6, y + 3, Glass.TEXT, true);
+		g.text(this.ui, Component.literal("Font of Demon windows"), l + 6, y + 3, Glass.TEXT, true);
 		String fontLabel = DemonFont.label(DemonFont.choice()) + " ›";
 		int fw = this.ui.width(fontLabel) + 16;
 		canvas.button(g, this.ui, mx, my, r - 6 - fw, y, fw, ROW - 2, fontLabel, false, () -> {
@@ -728,9 +728,9 @@ public class VoidMenuScreen extends Screen {
 		y += 6;
 		g.text(this.ui, Component.literal("Layout"), l, y, Glass.TEXT_DIM, true);
 		y += 12;
-		y = switchRow(g, mx, my, l, r, y, "Auktionshaus und Bazaar im Demon-Look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
+		y = switchRow(g, mx, my, l, r, y, "Auction House and Bazaar in Demon look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
 		y += 8;
-		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Klassisches Skyblocker-Menü öffnen", false,
+		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
 	}
 

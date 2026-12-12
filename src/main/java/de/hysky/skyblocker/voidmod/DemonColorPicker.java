@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * A small colour picker for Demon's windows: a saturation/brightness field, a hue strip, the hex code
- * and "Fertig". Click or drag in the field and the strip; the colour is applied right away.
+ * and "Done". Click or drag in the field and the strip; the colour is applied right away.
  */
 public final class DemonColorPicker {
 	public static final int W = 132;
@@ -65,7 +65,7 @@ public final class DemonColorPicker {
 		int by = fy + FIELD_H + 6;
 		g.fill(fx, by, fx + 14, by + 12, 0xFF000000 | rgb());
 		g.text(font, Component.literal(String.format(Locale.ROOT, "#%06X", rgb())), fx + 18, by + 2, Glass.TEXT, true);
-		canvas.button(g, font, mx, my, px + W - 46, by - 1, 40, 14, "Fertig", true, close);
+		canvas.button(g, font, mx, my, px + W - 46, by - 1, 40, 14, "Done", true, close);
 		canvas.hit(fx, fy, fx + FIELD, fy + FIELD_H, () -> dragging = 1);
 		canvas.hit(hx, fy, hx + 12, fy + FIELD_H, () -> dragging = 2);
 	}

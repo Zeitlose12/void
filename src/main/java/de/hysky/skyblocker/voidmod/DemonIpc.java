@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Demon's own small Discord connection for the status ("Spielt Demon"). Discord's connection point on Windows is
+ * Demon's own small Discord connection for the status ("Playing Demon"). Discord's connection point on Windows is
  * a named pipe that does one thing at a time: the library Skyblocker uses reads and writes on it at the same time,
  * which can leave the login to Discord waiting forever. Here everything runs on one thread, strictly in turn:
  * send a message, read Discord's answer, then the next one.

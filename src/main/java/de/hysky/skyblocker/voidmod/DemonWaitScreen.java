@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * A small "Suche läuft …" window shown between sending a search or amount to Hypixel and Hypixel opening the next
+ * A small "Searching …" window shown between sending a search or amount to Hypixel and Hypixel opening the next
  * menu, so the mouse stays in the menu and you can't turn around by accident. Hypixel's menu replaces it; if none
  * comes within 3 seconds it closes by itself.
  */

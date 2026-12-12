@@ -69,7 +69,7 @@ public final class DemonWidgetMenu {
 		return VoidHudStyle.ENABLED && inside(mx, my);
 	}
 
-	/** "Frei verschieben": tab widgets switch between free and automatic place, others between free and locked. */
+	/** "Move freely": tab widgets switch between free and automatic place, others between free and locked. */
 	private static boolean isFree(WidgetsConfigurationScreen editor, PositionedWidget t) {
 		if (editor.voidCanBeAuto(t)) return editor.voidIsFree(t);
 		return !VoidSettings.get().hudLocked.contains(t.widget.getInternalID());
@@ -105,33 +105,33 @@ public final class DemonWidgetMenu {
 		// free to move: stays exactly where you drag it
 		boolean free = isFree(editor, t);
 		boolean canAuto = editor.voidCanBeAuto(t);
-		g.text(font, Component.literal("Frei verschieben"), x + 10, cy + 4, Glass.TEXT, true);
+		g.text(font, Component.literal("Move freely"), x + 10, cy + 4, Glass.TEXT, true);
 		Glass.toggle(g, r - 18, cy + 3, free, 1f);
 		cy += ROW;
-		String hint = free ? "bleibt genau, wo du es hinziehst" : canAuto ? "wird automatisch angeordnet" : "festgesetzt – lässt sich nicht ziehen";
+		String hint = free ? "stays exactly where you drag it" : canAuto ? "is arranged automatically" : "locked – can't be dragged";
 		g.text(font, Component.literal(hint), x + 10, cy, Glass.TEXT_DIM, true);
 		cy += 10;
 
 		// size
-		g.text(font, Component.literal("Größe"), x + 10, cy + 4, Glass.TEXT, true);
+		g.text(font, Component.literal("Size"), x + 10, cy + 4, Glass.TEXT, true);
 		String pct = Math.round(t.widget.voidScale() * 100) + " %";
 		button(g, font, mx, my, r - 14, cy + 1, 14, "+");
 		g.centeredText(font, Component.literal(pct), r - 36, cy + 4, Glass.TEXT);
 		button(g, font, mx, my, r - 72, cy + 1, 14, "−");
 		cy += ROW;
-		g.text(font, Component.literal("oder Mausrad über dem Widget"), x + 10, cy, Glass.TEXT_DIM, true);
+		g.text(font, Component.literal("or mouse wheel over the widget"), x + 10, cy, Glass.TEXT_DIM, true);
 		cy += 10;
 
 		// only on this island
 		boolean only = VoidSettings.get().hudIslandOnly.contains(t.widget.getInternalID());
-		g.text(font, Component.literal("Nur auf dieser Insel"), x + 10, cy + 4, Glass.TEXT, true);
+		g.text(font, Component.literal("Only on this island"), x + 10, cy + 4, Glass.TEXT, true);
 		Glass.toggle(g, r - 18, cy + 3, only, 1f);
 		cy += ROW;
 
 		// the widget's own options (Skyblocker's buttons)
 		if (!options.isEmpty()) {
 			g.fill(x + 8, cy + 2, x + W - 8, cy + 3, Glass.argb(0.12f, 0xFFFFFF));
-			g.text(font, Component.literal("Optionen dieses Widgets"), x + 10, cy + 6, Glass.TEXT_DIM, true);
+			g.text(font, Component.literal("This widget's options"), x + 10, cy + 6, Glass.TEXT_DIM, true);
 			cy += 16;
 			for (AbstractWidget w : options) {
 				w.setPosition(x + 8, cy);
@@ -146,7 +146,7 @@ public final class DemonWidgetMenu {
 		boolean rh = mx >= x + 8 && mx < x + W - 8 && my >= cy && my < cy + 20;
 		g.fill(x + 8, cy, x + W - 8, cy + 20, Glass.argb(rh ? 0.32f : 0.18f, 0xF09595));
 		Glass.rim(g, x + 8, cy, x + W - 8, cy + 20, 0.5f);
-		g.centeredText(font, Component.literal(t.fromTab ? "Ausblenden" : "Entfernen"), x + W / 2, cy + 6, 0xFFF7C1C1);
+		g.centeredText(font, Component.literal(t.fromTab ? "Hide" : "Remove"), x + W / 2, cy + 6, 0xFFF7C1C1);
 	}
 
 	private static void button(GuiGraphicsExtractor g, Font font, int mx, int my, int bx, int by, int w, String label) {
