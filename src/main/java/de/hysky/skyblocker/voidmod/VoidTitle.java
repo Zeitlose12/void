@@ -186,36 +186,7 @@ public final class VoidTitle {
 		float scale = 4f;
 		int y = Math.max(4, py - 8 - Math.round(font.lineHeight * scale));
 
-		// [544] in your level colour, the name in your gradient, then your emblem - like your name in chat
-		float small = 2f;
-		String lvl = d.lastLevel > 0 ? String.valueOf(d.lastLevel) : "";
-		float lvlW = lvl.isEmpty() ? 0 : (font.width("[" + lvl + "]") + 4) * small;
-		float nameW = nameWidth(font, name) * scale;
-		float embW = d.lastEmblem.isEmpty() ? 0 : (font.width(d.lastEmblem) + 4) * small;
-		float left = menuCenter - (lvlW + nameW + embW) / 2f;
-		float smallY = y + (font.lineHeight * scale - font.lineHeight * small) / 2f;
-		if (!lvl.isEmpty()) {
-			Matrix3x2fStack pose = g.pose();
-			pose.pushMatrix();
-			pose.translate(left, smallY);
-			pose.scale(small, small);
-			int bx = 0;
-			g.text(font, Component.literal("["), bx, 0, 0xFF000000 | d.lastBracketColor, true);
-			bx += font.width("[");
-			g.text(font, Component.literal(lvl), bx, 0, 0xFF000000 | d.lastLevelColor, true);
-			bx += font.width(lvl);
-			g.text(font, Component.literal("]"), bx, 0, 0xFF000000 | d.lastBracketColor, true);
-			pose.popMatrix();
-		}
-		drawName(g, font, name, left + lvlW + nameW / 2f, y, scale, now);
-		if (!d.lastEmblem.isEmpty()) {
-			Matrix3x2fStack pose = g.pose();
-			pose.pushMatrix();
-			pose.translate(left + lvlW + nameW + 4 * small, smallY);
-			pose.scale(small, small);
-			g.text(font, Component.literal(d.lastEmblem), 0, 0, 0xFF000000 | d.lastEmblemColor, true);
-			pose.popMatrix();
-		}
+		drawHeader(g, font, name, menuCenter, y, scale, now);
 
 		// level and purse (with a coin) in a glass pill
 		String levelPart = d.lastLevel > 0 ? "SkyBlock Level " + d.lastLevel : "";
@@ -238,6 +209,41 @@ public final class VoidTitle {
 			pose.popMatrix();
 			tx += coinW;
 			g.text(font, Component.literal(pursePart), tx, py + 3, Glass.GOLD, false);
+		}
+	}
+
+	/** "[544] Name Σ" centred at (cx, y): level in your level colour, name in your gradient, then your emblem. */
+	public static void drawHeader(GuiGraphicsExtractor g, Font font, String name, float cx, float y, float scale, long now) {
+		VoidSettings.Data d = VoidSettings.get();
+		// [544] in your level colour, the name in your gradient, then your emblem - like your name in chat
+		float small = scale / 2f;
+		String lvl = d.lastLevel > 0 ? String.valueOf(d.lastLevel) : "";
+		float lvlW = lvl.isEmpty() ? 0 : (font.width("[" + lvl + "]") + 4) * small;
+		float nameW = nameWidth(font, name) * scale;
+		float embW = d.lastEmblem.isEmpty() ? 0 : (font.width(d.lastEmblem) + 4) * small;
+		float left = cx - (lvlW + nameW + embW) / 2f;
+		float smallY = y + (font.lineHeight * scale - font.lineHeight * small) / 2f;
+		if (!lvl.isEmpty()) {
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(left, smallY);
+			pose.scale(small, small);
+			int bx = 0;
+			g.text(font, Component.literal("["), bx, 0, 0xFF000000 | d.lastBracketColor, true);
+			bx += font.width("[");
+			g.text(font, Component.literal(lvl), bx, 0, 0xFF000000 | d.lastLevelColor, true);
+			bx += font.width(lvl);
+			g.text(font, Component.literal("]"), bx, 0, 0xFF000000 | d.lastBracketColor, true);
+			pose.popMatrix();
+		}
+		drawName(g, font, name, left + lvlW + nameW / 2f, y, scale, now);
+		if (!d.lastEmblem.isEmpty()) {
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(left + lvlW + nameW + 4 * small, smallY);
+			pose.scale(small, small);
+			g.text(font, Component.literal(d.lastEmblem), 0, 0, 0xFF000000 | d.lastEmblemColor, true);
+			pose.popMatrix();
 		}
 	}
 

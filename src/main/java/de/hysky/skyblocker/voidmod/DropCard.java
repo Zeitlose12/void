@@ -1,5 +1,6 @@
 package de.hysky.skyblocker.voidmod;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.OptionalDouble;
 
@@ -20,7 +21,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.component.ItemLore;
 
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
@@ -125,6 +128,12 @@ public final class DropCard {
 		Matrix3x2fStack pose = g.pose();
 		float cx = sw / 2f;
 		float top = sh * 0.14f - lift;
+		// everything a bit bigger than before, but never taller than the screen allows
+		float big = Math.max(1f, Math.min(1.4f, sh * 0.78f / (top + 26 + H + 24)));
+		pose.pushMatrix();
+		pose.translate(cx, sh * 0.06f);
+		pose.scale(big, big);
+		pose.translate(-cx, -sh * 0.06f);
 
 		// title
 		pose.pushMatrix();
@@ -150,6 +159,17 @@ public final class DropCard {
 			g.centeredText(font, Component.literal(c.price), 0, 0, Glass.argb(a2, 0xFAC775));
 			pose.popMatrix();
 		}
+		pose.popMatrix();
+	}
+
+	/** The item's name; for enchanted books the enchantment (first lore line), e.g. "Ultimate Wise V". */
+	public static String displayName(ItemStack stack) {
+		String name = stack.getHoverName().getString();
+		if (stack.is(Items.ENCHANTED_BOOK) || "Enchanted Book".equals(name)) {
+			List<Component> lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
+			if (!lore.isEmpty() && !lore.getFirst().getString().isBlank()) return lore.getFirst().getString().trim();
+		}
+		return name;
 	}
 
 	private static void title(GuiGraphicsExtractor g, Font font, String text, DropDesign design, int accent, long now, float alpha) {
@@ -179,8 +199,7 @@ public final class DropCard {
 		g.fill(3, 3, W - 3, 4, Glass.argb(alpha * 0.25f, 0xFFFFFF));
 
 		// name
-		String name = c.stack.getHoverName().getString();
-		while (name.length() > 3 && font.width(name) > W - 12) name = name.substring(0, name.length() - 2) + "…";
+		String name = DemonCanvas.fit(font, displayName(c.stack), W - 12);
 		g.centeredText(font, Component.literal(name), W / 2, 8, Glass.argb(alpha, 0xFFFFFF));
 		g.fill(8, 19, W - 8, 20, Glass.argb(alpha * 0.4f, accent));
 
