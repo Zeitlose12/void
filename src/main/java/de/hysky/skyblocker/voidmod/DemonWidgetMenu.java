@@ -7,7 +7,6 @@ import org.jspecify.annotations.Nullable;
 
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -65,6 +64,17 @@ public final class DemonWidgetMenu {
 		return target != null && mx >= x && mx < x + W && my >= y && my < y + h;
 	}
 
+	/** Is the quick menu open and under the mouse? (The editor then ignores the widgets behind it.) */
+	public static boolean covers(double mx, double my) {
+		return VoidHudStyle.ENABLED && inside(mx, my);
+	}
+
+	/** "Frei verschieben": tab widgets switch between free and automatic place, others between free and locked. */
+	private static boolean isFree(WidgetsConfigurationScreen editor, PositionedWidget t) {
+		if (editor.voidCanBeAuto(t)) return editor.voidIsFree(t);
+		return !VoidSettings.get().hudLocked.contains(t.widget.getInternalID());
+	}
+
 	private static void open(WidgetsConfigurationScreen editor, PositionedWidget widget) {
 		target = widget;
 		options = new ArrayList<>(editor.voidOptionWidgets(widget));
@@ -82,20 +92,24 @@ public final class DemonWidgetMenu {
 	private static void draw(WidgetsConfigurationScreen editor, GuiGraphicsExtractor g, int mx, int my, float delta) {
 		PositionedWidget t = target;
 		if (t == null) return;
-		Font font = Minecraft.getInstance().font;
+		float px = Minecraft.getInstance().getWindow().getGuiScale();
+		Font font = DemonFont.get(px);
+		// nearly solid, so the widgets and hints behind don't shine through
+		g.fill(x + 1, y + 1, x + W - 1, y + h - 1, Glass.argb(0.78f, 0x12141E));
 		Glass.panel(g, x, y, x + W, y + h, 1f);
 		int cy = y + 8;
-		g.text(font, Component.literal(DemonCanvas.fit(font, t.widget.getInformation().displayName().getString(), W - 20)).withStyle(ChatFormatting.BOLD), x + 10, cy, Glass.TEXT, false);
+		g.text(font, DemonFont.bold(DemonCanvas.fit(font, t.widget.getInformation().displayName().getString(), W - 20), px), x + 10, cy, Glass.TEXT, false);
 		cy += 14;
 
 		int r = x + W - 10;
 		// free to move: stays exactly where you drag it
-		boolean free = editor.voidIsFree(t);
+		boolean free = isFree(editor, t);
 		boolean canAuto = editor.voidCanBeAuto(t);
 		g.text(font, Component.literal("Frei verschieben"), x + 10, cy + 4, Glass.TEXT, false);
-		Glass.toggle(g, r - 18, cy + 3, free, free && !canAuto ? 0.5f : 1f);
+		Glass.toggle(g, r - 18, cy + 3, free, 1f);
 		cy += ROW;
-		g.text(font, Component.literal(free ? "bleibt genau, wo du es hinziehst" : "wird automatisch angeordnet"), x + 10, cy, Glass.TEXT_DIM, false);
+		String hint = free ? "bleibt genau, wo du es hinziehst" : canAuto ? "wird automatisch angeordnet" : "festgesetzt – lässt sich nicht ziehen";
+		g.text(font, Component.literal(hint), x + 10, cy, Glass.TEXT_DIM, false);
 		cy += 10;
 
 		// size
@@ -156,11 +170,16 @@ public final class DemonWidgetMenu {
 			int r = x + W - 10;
 			int cy = y + 8 + 14;
 			if (my >= cy && my < cy + ROW && mx >= r - 22) {
-				boolean free = editor.voidIsFree(t);
-				if (!free || editor.voidCanBeAuto(t)) {
+				if (editor.voidCanBeAuto(t)) {
+					boolean free = editor.voidIsFree(t);
 					PositionedWidget now = editor.voidSetFree(t, !free);
 					target = free ? null : now;
 					editor.voidSave();
+				} else {
+					String id = t.widget.getInternalID();
+					VoidSettings.Data d = VoidSettings.get();
+					if (!d.hudLocked.remove(id)) d.hudLocked.add(id);
+					VoidSettings.save();
 				}
 				return true;
 			}

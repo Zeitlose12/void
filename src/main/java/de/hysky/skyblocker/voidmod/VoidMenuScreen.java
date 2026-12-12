@@ -66,6 +66,8 @@ public class VoidMenuScreen extends Screen {
 	private int detailHeight;
 	private String query = "";
 	private boolean searchFocused;
+	/** Ctrl+A: the whole search text is selected (typing replaces it, Backspace clears it). */
+	private boolean allSelected;
 	private @Nullable Card selected;
 	private @Nullable KeyMapping listeningKey;
 	private @Nullable DemonColorPicker picker;
@@ -74,8 +76,31 @@ public class VoidMenuScreen extends Screen {
 	/** Demon's clean font, sized for this window. */
 	private Font ui;
 
-	/** One feature: a group of options (or a single loose option) with its main switch. */
-	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<?>> options) {}
+	/**
+	 * One feature: a group of options (or a single loose option). {@code master} is the group's real on/off
+	 * option if it has one; otherwise the card's switch stands for all its on/off options together.
+	 */
+	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options) {
+		boolean hasSwitch() {
+			return master != null || !bools.isEmpty();
+		}
+
+		/** On if the main option is on - or, without one, if any of its options is on (so it works). */
+		boolean on() {
+			if (master != null) return Boolean.TRUE.equals(master.binding().get());
+			for (Option<Boolean> b : bools) {
+				if (Boolean.TRUE.equals(b.binding().get())) return true;
+			}
+			return false;
+		}
+
+		String key() {
+			return category + "/" + title;
+		}
+	}
+
+	/** What a card without a main option had switched on before you turned it off (to switch back on). */
+	private static final java.util.Map<String, java.util.Map<Option<Boolean>, Boolean>> SNAPSHOTS = new java.util.HashMap<>();
 
 	public VoidMenuScreen(@Nullable Screen parent) {
 		super(Component.literal("Demon"));
@@ -111,19 +136,49 @@ public class VoidMenuScreen extends Screen {
 			String title = group.name().getString();
 			if (title.isBlank()) {
 				// loose options: every one is its own card
-				for (Option<?> o : shown) out.add(new Card(o.name().getString(), cat, bool(o), List.of(o)));
+				for (Option<?> o : shown) out.add(new Card(o.name().getString(), cat, bool(o), bool(o) == null ? List.of() : List.of(bool(o)), List.of(o)));
 				continue;
 			}
 			Option<Boolean> master = null;
+			List<Option<Boolean>> bools = new ArrayList<>();
 			for (Option<?> o : shown) {
-				if (bool(o) != null) {
-					master = bool(o);
-					break;
-				}
+				Option<Boolean> b = bool(o);
+				if (b == null) continue;
+				bools.add(b);
+				if (master == null && isMainSwitch(b, title)) master = b;
 			}
-			out.add(new Card(title, cat, master, shown));
+			out.add(new Card(title, cat, master, bools, shown));
 		}
 		return out;
+	}
+
+	/** "Enabled", "Enable", "Enable <feature>" - a real main switch, not one of several sub-features. */
+	private static boolean isMainSwitch(Option<Boolean> o, String groupTitle) {
+		String n = o.name().getString().trim().toLowerCase(Locale.ROOT);
+		String t = groupTitle.trim().toLowerCase(Locale.ROOT);
+		return n.equals("enabled") || n.equals("enable") || n.equals("aktiviert") || n.equals("aktivieren")
+				|| n.equals("enable " + t) || n.equals(t) || n.equals(t + " enabled");
+	}
+
+	/** The card's switch: the main option, or all its options at once (remembering which ones were on). */
+	private void toggle(Card card) {
+		if (card.master != null) {
+			set(card.master, !card.on());
+			return;
+		}
+		if (card.on()) {
+			java.util.Map<Option<Boolean>, Boolean> before = new java.util.HashMap<>();
+			for (Option<Boolean> b : card.bools) {
+				before.put(b, Boolean.TRUE.equals(b.binding().get()));
+				if (b.modifiable()) set(b, false);
+			}
+			SNAPSHOTS.put(card.key(), before);
+		} else {
+			java.util.Map<Option<Boolean>, Boolean> before = SNAPSHOTS.remove(card.key());
+			for (Option<Boolean> b : card.bools) {
+				if (b.modifiable()) set(b, before == null || Boolean.TRUE.equals(before.get(b)));
+			}
+		}
 	}
 
 	@SuppressWarnings("unchecked")
@@ -238,6 +293,10 @@ public class VoidMenuScreen extends Screen {
 		Glass.tile(g, MAIN_L, 8, MAIN_R, 24, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, MAIN_L, 8, MAIN_R, 24, 0.6f);
 		String shown = query.isEmpty() && !searchFocused ? "⌕ Feature suchen" : "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+		if (allSelected) {
+			int sx = MAIN_L + 6 + this.ui.width("⌕ ");
+			g.fill(sx - 1, 10, sx + this.ui.width(query) + 1, 21, Glass.argb(0.45f, 0x5DCAA5));
+		}
 		g.text(this.ui, Component.literal(shown), MAIN_L + 6, 12, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, false);
 		canvas.hit(MAIN_L, 8, MAIN_R, 24, () -> searchFocused = true);
 
@@ -277,10 +336,10 @@ public class VoidMenuScreen extends Screen {
 		boolean hover = DemonCanvas.over(mx, my, x, Math.max(y, top), x + w, Math.min(y + CARD_H, bottom));
 		Glass.tile(g, x, y, x + w, y + CARD_H, 1f, hover || isSelected);
 		if (isSelected) Glass.rim(g, x, y, x + w, y + CARD_H, 0.7f);
-		int textW = w - (card.master != null ? 34 : 18);
+		int textW = w - (card.hasSwitch() ? 34 : 18);
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, card.title, textW)), x + 7, y + 5, Glass.TEXT, false);
 		int extra = card.options.size() - (card.master != null ? 1 : 0);
-		String sub = extra <= 0 ? (card.master != null ? "An / Aus" : "Öffnen") : extra + (extra == 1 ? " Option" : " Optionen");
+		String sub = extra <= 0 ? (card.hasSwitch() ? "An / Aus" : "Öffnen") : extra + (extra == 1 ? " Option" : " Optionen");
 		g.text(this.ui, Component.literal(sub), x + 7, y + 15, Glass.TEXT_DIM, false);
 		int clipTop = Math.max(y, top);
 		int clipBottom = Math.min(y + CARD_H, bottom);
@@ -289,12 +348,12 @@ public class VoidMenuScreen extends Screen {
 			detailScroll = 0;
 			picker = null;
 		});
-		if (card.master != null) {
-			boolean on = Boolean.TRUE.equals(card.master.binding().get());
+		if (card.hasSwitch()) {
+			boolean on = card.on();
 			int tx = x + w - 25;
-			Glass.toggle(g, tx, y + 8, on, card.master.modifiable() ? 1f : 0.4f);
-			Option<Boolean> master = card.master;
-			if (master.modifiable()) canvas.hit(tx - 3, Math.max(y + 4, top), tx + 21, Math.min(y + 22, bottom), () -> set(master, !on));
+			boolean modifiable = card.master != null ? card.master.modifiable() : card.bools.stream().anyMatch(Option::modifiable);
+			Glass.toggle(g, tx, y + 8, on, modifiable ? 1f : 0.4f);
+			if (modifiable) canvas.hit(tx - 3, Math.max(y + 4, top), tx + 21, Math.min(y + 22, bottom), () -> toggle(card));
 		} else {
 			g.text(this.ui, Component.literal("›"), x + w - 12, y + 9, Glass.TEXT_DIM, false);
 		}
@@ -590,6 +649,8 @@ public class VoidMenuScreen extends Screen {
 		if (!event.isAllowedChatCharacter()) return false;
 		if (!searchFocused && Character.isWhitespace(event.codepoint())) return false;
 		searchFocused = true;
+		if (allSelected) query = "";
+		allSelected = false;
 		query = (query + event.codepointAsString()).toLowerCase(Locale.ROOT);
 		mainScroll = 0;
 		return true;
@@ -613,8 +674,27 @@ public class VoidMenuScreen extends Screen {
 			query = "";
 			return true;
 		}
+		if (searchFocused && event.isSelectAll()) {
+			allSelected = !query.isEmpty();
+			return true;
+		}
+		if (searchFocused && event.isPaste() && this.minecraft != null) {
+			if (allSelected) query = "";
+			allSelected = false;
+			query = (query + this.minecraft.keyboardHandler.getClipboard().replace("\n", " ")).toLowerCase(Locale.ROOT);
+			mainScroll = 0;
+			return true;
+		}
 		if (event.key() == GLFW_BACKSPACE && searchFocused) {
-			if (!query.isEmpty()) query = query.substring(0, query.length() - 1);
+			if (allSelected) {
+				query = "";
+			} else if (event.hasControlDown()) {
+				// Ctrl+Backspace: the last word
+				String t = query.stripTrailing();
+				int cut = t.lastIndexOf(' ');
+				query = cut < 0 ? "" : t.substring(0, cut + 1);
+			} else if (!query.isEmpty()) query = query.substring(0, query.length() - 1);
+			allSelected = false;
 			return true;
 		}
 		return super.keyPressed(event);

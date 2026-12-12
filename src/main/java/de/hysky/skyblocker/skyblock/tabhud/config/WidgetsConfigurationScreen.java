@@ -215,8 +215,10 @@ public class WidgetsConfigurationScreen extends Screen {
 		hoveredWidget = null;
 		double scaledMouseX = mouseX / scale;
 		double scaledMouseY = mouseY / scale;
+		// Demon: the widget quick menu covers whatever is behind it
+		boolean overDemonMenu = de.hysky.skyblocker.voidmod.DemonWidgetMenu.covers(mouseX, mouseY);
 		for (PositionedWidget hudWidget : layer.builder().getRendered()) {
-			if (hudWidget.widget.isMouseOver(scaledMouseX, scaledMouseY)) {
+			if (!overDemonMenu && hudWidget.widget.isMouseOver(scaledMouseX, scaledMouseY)) {
 				hoveredWidget = hudWidget;
 				break;
 			}
@@ -413,6 +415,8 @@ public class WidgetsConfigurationScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		// Demon: clicks on the widget quick menu never reach the widgets behind it
+		if (de.hysky.skyblocker.voidmod.DemonWidgetMenu.covers(click.x(), click.y())) return true;
 		if (super.mouseClicked(click, doubled)) return true;
 		double mouseX = click.x();
 		double mouseY = click.y();
@@ -447,7 +451,7 @@ public class WidgetsConfigurationScreen extends Screen {
 		}
 		mouseX /= TabHud.getScaleFactor();
 		mouseY /= TabHud.getScaleFactor();
-		if (!selectedWidget.fromTab) dragRelative = new ScreenPosition((int) (mouseX - selectedWidget.widget.getX()), (int) (mouseY - selectedWidget.widget.getY()));
+		if (!selectedWidget.fromTab && !voidLocked(selectedWidget)) dragRelative = new ScreenPosition((int) (mouseX - selectedWidget.widget.getX()), (int) (mouseY - selectedWidget.widget.getY()));
 		if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT && (!sidePanelWidget.isOpen() || !selectedWidget.equals(sidePanelWidget.getPositionedWidget()))) {
 			openSidePanel();
 		} else if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && sidePanelWidget.isOpen() && !selectedWidget.equals(sidePanelWidget.getPositionedWidget())) {
@@ -478,7 +482,7 @@ public class WidgetsConfigurationScreen extends Screen {
 				else if (keyInput.isDown()) y = 1;
 				else move = false;
 
-				if (move) {
+				if (move && !voidLocked(selectedWidget)) {
 					PositionRule oldRule = selectedWidget.rule;
 					selectedWidget.rule = new PositionRule(
 							oldRule.parent(),
@@ -764,6 +768,12 @@ public class WidgetsConfigurationScreen extends Screen {
 			removeWidget(positioned);
 		}
 		return positioned;
+	}
+
+	/** Demon: "Frei verschieben" switched off for a widget without an automatic place - it can't be dragged. */
+	public boolean voidLocked(PositionedWidget positioned) {
+		return de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED
+				&& de.hysky.skyblocker.voidmod.VoidSettings.get().hudLocked.contains(positioned.widget.getInternalID());
 	}
 
 	/** Demon: can "free" be switched off (only widgets from Hypixel's tab list have an automatic place)? */

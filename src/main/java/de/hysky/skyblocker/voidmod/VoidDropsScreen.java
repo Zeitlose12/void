@@ -41,6 +41,8 @@ public class VoidDropsScreen extends Screen {
 	private final Map<String, ItemStack> stacks = new HashMap<>();
 	private String query = "";
 	private boolean searchFocused;
+	/** Ctrl+A: the whole search text is selected (typing replaces it, Backspace clears it). */
+	private boolean allSelected;
 	private List<Entry> results = new ArrayList<>();
 	private int scroll;
 
@@ -58,15 +60,20 @@ public class VoidDropsScreen extends Screen {
 
 	private static List<Entry> index() {
 		if (index != null) return index;
+		boolean ready = ItemRepository.filesImported();
 		List<Entry> out = new ArrayList<>();
 		ItemRepository.getItemsStream().forEach(f -> {
 			ItemStack s = f.getStackOrEmpty();
 			if (s.isEmpty()) return;
 			String name = DropCard.displayName(s);
 			boolean book = !name.equals(s.getHoverName().getString());
-			out.add(new Entry(f.getNeuName(), s, name, name.toLowerCase(Locale.ROOT), book));
+			// also the item id ("ENCHANTMENT_ULTIMATE_CHIMERA_1" -> "chimera"), so books are found by their enchant
+			String id = f.getNeuName();
+			String idWords = id.toLowerCase(Locale.ROOT).replace("enchantment_", "").replace("ultimate_", "").replace('_', ' ');
+			out.add(new Entry(id, s, name, name.toLowerCase(Locale.ROOT) + " | " + idWords, book));
 		});
-		index = out;
+		// while Skyblocker is still loading its item database, don't keep a half list
+		if (ready) index = out;
 		return out;
 	}
 
@@ -139,6 +146,10 @@ public class VoidDropsScreen extends Screen {
 		if (searchFocused) Glass.rim(g, 12, y, W - 12, y + 18, 0.6f);
 		String hint = query.isEmpty() && !searchFocused ? "⌕ Drop hinzufügen – Item oder Enchant suchen (z. B. Mirror)"
 				: "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+		if (allSelected) {
+			int sx = 18 + this.ui.width("⌕ ");
+			g.fill(sx - 1, y + 3, sx + this.ui.width(query) + 1, y + 14, Glass.argb(0.45f, 0x5DCAA5));
+		}
 		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, false);
 		canvas.hit(12, y, W - 12, y + 18, () -> searchFocused = true);
 
@@ -252,6 +263,8 @@ public class VoidDropsScreen extends Screen {
 		if (!event.isAllowedChatCharacter()) return false;
 		if (!searchFocused && Character.isWhitespace(event.codepoint())) return false;
 		searchFocused = true;
+		if (allSelected) query = "";
+		allSelected = false;
 		query += event.codepointAsString();
 		runSearch();
 		return true;
@@ -265,8 +278,27 @@ public class VoidDropsScreen extends Screen {
 			runSearch();
 			return true;
 		}
+		if (searchFocused && event.isSelectAll()) {
+			allSelected = !query.isEmpty();
+			return true;
+		}
+		if (searchFocused && event.isPaste() && this.minecraft != null) {
+			if (allSelected) query = "";
+			allSelected = false;
+			query = (query + this.minecraft.keyboardHandler.getClipboard().replace("\n", " ")).toLowerCase(Locale.ROOT);
+			runSearch();
+			return true;
+		}
 		if (event.key() == GLFW_BACKSPACE && searchFocused) {
-			if (!query.isEmpty()) query = query.substring(0, query.length() - 1);
+			if (allSelected) {
+				query = "";
+			} else if (event.hasControlDown()) {
+				// Ctrl+Backspace: the last word
+				String t = query.stripTrailing();
+				int cut = t.lastIndexOf(' ');
+				query = cut < 0 ? "" : t.substring(0, cut + 1);
+			} else if (!query.isEmpty()) query = query.substring(0, query.length() - 1);
+			allSelected = false;
 			runSearch();
 			return true;
 		}

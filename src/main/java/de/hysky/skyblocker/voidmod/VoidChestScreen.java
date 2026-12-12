@@ -36,13 +36,38 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	/** Demon's clean font, sized for this window. */
 	private Font ui = net.minecraft.client.Minecraft.getInstance().font;
 	private boolean failed;
+	private boolean showingLast;
 	private @Nullable ItemStack hovered;
 	private int scroll;
 	/** Left (0) or right (1) mouse button of the click being handled. */
 	private int pendingButton;
 
+	/** The items of the last Demon chest window, shown while Hypixel's next menu is still empty (no flicker). */
+	private static ItemStack @Nullable [] lastItems;
+	private static int lastRows;
+	private final long openedAt = System.currentTimeMillis();
+
 	public VoidChestScreen(ChestMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, 176, 166);
+		// Hypixel swaps menus on every category/page click: no pop-in when one Demon window follows another
+		if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof VoidChestScreen) canvas.noAnimation();
+	}
+
+	/** True while Hypixel hasn't sent this menu's items yet and the previous window's items are shown instead. */
+	private boolean waiting() {
+		if (lastItems == null || lastRows != rows() || System.currentTimeMillis() - openedAt > 1500) return false;
+		for (int i = 0; i < rows() * 9; i++) {
+			if (!this.menu.getSlot(i).getItem().isEmpty()) return false;
+		}
+		return true;
+	}
+
+	private void remember() {
+		int n = rows() * 9;
+		ItemStack[] copy = new ItemStack[n];
+		for (int i = 0; i < n; i++) copy[i] = this.menu.getSlot(i).getItem();
+		lastItems = copy;
+		lastRows = rows();
 	}
 
 	/** Bazaar and Auction House menus that get Demon's layout. */
@@ -64,6 +89,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	private ItemStack item(int slot) {
+		if (showingLast && lastItems != null && slot < lastItems.length) return lastItems[slot];
 		return this.menu.getSlot(slot).getItem();
 	}
 
@@ -99,6 +125,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		showingLast = waiting();
+		if (!showingLast) remember();
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
 		hovered = null;
@@ -252,6 +280,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		pendingButton = event.button() == 1 ? 1 : 0;
+		// while the old items are still shown, clicks would hit the wrong slots
+		if (showingLast) return true;
 		if (event.button() == 0 || event.button() == 1) canvas.click(event.x(), event.y());
 		return true;
 	}

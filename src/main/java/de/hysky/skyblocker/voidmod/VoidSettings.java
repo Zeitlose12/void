@@ -43,6 +43,8 @@ public final class VoidSettings {
 		public boolean hudCompact = false;
 		/** Widgets that keep their own place on each island. */
 		public java.util.Set<String> hudIslandOnly = new java.util.HashSet<>();
+		/** Widgets with "Frei verschieben" off: they stay put and can't be dragged by accident. */
+		public java.util.Set<String> hudLocked = new java.util.HashSet<>();
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;
 		public String lastNetworth = "";
