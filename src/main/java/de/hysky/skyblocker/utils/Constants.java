@@ -20,26 +20,11 @@ public interface Constants {
 	 */
 	Pattern PLAYER_NAME = Pattern.compile("(?:\\[[0-9]+\\] )?(?:[" + Constants.LEVEL_EMBLEMS + "] )?(?:\\[[A-Z+]+\\] )?([A-Za-z0-9_]+)");
 
-	Supplier<MutableComponent> PREFIX = () -> {
-		if (FunUtils.shouldEnableFun()) {
-			return Component.empty().append(Component.literal("[").withStyle(ChatFormatting.GRAY))
-					.append(FunUtils.getRandomFunName())
-					.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
-		} else if (FunUtils.shouldEnableChristmasFun()) {
-			return Component.empty().append(Component.literal("[").withStyle(ChatFormatting.GRAY))
-					.append(createSkyblockerGradient("Jollyblocker"))
-					.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
-		} else if (FunUtils.shouldEnableSpookyFun()) {
-			return Component.empty().append(Component.literal("[").withStyle(ChatFormatting.GRAY))
-					.append(createSkyblockerGradient("S-Scaryblocker"))
-					.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
-		}
-
-		return Component.empty()
-				.append(Component.literal("[").withStyle(ChatFormatting.GRAY))
-				.append(createSkyblockerGradient("Skyblocker"))
-				.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
-	};
+	/** Demon: every chat message of the mod starts with "[Demon]" (Skyblocker's original said "[Skyblocker]"). */
+	Supplier<MutableComponent> PREFIX = () -> Component.empty()
+			.append(Component.literal("[").withStyle(ChatFormatting.GRAY))
+			.append(Component.literal("Demon").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD))
+			.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
 
 	static Component createSkyblockerGradient(String string) {
 		MutableComponent component = Component.empty();

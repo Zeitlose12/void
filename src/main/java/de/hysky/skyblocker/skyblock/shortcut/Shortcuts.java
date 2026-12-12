@@ -140,7 +140,7 @@ public class Shortcuts {
 
 	private static Component statusMessage(String name, boolean enabled) {
 		return Component.empty().withStyle(ChatFormatting.BOLD)
-				.append(Component.literal("Skyblocker").withColor(TextColor.YELLOW))
+				.append(Component.literal("Demon").withColor(TextColor.YELLOW))
 				.append(" ")
 				.append(name)
 				.append(" ")
@@ -181,7 +181,7 @@ public class Shortcuts {
 			}
 
 			source.sendFeedback(Component.empty().withStyle(ChatFormatting.BOLD)
-					.append(Component.literal("Skyblocker").withColor(TextColor.YELLOW))
+					.append(Component.literal("Demon").withColor(TextColor.YELLOW))
 					.append(" ")
 					.append("Commands")
 			);
