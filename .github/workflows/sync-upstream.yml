@@ -1,12 +1,12 @@
 name: Sync Skyblocker
 
-# Once a day: pull in Skyblocker's newest fixes for our Minecraft version.
+# Every 3 hours: pull in Skyblocker's newest fixes for our Minecraft version.
 # Clean merge -> push to main -> the Build workflow makes a new Demon release.
 # Conflict -> nothing is changed, an issue tells us what to look at.
 
 on:
   schedule:
-    - cron: '23 5 * * *'
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:
