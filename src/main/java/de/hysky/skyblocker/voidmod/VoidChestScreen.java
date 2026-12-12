@@ -37,7 +37,7 @@ import net.minecraft.world.item.component.ItemLore;
  */
 public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final int HEADER = 28;
-	private static final int SIDE = 106;
+	private static final int SIDE = 118;
 	private static final int TILE_H = 28;
 	private static final int ARM_MS = 3000;
 	private static final Pattern PAGE = Pattern.compile("\\((\\d+)/(\\d+)\\)");
@@ -311,8 +311,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			nw = 480;
 			// always room for a full page (8 rows of 3) plus search and filters: same size on every page, no jumping
 			int need = HEADER + 6 + 40 + 8 * (TILE_H + 3) + 24 + 30;
-			if (invInBrowser) need += INV_H;
-			nh = Math.max(300, Math.min(need, this.height - 16));
+			if (invInBrowser) {
+				// Bazaar: room for 7 rows of categories, the buttons, then your inventory (same size on every page)
+				need = BAZAAR_CONTENT + 6 + BAR_H + 8 + INV_H + 8;
+			}
+			nh = invInBrowser ? Math.min(need, this.height - 16) : Math.max(300, Math.min(need, this.height - 16));
 		} else if (item) {
 			nw = 360;
 			nh = 220;
@@ -350,7 +353,14 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			if (l.browser()) browser(g, mx, my, l);
 			else if (item) itemPage(g, mx, my, l);
 			else choices(g, mx, my, l);
-			bottomBar(g, mx, my, l);
+			if (l.browser() && kind.equals("Bazaar")) {
+				// buttons between the categories and your inventory, centred
+				Glass.line(g, 1, BAZAAR_CONTENT + 2, winW - 1, BAZAAR_CONTENT + 3);
+				bottomBar(g, mx, my, l, BAZAAR_CONTENT + 6, true);
+			} else {
+				Glass.line(g, 1, winH - 26, winW - 1, winH - 25);
+				bottomBar(g, mx, my, l, winH - 22, false);
+			}
 		}
 		canvas.end(g);
 		if (hovered != null) tooltip(g, hovered, mouseX, mouseY);
@@ -388,6 +398,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	private static final int CELL = 22;
+	private static final int BAR_H = 18;
+	/** Bottom of the Bazaar's category area: 7 rows of tiles plus the page buttons. */
+	private static final int BAZAAR_CONTENT = HEADER + 8 + 7 * (TILE_H + 3) + 24;
 	private static final int INV_H = 14 + 3 * CELL + 4 + CELL;
 
 	/** Bazaar item, amount and price menus and creating an auction: Hypixel's layout, in glass, with your inventory. */
@@ -487,9 +500,10 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int bottomEdge = winH - 26;
 		int gridEdge = bottomEdge;
 		if (kind.equals("Bazaar")) {
-			// your inventory under the items: click one of your items to open its Bazaar page / sell it
-			gridEdge = bottomEdge - INV_H - 6;
-			inventory(g, mx, my, SIDE + 8 + (winW - 8 - SIDE - 8 - 9 * CELL) / 2, gridEdge + 2);
+			// categories on top, then the buttons, then your inventory centred under everything
+			bottomEdge = BAZAAR_CONTENT;
+			gridEdge = bottomEdge;
+			inventory(g, mx, my, (winW - 9 * CELL) / 2 + 1, BAZAAR_CONTENT + 6 + BAR_H + 6);
 		}
 		g.fill(1, HEADER + 1, SIDE, bottomEdge, Glass.argb(0.03f, 0xFFFFFF));
 		Glass.line(g, SIDE, HEADER + 1, SIDE + 1, bottomEdge);
@@ -561,26 +575,24 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		return raw.substring(raw.indexOf(':') + 1).trim().replace("\"", "");
 	}
 
+	/** A category on the left: full-size icon, roomy row (Bazaar and Auction House). */
 	private int categoryRow(GuiGraphicsExtractor g, int mx, int my, int slot, ItemStack st, int y, boolean active) {
-		boolean h = DemonCanvas.over(mx, my, 5, y, SIDE - 5, y + 16);
+		int rowH = 22;
+		boolean h = DemonCanvas.over(mx, my, 5, y, SIDE - 5, y + rowH);
 		if (active) {
-			g.fill(5, y, SIDE - 5, y + 16, Glass.argb(0.16f, 0x5DCAA5));
-			g.fill(5, y, 6, y + 16, Glass.ACCENT);
-		} else if (h) g.fill(5, y, SIDE - 5, y + 16, Glass.argb(0.07f, 0xFFFFFF));
-		g.pose().pushMatrix();
-		g.pose().translate(9, y + 2);
-		g.pose().scale(0.75f, 0.75f);
-		g.item(st, 0, 0);
-		g.pose().popMatrix();
+			g.fill(5, y, SIDE - 5, y + rowH, Glass.argb(0.16f, 0x5DCAA5));
+			g.fill(5, y, 6, y + rowH, Glass.ACCENT);
+		} else if (h) g.fill(5, y, SIDE - 5, y + rowH, Glass.argb(0.07f, 0xFFFFFF));
+		g.item(st, 9, y + 3);
 		String label = st.getHoverName().getString();
-		g.text(ui, Component.literal(DemonCanvas.fit(ui, label, SIDE - 30)), 24, y + 4, active ? Glass.TEXT : 0xFFC8CCD4, true);
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, label, SIDE - 36)), 29, y + 7, active ? Glass.TEXT : 0xFFC8CCD4, true);
 		if (h) hovered = st;
-		canvas.hit(5, y, SIDE - 5, y + 16, () -> {
+		canvas.hit(5, y, SIDE - 5, y + rowH, () -> {
 			pendingCategory = label;
 			pendingAt = System.currentTimeMillis();
 			press(slot);
 		});
-		return y + 18;
+		return y + rowH + 3;
 	}
 
 	/** "Sort: Lowest Price" from a sort/filter button: its name and the choice marked with ▶ in the lore. */
@@ -685,31 +697,37 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	// ---- bottom bar ---------------------------------------------------------------------------------
 
 	/** Back, sell inventory, orders, settings, close …: always at the bottom, like the previews. */
-	private void bottomBar(GuiGraphicsExtractor g, int mx, int my, Layout l) {
-		int y = winH - 21;
-		Glass.line(g, 1, winH - 26, winW - 1, winH - 25);
+	private void bottomBar(GuiGraphicsExtractor g, int mx, int my, Layout l, int y, boolean centred) {
 		int bx = 8;
+		if (centred) {
+			int total = -4;
+			for (int s : l.actions) total += ui.width(barLabel(item(s), s)) + 28 + 4;
+			bx = Math.max(8, (winW - total) / 2);
+		}
 		for (int s : l.actions) {
 			ItemStack st = item(s);
 			String n = name(st);
 			boolean armed = armedSlot == s;
 			boolean locked = n.startsWith("sell sacks") && lightLocksSacks();
-			String label = armed ? "Click again" : locked ? "Locked (Light)" : shortLabel(st);
-			int w = ui.width(label) + 24;
+			String label = barLabel(st, s);
+			int w = ui.width(label) + 28;
 			if (bx + w > winW - 8) break;
-			boolean h = DemonCanvas.over(mx, my, bx, y, bx + w, y + 16);
-			g.fill(bx, y, bx + w, y + 16, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
-			g.pose().pushMatrix();
-			g.pose().translate(bx + 3, y + 2);
-			g.pose().scale(0.75f, 0.75f);
-			g.item(st, 0, 0);
-			g.pose().popMatrix();
-			g.text(ui, Component.literal(label), bx + 18, y + 4, armed ? 0xFFF7C1C1 : locked ? 0xFFFF8080 : Glass.TEXT, true);
+			boolean h = DemonCanvas.over(mx, my, bx, y, bx + w, y + BAR_H);
+			g.fill(bx, y, bx + w, y + BAR_H, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
+			g.item(st, bx + 3, y + 1);
+			g.text(ui, Component.literal(label), bx + 22, y + 5, armed ? 0xFFF7C1C1 : locked ? 0xFFFF8080 : Glass.TEXT, true);
 			if (h) hovered = st;
 			int slot = s;
-			canvas.hit(bx, y, bx + w, y + 16, () -> press(slot));
+			canvas.hit(bx, y, bx + w, y + BAR_H, () -> press(slot));
 			bx += w + 4;
 		}
+	}
+
+	private String barLabel(ItemStack st, int slot) {
+		String n = name(st);
+		if (armedSlot == slot) return "Click again";
+		if (n.startsWith("sell sacks") && lightLocksSacks()) return "Locked (Light)";
+		return shortLabel(st);
 	}
 
 	/** Short German labels for Hypixel's usual buttons (the tooltip still shows Hypixel's text). */
