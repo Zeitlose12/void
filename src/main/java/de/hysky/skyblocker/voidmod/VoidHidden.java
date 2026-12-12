@@ -19,6 +19,7 @@ import de.hysky.skyblocker.config.SkyblockerConfigManager;
 public final class VoidHidden {
 	private static final List<String> HIDDEN = List.of(
 			"skyblocker.config.general.enableTips",
+			"skyblocker.config.general.updateNotifications",
 			"skyblocker.config.general.acceptReparty",
 			"skyblocker.config.general.itemTooltip.showEssenceCost",
 			"skyblocker.config.uiAndVisuals.teleportOverlay",

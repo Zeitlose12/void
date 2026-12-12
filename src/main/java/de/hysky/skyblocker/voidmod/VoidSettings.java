@@ -26,6 +26,11 @@ public final class VoidSettings {
 		public boolean titleScreen = true;
 		/** Where the name colours come from: true = SBO's customizer (your selected preset), false = your own colours below. */
 		public boolean nameFromSbo = true;
+		/** From your tab name: colour of the level number and of its brackets, and your emblem (e.g. Σ). */
+		public int lastLevelColor = 0xFFAA00;
+		public int lastBracketColor = 0x555555;
+		public String lastEmblem = "";
+		public int lastEmblemColor = 0xFFFFFF;
 		/** Your own gradient: 2 to 5 colours as "#RRGGBB". */
 		public java.util.List<String> nameColors = new java.util.ArrayList<>(java.util.List.of("#C77DFF", "#5DCAA5"));
 		public boolean nameBold = true;

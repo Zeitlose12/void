@@ -15,9 +15,9 @@ import org.jspecify.annotations.Nullable;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
- * The colours of your name on Void's title screen. With "SBO" Void reads the name colours of the preset
- * you picked in SBO's customizer ({@code config/sbo/sbocustomizer.json}: colour, middle colours, end
- * colour, wave and bold) - only reading, the file is never changed. Otherwise your own 2 to 5 colours.
+ * The colours of your name on Demon's title screen: your own 2 to 5 colours, bold and wave, set in
+ * Demon's settings. The very first time, the colours of your SBO customizer preset are taken over once
+ * ({@code config/sbo/sbocustomizer.json}, only read, never changed) so nothing changes for you.
  */
 public final class VoidNameStyle {
 	private static final Path SBO = FabricLoader.getInstance().getConfigDir().resolve("sbo").resolve("sbocustomizer.json");
@@ -41,8 +41,20 @@ public final class VoidNameStyle {
 		long now = System.currentTimeMillis();
 		if (cache != null && now - cacheAt < 5000) return cache;
 		VoidSettings.Data d = VoidSettings.get();
-		VoidNameStyle style = d.nameFromSbo ? readSbo() : null;
-		if (style == null) style = new VoidNameStyle(parse(d.nameColors), d.nameBold, d.nameWave, false);
+		if (d.nameFromSbo) {
+			// once: take over the colours you had in SBO as your own Demon colours, then never read SBO again
+			VoidNameStyle sbo = readSbo();
+			if (sbo != null) {
+				d.nameColors = new ArrayList<>();
+				for (int c : sbo.colors) d.nameColors.add(String.format(java.util.Locale.ROOT, "#%06X", c & 0xFFFFFF));
+				while (d.nameColors.size() > 5) d.nameColors.remove(d.nameColors.size() - 1);
+				d.nameBold = sbo.bold;
+				d.nameWave = sbo.wave;
+			}
+			d.nameFromSbo = false;
+			VoidSettings.save();
+		}
+		VoidNameStyle style = new VoidNameStyle(parse(d.nameColors), d.nameBold, d.nameWave, false);
 		cache = style;
 		cacheAt = now;
 		return style;

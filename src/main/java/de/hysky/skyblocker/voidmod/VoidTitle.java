@@ -1,5 +1,8 @@
 package de.hysky.skyblocker.voidmod;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,6 +27,9 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.utils.Utils;
@@ -60,10 +66,10 @@ public final class VoidTitle {
 			if (w instanceof Button) top = Math.min(top, w.getY());
 		}
 		if (top == Integer.MAX_VALUE) top = height / 4 + 48;
-		Button join = Button.builder(Component.literal("▶ Hypixel beitreten").withStyle(ChatFormatting.GREEN), _ -> {
+		JoinButton join = new JoinButton(width / 2 - 100, top - 24, _ -> {
 			ServerData data = new ServerData("Hypixel", "mc.hypixel.net", ServerData.Type.OTHER);
 			ConnectScreen.startConnecting(screen, client, ServerAddress.parseString("mc.hypixel.net"), data, false, null);
-		}).bounds(width / 2 - 100, top - 24, 200, 20).build();
+		});
 		Screens.getWidgets(screen).add(join);
 		joinButton = join;
 		measureMenu(screen);
@@ -75,7 +81,7 @@ public final class VoidTitle {
 	/** The title screen that already shows the skin. */
 	private static @Nullable Screen skinScreen;
 	private static @Nullable PlayerSkinWidget skin;
-	private static @Nullable Button joinButton;
+	private static @Nullable JoinButton joinButton;
 	private static int joinY = 100;
 	private static int menuCenter = 200;
 	private static int menuRight = 300;
@@ -89,22 +95,60 @@ public final class VoidTitle {
 		// anchor on our own "Join Hypixel" button: it sits in the menu column even when a client moves the menu,
 		// while other wide widgets of the client (cards, banners) would throw a whole-screen measurement off
 		if (joinButton != null) {
-			menuCenter = joinButton.getX() + joinButton.getWidth() / 2;
-			menuRight = joinButton.getX() + joinButton.getWidth();
-			joinY = joinButton.getY();
+			// where the button is really drawn: NoRisk moves the whole menu with a transform, not by moving the buttons
+			menuCenter = Math.round(joinButton.drawnX + joinButton.drawnW / 2f);
+			menuRight = Math.round(joinButton.drawnX + joinButton.drawnW);
+			joinY = Math.round(joinButton.drawnY);
 		} else {
 			menuCenter = screen.width / 2;
 			menuRight = screen.width / 2 + 100;
 		}
 	}
 
-	/** Skin in the middle of the free space right of the menu, fully on screen. */
+	/** Our "Join Hypixel" button; it remembers where it was really drawn on screen. */
+	private static final class JoinButton extends Button.Plain {
+		float drawnX;
+		float drawnY;
+		float drawnW = 200;
+		/** The transform the screen's widgets are drawn with (scale, shift). */
+		float sx = 1;
+		float tx;
+		float ty;
+
+		JoinButton(int x, int y, Button.OnPress onPress) {
+			super(x, y, 200, 20, Component.literal("▶ Hypixel beitreten").withStyle(ChatFormatting.GREEN), onPress, DEFAULT_NARRATION);
+			drawnX = x;
+			drawnY = y;
+		}
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+			Matrix3x2fStack pose = g.pose();
+			sx = pose.m00() == 0 ? 1 : pose.m00();
+			tx = pose.m20();
+			ty = pose.m21();
+			drawnX = pose.m00() * getX() + pose.m20();
+			drawnY = pose.m11() * getY() + pose.m21();
+			drawnW = pose.m00() * getWidth();
+			super.extractContents(g, mouseX, mouseY, delta);
+		}
+	}
+
+	/**
+	 * Skin in the middle of the free space right of the menu, fully on screen. Worked out in real screen
+	 * pixels, then turned back into widget coordinates because the widgets get the same transform as the menu.
+	 */
 	private static void placeSkin(Screen screen) {
 		if (skin == null) return;
-		int x = menuRight + (screen.width - menuRight) / 2 - skin.getWidth() / 2;
-		x = Math.max(menuRight + 8, Math.min(x, screen.width - skin.getWidth() - 8));
-		int y = Math.max(8, Math.min(screen.height / 2 - skin.getHeight() / 2, screen.height - skin.getHeight() - 8));
-		skin.setPosition(x, y);
+		float sx = joinButton != null ? joinButton.sx : 1;
+		float tx = joinButton != null ? joinButton.tx : 0;
+		float ty = joinButton != null ? joinButton.ty : 0;
+		float w = skin.getWidth() * sx;
+		float h = skin.getHeight() * sx;
+		float x = menuRight + (screen.width - menuRight) / 2f - w / 2f;
+		x = Math.max(menuRight + 8, Math.min(x, screen.width - w - 8));
+		float y = Math.max(8, Math.min(screen.height / 2f - h / 2f, screen.height - h - 8));
+		skin.setPosition(Math.round((x - tx) / sx), Math.round((y - ty) / sx));
 	}
 
 	/**
@@ -142,19 +186,68 @@ public final class VoidTitle {
 		float scale = 4f;
 		int y = Math.max(4, py - 8 - Math.round(font.lineHeight * scale));
 
-		// name in your gradient (SBO's or your own), drawn letter by letter
-		drawName(g, font, name, menuCenter, y, scale, now);
+		// [544] in your level colour, the name in your gradient, then your emblem - like your name in chat
+		float small = 2f;
+		String lvl = d.lastLevel > 0 ? String.valueOf(d.lastLevel) : "";
+		float lvlW = lvl.isEmpty() ? 0 : (font.width("[" + lvl + "]") + 4) * small;
+		float nameW = nameWidth(font, name) * scale;
+		float embW = d.lastEmblem.isEmpty() ? 0 : (font.width(d.lastEmblem) + 4) * small;
+		float left = menuCenter - (lvlW + nameW + embW) / 2f;
+		float smallY = y + (font.lineHeight * scale - font.lineHeight * small) / 2f;
+		if (!lvl.isEmpty()) {
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(left, smallY);
+			pose.scale(small, small);
+			int bx = 0;
+			g.text(font, Component.literal("["), bx, 0, 0xFF000000 | d.lastBracketColor, true);
+			bx += font.width("[");
+			g.text(font, Component.literal(lvl), bx, 0, 0xFF000000 | d.lastLevelColor, true);
+			bx += font.width(lvl);
+			g.text(font, Component.literal("]"), bx, 0, 0xFF000000 | d.lastBracketColor, true);
+			pose.popMatrix();
+		}
+		drawName(g, font, name, left + lvlW + nameW / 2f, y, scale, now);
+		if (!d.lastEmblem.isEmpty()) {
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(left + lvlW + nameW + 4 * small, smallY);
+			pose.scale(small, small);
+			g.text(font, Component.literal(d.lastEmblem), 0, 0, 0xFF000000 | d.lastEmblemColor, true);
+			pose.popMatrix();
+		}
 
-		// level and purse pills
-		StringBuilder info = new StringBuilder();
-		if (d.lastLevel > 0) info.append("SkyBlock Level ").append(d.lastLevel);
-		if (!d.lastNetworth.isEmpty()) info.append(info.isEmpty() ? "" : "   ·   ").append("Purse ").append(d.lastNetworth);
-		if (info.isEmpty()) info.append("◆ Demon");
-		String line = info.toString();
-		int w = font.width(line) + 16;
+		// level and purse (with a coin) in a glass pill
+		String levelPart = d.lastLevel > 0 ? "SkyBlock Level " + d.lastLevel : "";
+		String pursePart = d.lastNetworth.isEmpty() ? "" : "Purse " + d.lastNetworth;
+		String sep = !levelPart.isEmpty() && !pursePart.isEmpty() ? "   ·   " : "";
+		if (levelPart.isEmpty() && pursePart.isEmpty()) levelPart = "◆ Demon";
+		int coinW = pursePart.isEmpty() ? 0 : 11;
+		int w = font.width(levelPart + sep) + coinW + font.width(pursePart) + 16;
 		int px = menuCenter - w / 2;
 		Glass.panel(g, px, py, px + w, py + 14, 1f);
-		g.centeredText(font, Component.literal(line), menuCenter, py + 3, Glass.TEXT);
+		int tx = px + 8;
+		g.text(font, Component.literal(levelPart + sep), tx, py + 3, Glass.TEXT, false);
+		tx += font.width(levelPart + sep);
+		if (!pursePart.isEmpty()) {
+			Matrix3x2fStack pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(tx, py + 2.5f);
+			pose.scale(0.56f, 0.56f);
+			g.item(COIN, 0, 0);
+			pose.popMatrix();
+			tx += coinW;
+			g.text(font, Component.literal(pursePart), tx, py + 3, Glass.GOLD, false);
+		}
+	}
+
+	private static final ItemStack COIN = new ItemStack(Items.GOLD_NUGGET);
+
+	private static int nameWidth(Font font, String name) {
+		boolean bold = VoidNameStyle.current().bold;
+		int total = 0;
+		for (int i = 0; i < name.length(); i++) total += font.width(letter(name.charAt(i), bold));
+		return total;
 	}
 
 	/** Draws a name centred at (cx, y) in the current name style. Also used by the preview. */
@@ -180,6 +273,40 @@ public final class VoidTitle {
 		return bold ? ch.copy().withStyle(ChatFormatting.BOLD) : ch;
 	}
 
+	/** Reads the colours of "[544]" and the emblem after it from your own tab line. */
+	private static boolean rememberLook(Component tabLine, VoidSettings.Data d) {
+		StringBuilder text = new StringBuilder();
+		List<Integer> colors = new ArrayList<>();
+		tabLine.visit((style, part) -> {
+			int c = style.getColor() != null ? style.getColor().getValue() : 0xFFFFFF;
+			for (int i = 0; i < part.length(); i++) colors.add(c);
+			text.append(part);
+			return Optional.empty();
+		}, Style.EMPTY);
+		String s = text.toString();
+		int open = s.indexOf('[');
+		int close = s.indexOf(']');
+		if (open < 0 || close <= open + 1) return false;
+		int levelColor = colors.get(open + 1);
+		int bracketColor = colors.get(open);
+		String emblem = "";
+		int emblemColor = 0xFFFFFF;
+		int i = close + 1;
+		while (i < s.length() && s.charAt(i) == ' ') i++;
+		int end = s.indexOf(' ', i);
+		if (i < s.length() && end > i && end - i <= 2 && s.charAt(i) != '[') {
+			emblem = s.substring(i, end);
+			emblemColor = colors.get(i);
+		}
+		boolean changed = levelColor != d.lastLevelColor || bracketColor != d.lastBracketColor
+				|| !emblem.equals(d.lastEmblem) || emblemColor != d.lastEmblemColor;
+		d.lastLevelColor = levelColor;
+		d.lastBracketColor = bracketColor;
+		d.lastEmblem = emblem;
+		d.lastEmblemColor = emblemColor;
+		return changed;
+	}
+
 	/** While in SkyBlock: remember your level (from your tab name) and purse for the title screen. */
 	private static void remember(Minecraft mc) {
 		if (++tick % 200 != 0 || mc.player == null || mc.getConnection() == null || !Utils.isOnSkyblock()) return;
@@ -198,7 +325,10 @@ public final class VoidTitle {
 				break;
 			}
 			Matcher m = LEVEL.matcher(line);
-			if (m.find() && line.contains(me)) level = Integer.parseInt(m.group(1));
+			if (m.find() && line.contains(me)) {
+				level = Integer.parseInt(m.group(1));
+				changed |= rememberLook(info.getTabListDisplayName(), d);
+			}
 		}
 		if (level > 0 && level != d.lastLevel) {
 			d.lastLevel = level;

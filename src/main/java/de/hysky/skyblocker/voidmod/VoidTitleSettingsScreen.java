@@ -39,7 +39,7 @@ public class VoidTitleSettingsScreen extends Screen {
 		y1 = y0 + h;
 		boxes.clear();
 		VoidSettings.Data d = VoidSettings.get();
-		if (!d.nameFromSbo || !VoidNameStyle.sboAvailable()) {
+		{
 			for (int i = 0; i < d.nameColors.size(); i++) {
 				final int index = i;
 				EditBox box = new EditBox(this.font, x0 + 40, y0 + 132 + i * 20, 80, 16, Component.literal("Farbe"));
@@ -76,12 +76,6 @@ public class VoidTitleSettingsScreen extends Screen {
 		VoidTitle.drawName(g, this.font, this.minecraft == null ? "Name" : this.minecraft.getUser().getName(), (x0 + x1) / 2f, y0 + 36, 2.4f, System.currentTimeMillis());
 
 		row(g, mouseX, mouseY, y0 + 78, "Eigener Startbildschirm", d.titleScreen);
-		boolean sbo = VoidNameStyle.sboAvailable();
-		row(g, mouseX, mouseY, y0 + 96, sbo ? "Farben von SBO übernehmen" : "Farben von SBO (SBO nicht gefunden)", d.nameFromSbo && sbo);
-		if (d.nameFromSbo && sbo) {
-			g.text(this.font, Component.literal("Demon liest dein gewähltes SBO-Preset – ändern im SBO-Customizer."), x0 + 14, y0 + 118, Glass.TEXT_DIM, false);
-			return;
-		}
 		g.text(this.font, Component.literal("Deine Farben (2–5, z. B. #CAB1EB):"), x0 + 14, y0 + 118, Glass.TEXT_DIM, false);
 		for (int i = 0; i < d.nameColors.size(); i++) {
 			int y = y0 + 132 + i * 20;
@@ -131,9 +125,7 @@ public class VoidTitleSettingsScreen extends Screen {
 		}
 		if (hover(mx, my, x0 + 10, y0 + 78, x1 - 10, y0 + 94)) {
 			d.titleScreen = !d.titleScreen;
-		} else if (hover(mx, my, x0 + 10, y0 + 96, x1 - 10, y0 + 112) && VoidNameStyle.sboAvailable()) {
-			d.nameFromSbo = !d.nameFromSbo;
-		} else if (!(d.nameFromSbo && VoidNameStyle.sboAvailable())) {
+		} else {
 			int ay = y0 + 132 + d.nameColors.size() * 20;
 			if (hover(mx, my, x0 + 40, ay, x0 + 120, ay + 14) && d.nameColors.size() < 5) {
 				d.nameColors.add(d.nameColors.get(d.nameColors.size() - 1));
@@ -146,8 +138,6 @@ public class VoidTitleSettingsScreen extends Screen {
 			} else {
 				return false;
 			}
-		} else {
-			return false;
 		}
 		VoidSettings.save();
 		VoidNameStyle.invalidate();
