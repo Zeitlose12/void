@@ -26,8 +26,8 @@ import de.hysky.skyblocker.utils.FlexibleItemStack;
  * design, ▶ for a test card and ✕ to remove it.
  */
 public class VoidDropsScreen extends Screen {
-	private static final int W = 400;
-	private static final int H = 280;
+	private static final int W = 460;
+	private static final int H = 320;
 	private static final int ROW = 24;
 	private static final int GLFW_ESCAPE = 256;
 	private static final int GLFW_BACKSPACE = 259;
@@ -69,13 +69,15 @@ public class VoidDropsScreen extends Screen {
 			if (s.isEmpty()) return;
 			String id = f.getNeuName();
 			// books get their enchant's name from the id ("Looting VII"), searchable as "looting 7" too
-			String enchant = DropCard.enchantName(id);
+			String enchant = DropCard.enchantName(id, s);
 			boolean book = enchant != null;
 			String name = book ? enchant : DropCard.displayName(s);
 			String search = name.toLowerCase(Locale.ROOT);
 			if (book) {
-				String num = id.substring(id.lastIndexOf('_') + 1);
-				search += " | " + name.toLowerCase(Locale.ROOT).replaceAll(" [ivx]+$", "") + " " + num;
+				// "chimera v" and "chimera 5" both find it, "ultimate chimera" too
+				String num = id.replaceAll(".*[;_]", "");
+				String base = name.toLowerCase(Locale.ROOT).replaceAll(" [ivx]+$", "");
+				search += " | " + base + " " + num + " | " + id.toLowerCase(Locale.ROOT).replaceAll("[;_]\\d+$", "").replace('_', ' ');
 			}
 			out.add(new Entry(id, s, name, search, book));
 		});
@@ -139,16 +141,16 @@ public class VoidDropsScreen extends Screen {
 				() -> d.dyeDesign = DropDesign.byName(d.dyeDesign, DropDesign.DYE).next().name()) + 6;
 		chip(g, mx, my, x, y, "Trophy", d.trophy, DropDesign.byName(d.trophyDesign, DropDesign.TROPHY), () -> d.trophy = !d.trophy,
 				() -> d.trophyDesign = DropDesign.byName(d.trophyDesign, DropDesign.TROPHY).next().name());
+		// sound volume and how long a card stays, in one row under the switches
+		y = 58;
 		String time = String.format(Locale.GERMAN, "%.1f s", d.seconds);
 		int tx = W - 12;
-		tx = canvas.button(g, this.ui, mx, my, tx - 16, y + 2, 16, 16, "+", false, () -> d.seconds = Math.min(10f, d.seconds + 0.5f)) - 16;
-		Glass.tile(g, tx - 40, y + 2, tx - 2, y + 18, 1f, false);
-		g.centeredText(this.ui, Component.literal(time), tx - 21, y + 6, Glass.TEXT);
-		canvas.button(g, this.ui, mx, my, tx - 58, y + 2, 16, 16, "−", false, () -> d.seconds = Math.max(2f, d.seconds - 0.5f));
-		g.text(this.ui, Component.literal("Anzeige"), tx - 58 - 4 - this.ui.width("Anzeige"), y + 6, Glass.TEXT_DIM, true);
+		tx = canvas.button(g, this.ui, mx, my, tx - 16, y, 16, 16, "+", false, () -> d.seconds = Math.min(10f, d.seconds + 0.5f)) - 16;
+		Glass.tile(g, tx - 40, y, tx - 2, y + 16, 1f, false);
+		g.centeredText(this.ui, Component.literal(time), tx - 21, y + 4, Glass.TEXT);
+		canvas.button(g, this.ui, mx, my, tx - 58, y, 16, 16, "−", false, () -> d.seconds = Math.max(2f, d.seconds - 0.5f));
+		g.text(this.ui, Component.literal("Anzeigedauer"), tx - 58 - 6 - this.ui.width("Anzeigedauer"), y + 4, Glass.TEXT_DIM, true);
 
-		// sound volume
-		y = 56;
 		String vol = Math.round(d.volume * 100) + " %";
 		g.text(this.ui, Component.literal("Lautstärke"), 12, y + 4, Glass.TEXT_DIM, true);
 		int vx = 18 + this.ui.width("Lautstärke");
@@ -164,7 +166,7 @@ public class VoidDropsScreen extends Screen {
 		});
 
 		// search
-		y = 78;
+		y = 82;
 		boolean sh = DemonCanvas.over(mx, my, 12, y, W - 12, y + 18);
 		Glass.tile(g, 12, y, W - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, W - 12, y + 18, 0.6f);
@@ -177,7 +179,7 @@ public class VoidDropsScreen extends Screen {
 		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
 		canvas.hit(12, y, W - 12, y + 18, () -> searchFocused = true);
 
-		int top = 104;
+		int top = 110;
 		int bottom = H - 10;
 		if (query.trim().length() >= 2) results(g, mx, my, top, bottom);
 		else list(g, mx, my, d, top, bottom);
@@ -198,8 +200,8 @@ public class VoidDropsScreen extends Screen {
 			Glass.tile(g, 12, ry, W - 12, ry + ROW - 3, 1f, hover);
 			ItemStack s = stack(e.id);
 			g.item(s, 17, ry + 2);
-			String enchant = DropCard.enchantName(e.id);
-			String name = enchant != null ? enchant : s.isEmpty() ? e.id : DropCard.displayName(s);
+			String enchant = DropCard.enchantName(e.id, s);
+			String name = enchant != null ? enchant : s.isEmpty() ? DropCard.prettyId(e.id) : DropCard.displayName(s);
 			if (hover && !s.isEmpty()) tooltip = s;
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, W - 200)), 40, ry + 7, Glass.TEXT, true);
 			DropDesign design = e.design();

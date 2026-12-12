@@ -168,16 +168,32 @@ public final class DropCard {
 	 * few ultimates that keep "Ultimate" in their name); null if the id isn't an enchanted book.
 	 */
 	public static @Nullable String enchantName(String id) {
-		if (!id.startsWith("ENCHANTMENT_")) return null;
-		String s = id.substring("ENCHANTMENT_".length());
-		boolean ultimate = s.startsWith("ULTIMATE_");
-		if (ultimate) s = s.substring("ULTIMATE_".length());
+		return enchantName(id, false);
+	}
+
+	/** Like {@link #enchantName(String)}; "LOOTING;7" counts only for an enchanted book (pets look like "BLAZE;4"). */
+	public static @Nullable String enchantName(String id, ItemStack stack) {
+		return enchantName(id, stack.is(Items.ENCHANTED_BOOK));
+	}
+
+	private static @Nullable String enchantName(String id, boolean book) {
+		// the item repo calls books "ULTIMATE_CHIMERA;5" / "LOOTING;7", Hypixel's API "ENCHANTMENT_ULTIMATE_CHIMERA_5"
+		String s;
 		String level = "";
-		int us = s.lastIndexOf('_');
-		if (us > 0 && s.substring(us + 1).matches("\\d+")) {
-			level = roman(Integer.parseInt(s.substring(us + 1)));
-			s = s.substring(0, us);
+		if (id.startsWith("ENCHANTMENT_")) {
+			s = id.substring("ENCHANTMENT_".length());
+			int us = s.lastIndexOf('_');
+			if (us > 0 && s.substring(us + 1).matches("\\d+")) {
+				level = roman(Integer.parseInt(s.substring(us + 1)));
+				s = s.substring(0, us);
+			}
+		} else if (book && id.matches("[A-Z0-9_]+;\\d+")) {
+			s = id.substring(0, id.indexOf(';'));
+			level = roman(Integer.parseInt(id.substring(id.indexOf(';') + 1)));
+		} else {
+			return null;
 		}
+		if (s.startsWith("ULTIMATE_")) s = s.substring("ULTIMATE_".length());
 		String name = switch (s) {
 			case "WISE" -> "Ultimate Wise";
 			case "JERRY" -> "Ultimate Jerry";
@@ -195,6 +211,17 @@ public final class DropCard {
 		return level.isEmpty() ? name : name + " " + level;
 	}
 
+	/** "PRINCES_CROWN_JEWEL" -> "Princes Crown Jewel" for drops the item list doesn't know (yet). */
+	public static String prettyId(String id) {
+		StringBuilder b = new StringBuilder();
+		for (String w : id.toLowerCase(java.util.Locale.ROOT).split("[_;]")) {
+			if (w.isEmpty()) continue;
+			if (!b.isEmpty()) b.append(' ');
+			b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+		}
+		return b.toString();
+	}
+
 	public static String roman(int n) {
 		String[] r = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 		return n >= 0 && n < r.length ? r[n] : String.valueOf(n);
@@ -205,7 +232,11 @@ public final class DropCard {
 		String name = stack.getHoverName().getString();
 		if (stack.is(Items.ENCHANTED_BOOK) || "Enchanted Book".equals(name)) {
 			List<Component> lore = stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
-			if (!lore.isEmpty() && !lore.getFirst().getString().isBlank()) return lore.getFirst().getString().trim();
+			// the first line is "Combinable in Anvil"; the enchant is the first real line after it
+			for (Component line : lore) {
+				String t = line.getString().trim();
+				if (!t.isEmpty() && !t.equalsIgnoreCase("Combinable in Anvil")) return t;
+			}
 		}
 		return name;
 	}

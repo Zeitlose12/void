@@ -21,10 +21,10 @@ public final class Glass {
 
 	/** A window or panel. */
 	public static void panel(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, float alpha) {
-		// see-through, neutral dark (no blue tint): the world shows through like glass
-		g.fill(x0 + 1, y0, x1 - 1, y1, argb(0.58f * alpha, 0x0E0E10));
-		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb(0.58f * alpha, 0x0E0E10));
-		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb(0.58f * alpha, 0x0E0E10));
+		// see-through neutral grey glass (no blue tint, not too dark): the world shows through
+		g.fill(x0 + 1, y0, x1 - 1, y1, argb(0.46f * alpha, 0x1E2026));
+		g.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb(0.46f * alpha, 0x1E2026));
+		g.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb(0.46f * alpha, 0x1E2026));
 		rim(g, x0, y0, x1, y1, 0.16f * alpha);
 	}
 

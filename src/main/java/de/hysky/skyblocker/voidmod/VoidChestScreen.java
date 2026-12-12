@@ -38,7 +38,7 @@ import net.minecraft.world.item.component.ItemLore;
 public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final int HEADER = 28;
 	private static final int SIDE = 106;
-	private static final int TILE_H = 23;
+	private static final int TILE_H = 28;
 	private static final int ARM_MS = 3000;
 	private static final Pattern PAGE = Pattern.compile("\\((\\d+)/(\\d+)\\)");
 	private static final Pattern PAGE_LORE = Pattern.compile("page (\\d+)", Pattern.CASE_INSENSITIVE);
@@ -294,8 +294,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int nw;
 		int nh;
 		if (l.browser()) {
-			nw = 440;
-			nh = 280;
+			nw = 480;
+			nh = 300;
 		} else if (item) {
 			nw = 360;
 			nh = 220;
@@ -303,8 +303,10 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			nw = l.content.size() <= 3 ? 290 : 370;
 			nh = 150;
 		} else if (l.content.size() <= 8) {
+			// sub-categories and amounts: compact two-column rows, window just as tall as needed
+			int rowsN = (l.content.size() + 1) / 2;
 			nw = 360;
-			nh = 230;
+			nh = HEADER + 8 + rowsN * (compactTileH(l) + 6) + 32 + (l.prev >= 0 || l.next >= 0 ? 20 : 0);
 		} else {
 			nw = 420;
 			nh = 260;
@@ -527,8 +529,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		g.item(st, x + 3, y + (h - 16) / 2);
 		g.itemDecorations(this.font, st, x + 3, y + (h - 16) / 2);
 		String price = priceLine(st);
-		g.text(ui, clip(st.getHoverName(), w - 26), x + 22, price.isEmpty() ? y + (h - 8) / 2 : y + 2, -1, true);
-		if (!price.isEmpty()) g.text(ui, Component.literal(DemonCanvas.fit(ui, price, w - 26)), x + 22, y + 12, 0xFFFFAA00, true);
+		g.text(ui, clip(st.getHoverName(), w - 28), x + 23, price.isEmpty() ? y + (h - 8) / 2 : y + 4, -1, true);
+		if (!price.isEmpty()) g.text(ui, Component.literal(DemonCanvas.fit(ui, price, w - 28)), x + 23, y + 16, 0xFFFFAA00, true);
 		if (hover) hovered = st;
 		if (clickable) canvas.hit(x, y, x + w, y + h, () -> press(slot));
 	}
@@ -715,7 +717,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private void bigTiles(GuiGraphicsExtractor g, int mx, int my, List<Integer> slots, int x0, int x1, int top, int bottom, boolean column) {
 		int cols = column ? slots.size() : (slots.size() == 1 ? 1 : 2);
 		int rows = (slots.size() + cols - 1) / cols;
-		int tileH = Math.min(column ? 70 : 52, (bottom - top - (rows - 1) * 6) / rows);
+		int tileH = Math.min(column ? 70 : compactTileH(slots), (bottom - top - (rows - 1) * 6) / rows);
 		int w = (x1 - x0 - (cols - 1) * 6) / cols;
 		for (int i = 0; i < slots.size(); i++) {
 			int slot = slots.get(i);
@@ -746,10 +748,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 					if (!info.isEmpty()) g.centeredText(ui, clip(german(info.getFirst()), w - 8), x + w / 2, y + 44, 0xFFAAAAAA);
 				}
 			} else {
-				g.item(st, x + 5, y + 5);
-				g.itemDecorations(this.font, st, x + 5, y + 5);
-				g.text(ui, armed ? Component.literal("Nochmal klicken zum Verkaufen") : clip(st.getHoverName(), w - 30), x + 25, y + 6, armed ? 0xFFF7C1C1 : -1, true);
-				int ly = y + 18;
+				int iy = tileH <= 30 ? y + (tileH - 16) / 2 : y + 5;
+				g.item(st, x + 5, iy);
+				g.itemDecorations(this.font, st, x + 5, iy);
+				g.text(ui, armed ? Component.literal("Nochmal klicken zum Verkaufen") : clip(st.getHoverName(), w - 30), x + 25, tileH <= 30 ? y + 4 : y + 6, armed ? 0xFFF7C1C1 : -1, true);
+				int ly = tileH <= 30 ? y + 15 : y + 18;
 				for (Component line : infoLines(st, 3)) {
 					if (ly + 9 > y + tileH - 1) break;
 					g.text(ui, clip(german(line), w - 30), x + 25, ly, 0xFFAAAAAA, true);
@@ -759,6 +762,17 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			if (hover) hovered = st;
 			canvas.hit(x, y, x + w, y + tileH, () -> press(slot));
 		}
+	}
+
+	/** Rows for 4-8 choices: slim (name + one line) unless a tile has more to say (prices, amounts). */
+	private int compactTileH(Layout l) {
+		return compactTileH(l.content);
+	}
+
+	private int compactTileH(List<Integer> slots) {
+		int most = 0;
+		for (int s : slots) most = Math.max(most, infoLines(item(s), 3).size());
+		return most >= 2 ? 26 + 10 * Math.min(3, most) - 8 : 28;
 	}
 
 	/** The lore lines that carry information (prices, amounts, times), not the "Click to …" hints. */

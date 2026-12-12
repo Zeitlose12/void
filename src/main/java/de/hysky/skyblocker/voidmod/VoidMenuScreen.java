@@ -43,8 +43,8 @@ import de.hysky.skyblocker.utils.Utils;
  * Skyblocker's classic menu (Settings → "Klassisches Menü").
  */
 public class VoidMenuScreen extends Screen {
-	private static final int W = 460;
-	private static final int H = 270;
+	private static final int W = 540;
+	private static final int H = 310;
 	private static final int SIDE = 122;
 	private static final int HEADER = 28;
 	private static final int MAIN_L = SIDE + 10;
@@ -625,7 +625,10 @@ public class VoidMenuScreen extends Screen {
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, top.isEmpty() ? "Hypixel SkyBlock" : top, r - l - 16)), l + 8, y + 17, Glass.TEXT_DIM, true);
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, bottom, r - l - 16)), l + 8, y + 28, Glass.TEXT_DIM, true);
 		y += 52;
-		g.text(this.ui, Component.literal("Tipp: In NoRisk die Discord-Anzeige ausschalten, sonst zeigt Discord nur eine."), l, y, Glass.TEXT_DIM, true);
+		for (net.minecraft.util.FormattedCharSequence line : this.ui.split(Component.literal("Tipp: In NoRisk die Discord-Anzeige ausschalten – sonst zeigt Discord nur NoRisks „SkyBlock“ statt Demon."), r - l)) {
+			g.text(this.ui, line, l, y, Glass.TEXT_DIM, true);
+			y += 10;
+		}
 	}
 
 	private int fieldRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, String key, String value, String hint) {

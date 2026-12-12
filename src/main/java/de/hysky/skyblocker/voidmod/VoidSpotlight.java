@@ -64,7 +64,7 @@ public final class VoidSpotlight {
 		List<Entry> list = new ArrayList<>();
 		ItemRepository.getItemsStream().forEach(s -> {
 			if (s.getStack() == null) return;
-			String enchant = DropCard.enchantName(s.getNeuName());
+			String enchant = DropCard.enchantName(s.getNeuName(), s.getStackOrEmpty());
 			String name = enchant != null ? enchant : s.getStackOrEmpty().getHoverName().getString();
 			if (name.isBlank()) return;
 			list.add(new Entry(name, name.toLowerCase(Locale.ENGLISH), s));
