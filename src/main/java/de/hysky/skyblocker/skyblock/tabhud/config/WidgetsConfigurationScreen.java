@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.PopupScreen;
 import net.minecraft.client.gui.navigation.ScreenAxis;
 import net.minecraft.client.gui.navigation.ScreenDirection;
@@ -52,6 +53,7 @@ import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetPositioner;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.pipeline.PositionRule;
 import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
 import de.hysky.skyblocker.skyblock.tabhud.widget.PlaceholderWidget;
+import de.hysky.skyblocker.skyblock.tabhud.widget.TabHudWidget;
 import de.hysky.skyblocker.utils.JsonValueInput;
 import de.hysky.skyblocker.utils.JsonValueOutput;
 import de.hysky.skyblocker.utils.Location;
@@ -708,6 +710,71 @@ public class WidgetsConfigurationScreen extends Screen {
 		added.rule = new PositionRule("screen", PositionRule.Point.DEFAULT, PositionRule.Point.DEFAULT, x, y);
 		updateBuilderPositions();
 		return added;
+	}
+
+	/** Demon: the widget under the mouse, or null. */
+	public @Nullable PositionedWidget voidHovered() {
+		return hoveredWidget;
+	}
+
+	/** Demon: re-arrange after a widget changed size. */
+	public void voidRefresh() {
+		updateBuilderPositions();
+	}
+
+	/** Demon: remove a widget; one that comes from Hypixel's tab list is hidden instead. */
+	public void voidRemove(PositionedWidget positioned) {
+		if (selectedWidget == positioned) selectedWidget = null;
+		if (positioned.fromTab) {
+			getScreenConfig().hiddenTabWidgets().add(positioned.widget.getInternalID());
+			setCurrentScreenLayer(currentScreenLayer);
+		} else {
+			removeWidget(positioned);
+		}
+	}
+
+	/** Demon: the widget's own options (Skyblocker's buttons), without the size slider Demon replaces. */
+	public List<AbstractWidget> voidOptionWidgets(PositionedWidget positioned) {
+		List<AbstractWidget> out = new ArrayList<>();
+		OptionWidgetCollector collector = new OptionWidgetCollector(out, positioned.widget::updateConfigPreview, this, currentLocation);
+		positioned.widget.getOptionWidgets(collector);
+		collector.buildDeferred();
+		String scaleLabel = Component.translatable("skyblocker.config.hud.widget.base.scale").getString();
+		out.removeIf(w -> w.getMessage().getString().startsWith(scaleLabel));
+		return out;
+	}
+
+	/** Demon: can this widget be dragged anywhere (not placed automatically, not hanging on another widget)? */
+	public boolean voidIsFree(PositionedWidget positioned) {
+		return !positioned.fromTab && positioned.rule.parent().isEmpty();
+	}
+
+	/** Demon: true = keep the widget exactly where you put it; false = back to automatic placement (tab widgets). */
+	public PositionedWidget voidSetFree(PositionedWidget positioned, boolean free) {
+		if (free) {
+			if (positioned.fromTab) return voidPromote(positioned);
+			int x = positioned.widget.getX();
+			int y = positioned.widget.getY();
+			positioned.rule = new PositionRule("screen", PositionRule.Point.DEFAULT, PositionRule.Point.DEFAULT, x, y);
+			updateBuilderPositions();
+			return positioned;
+		}
+		if (!positioned.fromTab && positioned.widget instanceof TabHudWidget) {
+			if (selectedWidget == positioned) selectedWidget = null;
+			removeWidget(positioned);
+		}
+		return positioned;
+	}
+
+	/** Demon: can "free" be switched off (only widgets from Hypixel's tab list have an automatic place)? */
+	public boolean voidCanBeAuto(PositionedWidget positioned) {
+		return positioned.widget instanceof TabHudWidget;
+	}
+
+	/** Demon: save the layout right away (Skyblocker's own save). */
+	public void voidSave() {
+		layer.editor().serializeConfig();
+		WidgetManager.saveConfig();
 	}
 
 	/** Demon: the layer being edited (HUD or Tab). */

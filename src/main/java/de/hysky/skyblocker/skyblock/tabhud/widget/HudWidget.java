@@ -64,6 +64,16 @@ public abstract class HudWidget implements LayoutElement {
 		output.writeNumber("scale", scale);
 	}
 
+	/** Demon: size of the widget (1 = 100 %). */
+	public float voidScale() {
+		return scale;
+	}
+
+	/** Demon: set the size, e.g. with the mouse wheel in the HUD editor. */
+	public void voidSetScale(float newScale) {
+		scale = Math.max(0.3f, Math.min(3f, newScale));
+	}
+
 	public void getOptionWidgets(OptionWidgetCollector collector) {
 		collector.slider(Component.translatable("skyblocker.config.hud.widget.base.scale"), d -> scale = (float) d, scale, 0.1, 5);
 	}
