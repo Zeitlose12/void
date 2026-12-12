@@ -32,6 +32,7 @@ public class DiscordRPCManager {
 	/** Demon: the Discord app the connection was opened for (Skyblocker's or Demon's own). */
 	private static long connectedAppId;
 	private static long lastFailLog;
+	private static boolean pipesLogged;
 
 	@Init
 	public static void init() {
@@ -96,6 +97,10 @@ public class DiscordRPCManager {
 								lastFailLog = now;
 								LOGGER.error("[Skyblocker] Discord RPC failed to connect ({}) - is another mod's Discord status on (SkyHanni, NoRisk)?",
 										demon ? "Demon app " + appId : "Skyblocker app");
+								if (!pipesLogged) {
+									pipesLogged = true;
+									logPipes();
+								}
 							}
 							return;
 						}
@@ -134,6 +139,21 @@ public class DiscordRPCManager {
 		} catch (java.util.concurrent.ExecutionException _) {
 			return false;
 		}
+	}
+
+	/** Demon: once per game, what Windows says about Discord's connection points (busy, missing, access denied …). */
+	private static void logPipes() {
+		if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) return;
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < 10; i++) {
+			String name = "\\\\.\\pipe\\discord-ipc-" + i;
+			try (var _ = new java.io.RandomAccessFile(name, "rw")) {
+				b.append(" ").append(i).append("=ok");
+			} catch (java.io.IOException e) {
+				b.append(" ").append(i).append("=").append(e.getMessage());
+			}
+		}
+		LOGGER.warn("[Demon] Discord pipes:{}", b);
 	}
 
 	public static RichPresence buildPresence() {
