@@ -91,7 +91,6 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	public static boolean wants(String titleLowercase) {
 		if (!VoidGlassScreens.ENABLED || !VoidSettings.get().voidLayout) return false;
 		// menus where you pick an item from your own inventory stay Hypixel's (Demon hides the inventory)
-		if (titleLowercase.contains("create") || titleLowercase.contains("auction duration")) return false;
 		if (titleLowercase.contains("bazaar") || titleLowercase.equals("auctions browser") || titleLowercase.startsWith("auctions: ")
 				|| titleLowercase.endsWith("auction house") || titleLowercase.equals("manage auctions") || titleLowercase.startsWith("your bids")) {
 			return true;
@@ -299,13 +298,20 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		hovered = null;
 		Layout l = new Layout();
 		boolean item = !l.browser() && itemPage(l);
+		boolean grid = !l.browser() && gridMenu();
+		boolean invInBrowser = l.browser() && kind.equals("Bazaar");
 		// window size like the previews: lists big, an item page medium, a few buttons small
 		int nw;
 		int nh;
-		if (l.browser()) {
+		if (grid) {
+			// Hypixel's own slot layout in glass, your inventory under it
+			nw = 9 * CELL + 24;
+			nh = HEADER + 10 + rows() * CELL + 10 + INV_H + 8;
+		} else if (l.browser()) {
 			nw = 480;
 			// always room for a full page (8 rows of 3) plus search and filters: same size on every page, no jumping
 			int need = HEADER + 6 + 40 + 8 * (TILE_H + 3) + 24 + 30;
+			if (invInBrowser) need += INV_H;
 			nh = Math.max(300, Math.min(need, this.height - 16));
 		} else if (item) {
 			nw = 360;
@@ -338,10 +344,14 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			canvas.end(g);
 			return;
 		}
-		if (l.browser()) browser(g, mx, my, l);
-		else if (item) itemPage(g, mx, my, l);
-		else choices(g, mx, my, l);
-		bottomBar(g, mx, my, l);
+		if (grid) {
+			gridPage(g, mx, my);
+		} else {
+			if (l.browser()) browser(g, mx, my, l);
+			else if (item) itemPage(g, mx, my, l);
+			else choices(g, mx, my, l);
+			bottomBar(g, mx, my, l);
+		}
 		canvas.end(g);
 		if (hovered != null) tooltip(g, hovered, mouseX, mouseY);
 	}
@@ -375,6 +385,52 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 			return new org.joml.Vector2i(tx, ty);
 		}, mouseX, mouseY, false);
+	}
+
+	private static final int CELL = 22;
+	private static final int INV_H = 14 + 3 * CELL + 4 + CELL;
+
+	/** Bazaar item, amount and price menus and creating an auction: Hypixel's layout, in glass, with your inventory. */
+	private boolean gridMenu() {
+		String t = this.title.getString().toLowerCase(Locale.ENGLISH);
+		if (t.contains("create") && t.contains("auction") || t.contains("auction duration")) return true;
+		return kind.equals("Bazaar");
+	}
+
+	/** Every button where Hypixel put it (glass panes left out), then "Inventory" with your items. */
+	private void gridPage(GuiGraphicsExtractor g, int mx, int my) {
+		int x0 = 12;
+		int y0 = HEADER + 10;
+		for (int s = 0; s < rows() * 9; s++) {
+			ItemStack st = item(s);
+			if (empty(st)) continue;
+			slot(g, mx, my, s, st, x0 + (s % 9) * CELL, y0 + (s / 9) * CELL, true);
+		}
+		inventory(g, mx, my, x0, y0 + rows() * CELL + 8);
+	}
+
+	/** Your 27 inventory slots and the hotbar, clickable like in Hypixel's menu (item protection still applies). */
+	private void inventory(GuiGraphicsExtractor g, int mx, int my, int x, int y) {
+		g.text(ui, Component.literal("Inventory"), x, y + 2, Glass.TEXT_DIM, true);
+		int base = rows() * 9;
+		for (int i = 0; i < 36 && base + i < this.menu.slots.size(); i++) {
+			int col = i % 9;
+			int sy = i < 27 ? y + 14 + (i / 9) * CELL : y + 14 + 3 * CELL + 4;
+			slot(g, mx, my, base + i, this.menu.getSlot(base + i).getItem(), x + col * CELL, sy, false);
+		}
+	}
+
+	private void slot(GuiGraphicsExtractor g, int mx, int my, int slot, ItemStack st, int x, int y, boolean menuItem) {
+		boolean hover = DemonCanvas.over(mx, my, x, y, x + CELL - 2, y + CELL - 2);
+		boolean armed = armedSlot == slot;
+		g.fill(x, y, x + CELL - 2, y + CELL - 2, armed ? Glass.argb(0.45f, 0xE24B4A) : Glass.argb(hover ? 0.16f : (menuItem ? 0.09f : 0.05f), 0xFFFFFF));
+		if (!st.isEmpty()) {
+			g.item(st, x + 2, y + 2);
+			g.itemDecorations(this.font, st, x + 2, y + 2);
+			if (hover) hovered = st;
+		}
+		if (menuItem) canvas.hit(x, y, x + CELL - 2, y + CELL - 2, () -> press(slot));
+		else canvas.hit(x, y, x + CELL - 2, y + CELL - 2, () -> click(slot, pendingButton));
 	}
 
 	private float px() {
@@ -429,6 +485,12 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private void browser(GuiGraphicsExtractor g, int mx, int my, Layout l) {
 		int bottomEdge = winH - 26;
+		int gridEdge = bottomEdge;
+		if (kind.equals("Bazaar")) {
+			// your inventory under the items: click one of your items to open its Bazaar page / sell it
+			gridEdge = bottomEdge - INV_H;
+			inventory(g, mx, my, SIDE + 8 + (winW - 8 - SIDE - 8 - 9 * CELL) / 2, gridEdge + 2);
+		}
 		g.fill(1, HEADER + 1, SIDE, bottomEdge, Glass.argb(0.03f, 0xFFFFFF));
 		Glass.line(g, SIDE, HEADER + 1, SIDE + 1, bottomEdge);
 
@@ -487,9 +549,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			top += 20;
 		}
 		boolean pages = l.prev >= 0 || l.next >= 0 || !pageText(l).isEmpty();
-		int bottom = bottomEdge - (pages ? 24 : 4);
+		int bottom = gridEdge - (pages ? 24 : 4);
 		grid(g, mx, my, l.content, x0, x1, top, bottom);
-		if (pages) pager(g, mx, my, l, (x0 + x1) / 2, bottomEdge - 20);
+		if (pages) pager(g, mx, my, l, (x0 + x1) / 2, gridEdge - 20);
 	}
 
 	/** What you searched for: Hypixel puts it in the title, 'Auctions: "scatha"'. */
@@ -874,7 +936,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private void click(int slot, int button) {
 		if (this.minecraft == null || this.minecraft.gameMode == null || this.minecraft.player == null) return;
-		this.minecraft.gameMode.handleContainerInput(this.menu.containerId, slot, button, ContainerInput.PICKUP, this.minecraft.player);
+		// through the normal slot click, so Skyblocker's item protection and Light's Bazaar lock still apply
+		this.slotClicked(this.menu.getSlot(slot), slot, button, ContainerInput.PICKUP);
 		// Hypixel's menu items can't be taken; never show one on the cursor while waiting for the server
 		this.menu.setCarried(ItemStack.EMPTY);
 	}
