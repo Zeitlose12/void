@@ -305,7 +305,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int nh;
 		if (grid) {
 			// Hypixel's own slot layout in glass, your inventory under it
-			nw = 9 * CELL + 24;
+			nw = 9 * CELL + 84; // a bit wider than the slots so the title fits next to the buttons
 			nh = HEADER + 10 + rows() * CELL + 10 + INV_H + 8;
 		} else if (l.browser()) {
 			nw = 480;
@@ -399,7 +399,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	/** Every button where Hypixel put it (glass panes left out), then "Inventory" with your items. */
 	private void gridPage(GuiGraphicsExtractor g, int mx, int my) {
-		int x0 = 12;
+		int x0 = (winW - 9 * CELL) / 2 + 1;
 		int y0 = HEADER + 10;
 		for (int s = 0; s < rows() * 9; s++) {
 			ItemStack st = item(s);
@@ -488,7 +488,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int gridEdge = bottomEdge;
 		if (kind.equals("Bazaar")) {
 			// your inventory under the items: click one of your items to open its Bazaar page / sell it
-			gridEdge = bottomEdge - INV_H;
+			gridEdge = bottomEdge - INV_H - 6;
 			inventory(g, mx, my, SIDE + 8 + (winW - 8 - SIDE - 8 - 9 * CELL) / 2, gridEdge + 2);
 		}
 		g.fill(1, HEADER + 1, SIDE, bottomEdge, Glass.argb(0.03f, 0xFFFFFF));
