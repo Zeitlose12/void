@@ -197,6 +197,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private static java.lang.reflect.@Nullable Field lightConfig;
 	private static boolean lightChecked;
+	private static java.lang.reflect.@Nullable Field lightLockField;
 
 	/** Is Light installed with its "Lock Sell Sacks Now" on? (Light blocks that click itself; this only shows it.) */
 	private static boolean lightLocksSacks() {
@@ -207,7 +208,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 			if (lightConfig == null) return false;
 			Object cfg = lightConfig.get(null);
-			return cfg != null && cfg.getClass().getField("lockBazaarSellSacks").getBoolean(cfg);
+			if (cfg == null) return false;
+			if (lightLockField == null || lightLockField.getDeclaringClass() != cfg.getClass()) lightLockField = cfg.getClass().getField("lockBazaarSellSacks");
+			return lightLockField.getBoolean(cfg);
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError _) {
 			return false;
 		}
@@ -295,7 +298,10 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int nh;
 		if (l.browser()) {
 			nw = 480;
-			nh = 300;
+			int rowsN = (l.content.size() + 2) / 3;
+			int need = HEADER + 6 + (l.search >= 0 && !kind.equals("Bazaar") ? 20 : 0) + (l.chips.isEmpty() ? 0 : 20)
+					+ rowsN * (TILE_H + 3) + 24 + 30;
+			nh = Math.max(300, Math.min(need, this.height - 16));
 		} else if (item) {
 			nw = 360;
 			nh = 220;
@@ -776,7 +782,17 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	/** The lore lines that carry information (prices, amounts, times), not the "Click to …" hints. */
+	private static final java.util.Map<ItemStack, List<Component>> INFO_CACHE = new java.util.IdentityHashMap<>();
+	private static final java.util.Map<ItemStack, String> PRICE_CACHE = new java.util.IdentityHashMap<>();
+
+	/** The info lines of an item, read once per item object instead of every frame. */
 	private static List<Component> infoLines(ItemStack stack, int max) {
+		if (INFO_CACHE.size() > 512) INFO_CACHE.clear();
+		List<Component> all = INFO_CACHE.computeIfAbsent(stack, st -> readInfoLines(st, 3));
+		return all.size() <= max ? all : all.subList(0, max);
+	}
+
+	private static List<Component> readInfoLines(ItemStack stack, int max) {
 		List<Component> out = new ArrayList<>();
 		ItemLore lore = stack.get(DataComponents.LORE);
 		if (lore == null) return out;
@@ -793,6 +809,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	/** Bazaar and AH items list their price in the lore; show the first one under the name. */
 	private static String priceLine(ItemStack stack) {
+		if (PRICE_CACHE.size() > 512) PRICE_CACHE.clear();
+		return PRICE_CACHE.computeIfAbsent(stack, VoidChestScreen::readPriceLine);
+	}
+
+	private static String readPriceLine(ItemStack stack) {
 		ItemLore lore = stack.get(DataComponents.LORE);
 		if (lore == null) return "";
 		for (Component line : lore.lines()) {
@@ -867,6 +888,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		// over an item the wheel scrolls its long tooltip (Scrollable Tooltips), never the page
+		if (hovered != null) return false;
 		scroll += scrollY < 0 ? 1 : -1;
 		if (scroll < 0) scroll = 0;
 		return true;

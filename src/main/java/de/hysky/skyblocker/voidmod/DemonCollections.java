@@ -17,6 +17,9 @@ import de.hysky.skyblocker.annotations.Init;
  * Purely visual: only Demon's copy of the item on your screen changes, nothing is sent to Hypixel.
  */
 public final class DemonCollections {
+	/** Items already looked at (weak: forgotten when Hypixel replaces them). */
+	private static final java.util.Set<ItemStack> CHECKED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
 	private DemonCollections() {}
 
 	@Init
@@ -27,9 +30,9 @@ public final class DemonCollections {
 			ScreenEvents.beforeExtract(screen).register((_, _, _, _, _) -> {
 				for (Slot slot : container.getMenu().slots) {
 					ItemStack stack = slot.getItem();
-					if (!stack.isEmpty() && !stack.has(DataComponents.ENCHANTMENT_GLINT_OVERRIDE) && maxed(stack)) {
-						stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
-					}
+					if (stack.isEmpty() || stack.has(DataComponents.ENCHANTMENT_GLINT_OVERRIDE) || !CHECKED.add(stack)) continue;
+					// each item's lore is read once, not every frame
+					if (maxed(stack)) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 				}
 			});
 		});
