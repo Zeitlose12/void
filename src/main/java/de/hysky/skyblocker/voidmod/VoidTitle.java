@@ -205,7 +205,7 @@ public final class VoidTitle {
 			pose.pushMatrix();
 			pose.translate(tx, py + 2.5f);
 			pose.scale(0.56f, 0.56f);
-			g.item(COIN, 0, 0);
+			g.item(coin(), 0, 0);
 			pose.popMatrix();
 			tx += coinW;
 			g.text(font, Component.literal(pursePart), tx, py + 3, Glass.GOLD, false);
@@ -247,7 +247,13 @@ public final class VoidTitle {
 		}
 	}
 
-	private static final ItemStack COIN = new ItemStack(Items.GOLD_NUGGET);
+	/** Made on first use: items don't exist yet while the mod starts (creating it then crashed the game). */
+	private static @Nullable ItemStack coin;
+
+	private static ItemStack coin() {
+		if (coin == null) coin = new ItemStack(Items.GOLD_NUGGET);
+		return coin;
+	}
 
 	private static int nameWidth(Font font, String name) {
 		boolean bold = VoidNameStyle.current().bold;
