@@ -84,6 +84,18 @@ public class DiscordRPCManager {
 			updateTask = CompletableFuture.runAsync(() -> {
 				// Demon: own Discord app ("Spielt Demon") when switched on in /demon → Discord
 				boolean demon = de.hysky.skyblocker.voidmod.DemonDiscord.enabled();
+				// Demon on Windows: own connection that talks to Discord strictly in turn (see DemonIpc)
+				if (demon && de.hysky.skyblocker.voidmod.DemonIpc.supported()) {
+					if (DiscordIPC.isConnected()) DiscordIPC.stop();
+					if (Utils.isOnSkyblock()) {
+						if (!de.hysky.skyblocker.voidmod.DemonIpc.isConnected() && !de.hysky.skyblocker.voidmod.DemonIpc.connect(de.hysky.skyblocker.voidmod.DemonDiscord.appId())) return;
+						de.hysky.skyblocker.voidmod.DemonIpc.setActivity(de.hysky.skyblocker.voidmod.DemonDiscord.build(startTimeStamp).toJson());
+					} else if (de.hysky.skyblocker.voidmod.DemonIpc.isConnected()) {
+						de.hysky.skyblocker.voidmod.DemonIpc.close();
+					}
+					return;
+				}
+				if (de.hysky.skyblocker.voidmod.DemonIpc.isConnected()) de.hysky.skyblocker.voidmod.DemonIpc.close();
 				long appId = demon ? de.hysky.skyblocker.voidmod.DemonDiscord.appId() : 934607927837356052L;
 				if (DiscordIPC.isConnected() && connectedAppId != appId) DiscordIPC.stop();
 				if ((SkyblockerConfigManager.get().misc.richPresence.enableRichPresence || demon) && Utils.isOnSkyblock()) {
