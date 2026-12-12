@@ -22,7 +22,8 @@ import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class RareDropSpecialEffects {
 	private static final Logger LOGGER = LoggerFactory.getLogger(RareDropSpecialEffects.class);
-	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+\\d+%? ?"+SkyBlockIcons.MAGIC_FIND+" Magic Find\\))?$");
+	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+\\d+%? ?(?:"+SkyBlockIcons.MAGIC_FIND+" ?)?Magic Find\\))?$");
+	private static final Pattern BOOK_PATTERN = Pattern.compile("^Enchanted Book \\((?<name>.+?) (?<level>\\d+|[IVXivx]+)\\)$");
 	private static final Pattern OVERBLOOM_PATTERN = Pattern.compile("^RARE CROP!\\s+(?<crop>[\\w\\s]+)\\s+\\(\\+\\d+(?:\\.\\d+)?" + SkyBlockIcons.OVERBLOOM + "\\).*");
 
 	@Init
@@ -57,7 +58,10 @@ public class RareDropSpecialEffects {
 	}
 
 	private static void triggerDropEffect(String itemName) {
+		// the drop pattern can leave the closing bracket off: "Enchanted Book (Chimera 1"
+		if (itemName.indexOf('(') >= 0 && itemName.indexOf(')') < 0) itemName = itemName + ")";
 		FlexibleItemStack stack = getStackFromName(itemName);
+		if (stack == null) stack = findBook(itemName); // Demon: "Enchanted Book (Chimera 1)" and other books
 		if (stack == null) stack = findByName(itemName); // Void: any drop can be on your list
 
 		if (stack != null && stack.getStack() != null && !stack.getStack().isEmpty()) {
@@ -65,6 +69,19 @@ public class RareDropSpecialEffects {
 			VoidDrops.Entry entry = VoidDrops.get().rng ? VoidDrops.find(stack.getNeuName()) : null;
 			if (entry != null) DropCard.show(stack.getStackOrThrow(), entry.design(), null);
 		}
+	}
+
+	/** Demon: "Enchanted Book (Chimera 1)" / "(Chimera I)" -> the book with that enchant and level from the item list. */
+	private static @Nullable FlexibleItemStack findBook(String itemName) {
+		Matcher m = BOOK_PATTERN.matcher(itemName);
+		if (!m.matches()) return null;
+		String level = m.group("level");
+		String roman = level.chars().allMatch(Character::isDigit) ? DropCard.roman(Integer.parseInt(level)) : level.toUpperCase(java.util.Locale.ROOT);
+		String wanted = m.group("name").trim() + " " + roman;
+		return ItemRepository.getItemsStream()
+				.filter(stack -> wanted.equalsIgnoreCase(DropCard.enchantName(stack.getNeuName(), stack.getStackOrEmpty())))
+				.findFirst()
+				.orElse(null);
 	}
 
 	/** Void: look the item up by its name, for drops Skyblocker doesn't know. */
