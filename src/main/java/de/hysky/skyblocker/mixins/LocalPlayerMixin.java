@@ -75,25 +75,32 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
 			ci.cancel();
 		}
 
+		// Demon: Hypixel's "type an amount/price" sign, opened from a Demon window, in Demon's look
+		if (minecraft.gui.screen() != null && de.hysky.skyblocker.voidmod.DemonSignScreen.wants(sign, front, minecraft.gui.screen())) {
+			minecraft.gui.setScreen(new de.hysky.skyblocker.voidmod.DemonSignScreen(sign, front));
+			ci.cancel();
+			return;
+		}
+
 		// Search Overlay
 		if (minecraft.gui.screen() != null) {
 			UIAndVisualsConfig.SearchOverlay config = SkyblockerConfigManager.get().uiAndVisuals.searchOverlay;
 			boolean isInputSign = sign.getText(front).getMessage(3, false).getString().equalsIgnoreCase("enter query");
 			if (!isInputSign) return;
 
-			String title = minecraft.gui.screen().getTitle().getString();
+			String title = de.hysky.skyblocker.voidmod.VoidChestScreen.searchContext(minecraft.gui.screen());
 			if (config.enableAuctionHouse && title.contains("Auction") ||
 					config.enableIronmanAuctionHouse && title.contains("Cosmetics")) {
 				SearchOverManager.updateSign(sign, front, SearchOverManager.SearchLocation.AUCTION);
-				minecraft.gui.setScreen(new OverlayScreen());
+				minecraft.gui.setScreen(OverlayScreen.create());
 				ci.cancel();
 			} else if (config.enableBazaar && title.contains("Bazaar")) {
 				SearchOverManager.updateSign(sign, front, SearchOverManager.SearchLocation.BAZAAR);
-				minecraft.gui.setScreen(new OverlayScreen());
+				minecraft.gui.setScreen(OverlayScreen.create());
 				ci.cancel();
 			} else if (config.enableMuseum && title.contains("Museum")) {
 				SearchOverManager.updateSign(sign, front, SearchOverManager.SearchLocation.MUSEUM);
-				minecraft.gui.setScreen(new OverlayScreen());
+				minecraft.gui.setScreen(OverlayScreen.create());
 				ci.cancel();
 			}
 		}

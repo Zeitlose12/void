@@ -1,0 +1,8 @@
+{
+	"providers": [
+		{"type": "ttf", "file": "skyblocker:demon/nunito-400.ttf", "size": 8.5, "oversample": 2, "shift": [0, 0]},
+		{"type": "reference", "id": "minecraft:include/space"},
+		{"type": "reference", "id": "minecraft:include/default"},
+		{"type": "reference", "id": "minecraft:include/unifont"}
+	]
+}

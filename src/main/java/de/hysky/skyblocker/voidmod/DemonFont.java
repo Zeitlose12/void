@@ -19,19 +19,31 @@ import net.minecraft.resources.Identifier;
  * If our font is missing for any reason, Minecraft's normal font is used - never a crash or empty boxes.
  */
 public final class DemonFont {
-	private static final Font[] REGULAR = new Font[5];
-	private static final FontDescription[] REGULAR_ID = new FontDescription[5];
-	private static final FontDescription[] BOLD_ID = new FontDescription[5];
+	/** Fonts you can pick in /demon → Einstellungen. */
+	public static final String[] CHOICES = {"inter", "nunito", "minecraft"};
+	private static final java.util.Map<String, Font> REGULAR = new java.util.HashMap<>();
 	/** A font that doesn't exist: Minecraft answers it with its "missing" font, which we compare against. */
 	private static final FontDescription MISSING = new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyblocker", "demon_does_not_exist"));
 	private static Font.@Nullable Provider base;
 	private static boolean noBase;
 
-	static {
-		for (int i = 2; i <= 4; i++) {
-			REGULAR_ID[i] = new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyblocker", "demon_r" + i));
-			BOLD_ID[i] = new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyblocker", "demon_b" + i));
-		}
+	/** The font picked in the settings ("inter", "nunito" or "minecraft"). */
+	public static String choice() {
+		String c = VoidSettings.get().font;
+		return c == null ? "inter" : c;
+	}
+
+	public static String label(String choice) {
+		return switch (choice) {
+			case "nunito" -> "Nunito";
+			case "minecraft" -> "Minecraft";
+			default -> "Inter";
+		};
+	}
+
+	private static FontDescription id(boolean bold, int i) {
+		String base = "nunito".equals(choice()) ? "demon_n" : "demon_";
+		return new FontDescription.Resource(Identifier.fromNamespaceAndPath("skyblocker", base + (bold ? "b" : "r") + i));
 	}
 
 	private DemonFont() {}
@@ -50,10 +62,10 @@ public final class DemonFont {
 		Minecraft mc = Minecraft.getInstance();
 		Font.Provider provider = provider();
 		int i = pick(pixelsPerUnit);
-		if (provider == null || !loaded(provider, REGULAR_ID[i])) return mc.font;
-		if (REGULAR[i] == null) {
-			FontDescription mine = REGULAR_ID[i];
-			REGULAR[i] = new Font(new Font.Provider() {
+		if ("minecraft".equals(choice())) return mc.font;
+		FontDescription mine = id(false, i);
+		if (provider == null || !loaded(provider, mine)) return mc.font;
+		return REGULAR.computeIfAbsent(choice() + i, _ -> new Font(new Font.Provider() {
 				@Override
 				public GlyphSource glyphs(FontDescription description) {
 					return provider.glyphs(FontDescription.DEFAULT.equals(description) ? mine : description);
@@ -63,16 +75,14 @@ public final class DemonFont {
 				public EffectGlyph effect() {
 					return provider.effect();
 				}
-			});
-		}
-		return REGULAR[i];
+			}));
 	}
 
 	/** Bold (semi-bold) text in the clean font; plain bold text if the font isn't available. */
 	public static Component bold(String text, float pixelsPerUnit) {
 		Font.Provider provider = provider();
-		FontDescription id = BOLD_ID[pick(pixelsPerUnit)];
-		if (provider == null || !loaded(provider, id)) return Component.literal(text).withStyle(s -> s.withBold(true));
+		FontDescription id = id(true, pick(pixelsPerUnit));
+		if ("minecraft".equals(choice()) || provider == null || !loaded(provider, id)) return Component.literal(text).withStyle(s -> s.withBold(true));
 		return Component.literal(text).withStyle(s -> s.withFont(id));
 	}
 

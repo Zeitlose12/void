@@ -50,7 +50,7 @@ public class VoidMenuScreen extends Screen {
 	private static final int MAIN_R = 302;
 	private static final int DETAIL_L = MAIN_R + 8;
 	private static final int DETAIL_R = W - 8;
-	private static final int CARD_H = 26;
+	private static final int CARD_H = 30;
 	private static final int ROW = 15;
 	private static final int SETTINGS = -1;
 	private static final int GLFW_ESCAPE = 256;
@@ -251,7 +251,8 @@ public class VoidMenuScreen extends Screen {
 		int y = 32;
 		for (int i = 0; i < categories.size(); i++) {
 			final int index = i;
-			navItem(g, mx, my, y, categories.get(i).name().getString(), page == i && query.isEmpty(), () -> openPage(index));
+			String catName = categories.get(i).name().getString();
+			navItem(g, mx, my, y, catName, page == i && query.isEmpty(), DemonIcons.forName(catName), () -> openPage(index));
 			y += 16;
 		}
 		int by = H - 54;
@@ -266,6 +267,10 @@ public class VoidMenuScreen extends Screen {
 	}
 
 	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, Runnable action) {
+		navItem(g, mx, my, y, label, active, null, action);
+	}
+
+	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, net.minecraft.world.item.@Nullable ItemStack icon, Runnable action) {
 		boolean hover = DemonCanvas.over(mx, my, 6, y, SIDE - 6, y + 14);
 		if (active) {
 			g.fill(6, y, SIDE - 6, y + 14, Glass.argb(0.14f, 0x5DCAA5));
@@ -273,7 +278,16 @@ public class VoidMenuScreen extends Screen {
 		} else if (hover) {
 			g.fill(6, y, SIDE - 6, y + 14, Glass.argb(0.06f, 0xFFFFFF));
 		}
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, label, SIDE - 24)), 12, y + 3, active ? 0xFF9FE1CB : hover ? Glass.TEXT : Glass.TEXT_DIM, false);
+		int textX = 12;
+		if (icon != null) {
+			g.pose().pushMatrix();
+			g.pose().translate(11, y + 2);
+			g.pose().scale(0.625f, 0.625f);
+			g.item(icon, 0, 0);
+			g.pose().popMatrix();
+			textX = 25;
+		}
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, label, SIDE - 12 - textX)), textX, y + 3, active ? 0xFF9FE1CB : hover ? Glass.TEXT : Glass.TEXT_DIM, false);
 		canvas.hit(6, y, SIDE - 6, y + 14, action);
 	}
 
@@ -336,11 +350,16 @@ public class VoidMenuScreen extends Screen {
 		boolean hover = DemonCanvas.over(mx, my, x, Math.max(y, top), x + w, Math.min(y + CARD_H, bottom));
 		Glass.tile(g, x, y, x + w, y + CARD_H, 1f, hover || isSelected);
 		if (isSelected) Glass.rim(g, x, y, x + w, y + CARD_H, 0.7f);
-		int textW = w - (card.hasSwitch() ? 34 : 18);
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, card.title, textW)), x + 7, y + 5, Glass.TEXT, false);
-		int extra = card.options.size() - (card.master != null ? 1 : 0);
-		String sub = extra <= 0 ? (card.hasSwitch() ? "An / Aus" : "Öffnen") : extra + (extra == 1 ? " Option" : " Optionen");
-		g.text(this.ui, Component.literal(sub), x + 7, y + 15, Glass.TEXT_DIM, false);
+		int textW = w - (card.hasSwitch() ? 34 : 18) - 16;
+		// icon, name, and one line about what it does
+		g.pose().pushMatrix();
+		g.pose().translate(x + 6, y + 6);
+		g.pose().scale(0.75f, 0.75f);
+		g.item(DemonIcons.forName(card.title + " " + card.category), 0, 0);
+		g.pose().popMatrix();
+		boolean on = card.hasSwitch() && card.on();
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, card.title, textW)), x + 22, y + 6, card.hasSwitch() && !on ? Glass.TEXT_DIM : Glass.TEXT, false);
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, subLine(card), w - (card.hasSwitch() ? 34 : 18) - 8)), x + 7, y + 18, Glass.TEXT_DIM, false);
 		int clipTop = Math.max(y, top);
 		int clipBottom = Math.min(y + CARD_H, bottom);
 		canvas.hit(x, clipTop, x + w, clipBottom, () -> {
@@ -349,14 +368,30 @@ public class VoidMenuScreen extends Screen {
 			picker = null;
 		});
 		if (card.hasSwitch()) {
-			boolean on = card.on();
 			int tx = x + w - 25;
 			boolean modifiable = card.master != null ? card.master.modifiable() : card.bools.stream().anyMatch(Option::modifiable);
-			Glass.toggle(g, tx, y + 8, on, modifiable ? 1f : 0.4f);
-			if (modifiable) canvas.hit(tx - 3, Math.max(y + 4, top), tx + 21, Math.min(y + 22, bottom), () -> toggle(card));
+			Glass.toggle(g, tx, y + 10, on, modifiable ? 1f : 0.4f);
+			if (modifiable) canvas.hit(tx - 3, Math.max(y + 6, top), tx + 21, Math.min(y + 24, bottom), () -> toggle(card));
 		} else {
-			g.text(this.ui, Component.literal("›"), x + w - 12, y + 9, Glass.TEXT_DIM, false);
+			g.text(this.ui, Component.literal("›"), x + w - 12, y + 11, Glass.TEXT_DIM, false);
 		}
+	}
+
+	/** One line under a card's name: what it does (first line of its description) and how many options are on. */
+	private String subLine(Card card) {
+		String what = description(card);
+		int nl = what.indexOf('\n');
+		if (nl >= 0) what = what.substring(0, nl);
+		String count;
+		if (card.master == null && card.bools.size() > 1) {
+			long on = card.bools.stream().filter(b -> Boolean.TRUE.equals(b.binding().get())).count();
+			count = on + " von " + card.bools.size() + " an";
+		} else {
+			int extra = card.options.size() - (card.master != null ? 1 : 0);
+			count = extra <= 0 ? "" : extra + (extra == 1 ? " Option" : " Optionen");
+		}
+		if (what.isBlank()) return count.isEmpty() ? (card.hasSwitch() ? "An / Aus" : "Öffnen") : count;
+		return count.isEmpty() ? what : what + " · " + count;
 	}
 
 	private void detail(GuiGraphicsExtractor g, int mx, int my) {
@@ -562,8 +597,21 @@ public class VoidMenuScreen extends Screen {
 			VoidNameStyle.invalidate();
 		});
 
+		// font of Demon's windows
+		y += 4;
+		g.text(this.ui, Component.literal("Schrift der Demon-Fenster"), l + 6, y + 3, Glass.TEXT, false);
+		String fontLabel = DemonFont.label(DemonFont.choice()) + " ›";
+		int fw = this.ui.width(fontLabel) + 16;
+		canvas.button(g, this.ui, mx, my, r - 6 - fw, y, fw, ROW - 2, fontLabel, false, () -> {
+			String[] all = DemonFont.CHOICES;
+			int at = java.util.Arrays.asList(all).indexOf(DemonFont.choice());
+			d.font = all[(at + 1) % all.length];
+			VoidSettings.save();
+		});
+		y += ROW + 2;
+
 		// layout
-		y += 8;
+		y += 6;
 		g.text(this.ui, Component.literal("Layout"), l, y, Glass.TEXT_DIM, false);
 		y += 12;
 		y = switchRow(g, mx, my, l, r, y, "Auktionshaus und Bazaar im Demon-Look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);

@@ -43,6 +43,12 @@ public class OverlayScreen extends Screen {
 		super(Component.empty());
 	}
 
+	/** Demon: the search in Demon's glass look when Demon's AH/Bazaar look is on, otherwise Skyblocker's. */
+	public static Screen create() {
+		if (de.hysky.skyblocker.voidmod.VoidGlassScreens.ENABLED && de.hysky.skyblocker.voidmod.VoidSettings.get().voidLayout) return new DemonSearchScreen();
+		return new OverlayScreen();
+	}
+
 	/**
 	 * Creates the layout for the overlay screen.
 	 */
