@@ -31,6 +31,7 @@ public class DiscordRPCManager {
 	public static int cycleCount;
 	/** Demon: the Discord app the connection was opened for (Skyblocker's or Demon's own). */
 	private static long connectedAppId;
+	private static long lastFailLog;
 
 	@Init
 	public static void init() {
@@ -86,11 +87,15 @@ public class DiscordRPCManager {
 				if ((SkyblockerConfigManager.get().misc.richPresence.enableRichPresence || demon) && Utils.isOnSkyblock()) {
 					if (!DiscordIPC.isConnected()) {
 						connectedAppId = appId;
-						if (DiscordIPC.start(appId, null)) {
+						if (startWithTimeout(appId)) {
 							LOGGER.info("[Skyblocker] Discord RPC connected successfully ({})", demon ? "Demon app " + appId : "Skyblocker app");
 						} else {
-							if (initialization) {
-								LOGGER.error("[Skyblocker] Discord RPC failed to connect");
+							// logged at most once a minute, so a busy Discord doesn't flood the log
+							long now = System.currentTimeMillis();
+							if (initialization || now - lastFailLog > 60_000) {
+								lastFailLog = now;
+								LOGGER.error("[Skyblocker] Discord RPC failed to connect ({}) - is another mod's Discord status on (SkyHanni, NoRisk)?",
+										demon ? "Demon app " + appId : "Skyblocker app");
 							}
 							return;
 						}
@@ -104,6 +109,30 @@ public class DiscordRPCManager {
 							de.hysky.skyblocker.voidmod.VoidSettings.get().discordEnabled, de.hysky.skyblocker.voidmod.DemonDiscord.appId() > 0);
 				}
 			}, SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
+		}
+	}
+
+	/**
+	 * Demon: connecting can hang forever when Discord doesn't answer (e.g. another mod holds the status), which
+	 * blocked every later try until a restart. Give it 5 seconds, then give up and try again on the next update.
+	 */
+	private static boolean startWithTimeout(long appId) {
+		CompletableFuture<Boolean> attempt = CompletableFuture.supplyAsync(() -> DiscordIPC.start(appId, null), SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
+		try {
+			return attempt.get(5, java.util.concurrent.TimeUnit.SECONDS);
+		} catch (java.util.concurrent.TimeoutException _) {
+			attempt.cancel(true);
+			try {
+				DiscordIPC.stop();
+			} catch (RuntimeException _) {
+				// nothing open
+			}
+			return false;
+		} catch (InterruptedException _) {
+			Thread.currentThread().interrupt();
+			return false;
+		} catch (java.util.concurrent.ExecutionException _) {
+			return false;
 		}
 	}
 
