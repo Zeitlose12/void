@@ -53,6 +53,7 @@ public class VoidMenuScreen extends Screen {
 	private static final int CARD_H = 30;
 	private static final int ROW = 15;
 	private static final int SETTINGS = -1;
+	private static final int DISCORD = -2;
 	private static final int GLFW_ESCAPE = 256;
 	private static final int GLFW_BACKSPACE = 259;
 
@@ -237,6 +238,8 @@ public class VoidMenuScreen extends Screen {
 		sidebar(g, mx, my);
 		if (page == SETTINGS && query.isEmpty()) {
 			settings(g, mx, my);
+		} else if (page == DISCORD && query.isEmpty()) {
+			discord(g, mx, my);
 		} else {
 			Glass.line(g, MAIN_R + 3, 1, MAIN_R + 4, H - 1);
 			main(g, mx, my);
@@ -255,7 +258,7 @@ public class VoidMenuScreen extends Screen {
 			navItem(g, mx, my, y, catName, page == i && query.isEmpty(), DemonIcons.forName(catName), () -> openPage(index));
 			y += 16;
 		}
-		int by = H - 54;
+		int by = H - 70;
 		navItem(g, mx, my, by, "▦ HUD bearbeiten", false, () -> {
 			// edit the island you are on (Hub when you are not in SkyBlock)
 			Location here = Utils.getLocation();
@@ -263,7 +266,8 @@ public class VoidMenuScreen extends Screen {
 			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
 		});
 		navItem(g, mx, my, by + 16, "✦ Drop-Karten", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
-		navItem(g, mx, my, by + 32, "⚙ Einstellungen", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
+		navItem(g, mx, my, by + 32, "◎ Discord", page == DISCORD && query.isEmpty(), () -> openPage(DISCORD));
+		navItem(g, mx, my, by + 48, "⚙ Einstellungen", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
 	}
 
 	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, Runnable action) {
@@ -548,6 +552,70 @@ public class VoidMenuScreen extends Screen {
 
 	// ---- settings page ------------------------------------------------------------------------------------
 
+	// ---- Discord page -------------------------------------------------------------------------------------
+
+	/** Which text field on the Discord page you are typing in ("id" or "text"), or null. */
+	private @Nullable String editing;
+
+	private void discord(GuiGraphicsExtractor g, int mx, int my) {
+		VoidSettings.Data d = VoidSettings.get();
+		int l = MAIN_L;
+		int r = DETAIL_R;
+		g.text(this.ui, DemonFont.bold("Discord-Status", DemonFont.pixels(canvas)), l, 12, Glass.TEXT, false);
+		int y = 30;
+		y = switchRow(g, mx, my, l, r, y, "Discord-Status anzeigen („Spielt Demon“)", d.discordEnabled, () -> d.discordEnabled = !d.discordEnabled);
+		y = fieldRow(g, mx, my, l, r, y, "Application ID", "id", d.discordAppId, "Zahl aus dem Discord Developer Portal");
+		y = switchRow(g, mx, my, l, r, y, "Insel anzeigen (mit Bild)", d.discordIsland, () -> d.discordIsland = !d.discordIsland);
+		y = switchRow(g, mx, my, l, r, y, "SkyBlock-Level anzeigen", d.discordLevel, () -> d.discordLevel = !d.discordLevel);
+		y = fieldRow(g, mx, my, l, r, y, "Eigener Text", "text", d.discordText, "z. B. Diana · Platz 300 all-time");
+		y = switchRow(g, mx, my, l, r, y, "Purse anzeigen", d.discordPurse, () -> d.discordPurse = !d.discordPurse);
+		y = switchRow(g, mx, my, l, r, y, "Untere Zeile wechselt (alle 10 s)", d.discordCycle, () -> d.discordCycle = !d.discordCycle);
+
+		// how it looks in Discord
+		y += 4;
+		Glass.tile(g, l, y, r, y + 46, 1f, false);
+		g.text(this.ui, DemonFont.bold("Spielt Demon", DemonFont.pixels(canvas)), l + 8, y + 5, Glass.TEXT, false);
+		String top = (d.discordIsland ? "Crimson Isle" : "") + (d.discordIsland && d.discordLevel ? " · " : "")
+				+ (d.discordLevel ? "SkyBlock Level " + Math.max(0, d.lastLevel) : "");
+		String bottom = d.discordText.isBlank() ? (d.discordPurse ? "Purse: …" : "") : d.discordText;
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, top.isEmpty() ? "Hypixel SkyBlock" : top, r - l - 16)), l + 8, y + 17, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, bottom, r - l - 16)), l + 8, y + 28, Glass.TEXT_DIM, false);
+		y += 52;
+		g.text(this.ui, Component.literal("Tipp: In NoRisk die Discord-Anzeige ausschalten, sonst zeigt Discord nur eine."), l, y, Glass.TEXT_DIM, false);
+	}
+
+	private int fieldRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, String key, String value, String hint) {
+		g.text(this.ui, Component.literal(label), l + 6, y + 3, Glass.TEXT, false);
+		int fx = l + 110;
+		boolean focused = key.equals(editing);
+		boolean h = DemonCanvas.over(mx, my, fx, y, r - 4, y + ROW - 2);
+		g.fill(fx, y, r - 4, y + ROW - 2, Glass.argb(focused ? 0.14f : h ? 0.1f : 0.06f, 0xFFFFFF));
+		if (focused) Glass.rim(g, fx, y, r - 4, y + ROW - 2, 0.5f);
+		String shown = value.isEmpty() && !focused ? hint : value + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, shown, r - fx - 14)), fx + 5, y + 3, value.isEmpty() && !focused ? Glass.TEXT_DIM : Glass.TEXT, false);
+		canvas.hit(fx, y, r - 4, y + ROW - 2, () -> editing = key);
+		return y + ROW + 2;
+	}
+
+	/** Types into the Discord page's field; true if a field took it. */
+	private boolean editField(@Nullable String typed, boolean backspace, boolean clear) {
+		if (editing == null) return false;
+		VoidSettings.Data d = VoidSettings.get();
+		boolean id = editing.equals("id");
+		String v = id ? d.discordAppId : d.discordText;
+		if (clear) v = "";
+		if (backspace && !v.isEmpty()) v = v.substring(0, v.length() - 1);
+		if (typed != null) {
+			String add = id ? typed.replaceAll("[^0-9]", "") : typed;
+			v = (v + add);
+			if (v.length() > (id ? 20 : 60)) v = v.substring(0, id ? 20 : 60);
+		}
+		if (id) d.discordAppId = v;
+		else d.discordText = v;
+		VoidSettings.save();
+		return true;
+	}
+
 	private void settings(GuiGraphicsExtractor g, int mx, int my) {
 		VoidSettings.Data d = VoidSettings.get();
 		int l = MAIN_L;
@@ -658,6 +726,7 @@ public class VoidMenuScreen extends Screen {
 		if (picker != null && picker.contains(mx, my) && picker.mouse(mx, my, true)) return true;
 		boolean wasFocused = searchFocused;
 		searchFocused = false;
+		editing = null;
 		if (canvas.click(event.x(), event.y())) return true;
 		if (picker != null && !picker.contains(mx, my)) picker = null;
 		return wasFocused;
@@ -694,6 +763,7 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		if (listeningKey != null) return true;
+		if (editing != null && event.isAllowedChatCharacter()) return editField(event.codepointAsString(), false, false);
 		if (!event.isAllowedChatCharacter()) return false;
 		if (!searchFocused && Character.isWhitespace(event.codepoint())) return false;
 		searchFocused = true;
@@ -711,6 +781,13 @@ public class VoidMenuScreen extends Screen {
 			KeyMapping.resetMapping();
 			if (this.minecraft != null) this.minecraft.options.save();
 			listeningKey = null;
+			return true;
+		}
+		if (editing != null) {
+			if (event.key() == GLFW_ESCAPE || event.isConfirmation()) editing = null;
+			else if (event.key() == GLFW_BACKSPACE) editField(null, true, event.hasControlDown());
+			else if (event.isSelectAll()) editField(null, false, true);
+			else if (event.isPaste() && this.minecraft != null) editField(this.minecraft.keyboardHandler.getClipboard().trim(), false, false);
 			return true;
 		}
 		if (event.key() == GLFW_ESCAPE && picker != null) {

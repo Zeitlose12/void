@@ -43,6 +43,14 @@ public final class VoidSettings {
 		public boolean hudCompact = false;
 		/** Widgets that keep their own place on each island. */
 		public java.util.Set<String> hudIslandOnly = new java.util.HashSet<>();
+		/** Discord status ("Spielt Demon") with your own Discord app. */
+		public boolean discordEnabled = true;
+		public String discordAppId = "1581265149648441426";
+		public boolean discordIsland = true;
+		public boolean discordLevel = true;
+		public String discordText = "";
+		public boolean discordPurse = false;
+		public boolean discordCycle = true;
 		/** Font of Demon's windows: "inter", "nunito" or "minecraft". */
 		public String font = "inter";
 		/** Widgets with "Frei verschieben" off: they stay put and can't be dragged by accident. */

@@ -29,6 +29,8 @@ public class DiscordRPCManager {
 	public static CompletableFuture<Void> updateTask;
 	public static long startTimeStamp;
 	public static int cycleCount;
+	/** Demon: the Discord app the connection was opened for (Skyblocker's or Demon's own). */
+	private static long connectedAppId;
 
 	@Init
 	public static void init() {
@@ -77,9 +79,14 @@ public class DiscordRPCManager {
 	private static void initAndUpdatePresence(boolean initialization) {
 		if (updateTask == null || updateTask.isDone()) {
 			updateTask = CompletableFuture.runAsync(() -> {
-				if (SkyblockerConfigManager.get().misc.richPresence.enableRichPresence && Utils.isOnSkyblock()) {
+				// Demon: own Discord app ("Spielt Demon") when switched on in /demon → Discord
+				boolean demon = de.hysky.skyblocker.voidmod.DemonDiscord.enabled();
+				long appId = demon ? de.hysky.skyblocker.voidmod.DemonDiscord.appId() : 934607927837356052L;
+				if (DiscordIPC.isConnected() && connectedAppId != appId) DiscordIPC.stop();
+				if ((SkyblockerConfigManager.get().misc.richPresence.enableRichPresence || demon) && Utils.isOnSkyblock()) {
 					if (!DiscordIPC.isConnected()) {
-						if (DiscordIPC.start(934607927837356052L, null)) {
+						connectedAppId = appId;
+						if (DiscordIPC.start(appId, null)) {
 							LOGGER.info("[Skyblocker] Discord RPC connected successfully");
 						} else {
 							if (initialization) {
@@ -88,7 +95,7 @@ public class DiscordRPCManager {
 							return;
 						}
 					}
-					DiscordIPC.setActivity(buildPresence());
+					DiscordIPC.setActivity(demon ? de.hysky.skyblocker.voidmod.DemonDiscord.build(startTimeStamp) : buildPresence());
 				} else if (DiscordIPC.isConnected()) {
 					DiscordIPC.stop();
 					LOGGER.info("[Skyblocker] Discord RPC disconnected");
