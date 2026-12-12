@@ -32,6 +32,8 @@ import de.hysky.skyblocker.skyblock.storageoverlay.StorageOverlayScreenHandler;
 import de.hysky.skyblocker.skyblock.tabhud.config.WidgetsConfigurationScreen;
 import de.hysky.skyblocker.skyblock.tabhud.config.list.WidgetsListScreen;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.DemonSupercraft;
+import de.hysky.skyblocker.voidmod.DemonSupercraftScreen;
 import de.hysky.skyblocker.voidmod.VoidChestScreen;
 
 @Mixin(MenuScreens.ScreenConstructor.class)
@@ -64,6 +66,13 @@ public interface MenuScreensConstructorMixin<T extends AbstractContainerMenu> {
 					case null, default -> client.gui.setScreen(new PartyFinderScreen(containerScreenHandler, player.getInventory(), name));
 				}
 
+				ci.cancel();
+			}
+
+			// Demon: Quick Supercraft - the recipe menu we just asked Hypixel for, in the glass look
+			case ChestMenu containerScreenHandler when DemonSupercraft.wants(nameLowercase) -> {
+				client.player.containerMenu = containerScreenHandler;
+				client.gui.setScreen(new DemonSupercraftScreen(containerScreenHandler, player.getInventory(), name));
 				ci.cancel();
 			}
 

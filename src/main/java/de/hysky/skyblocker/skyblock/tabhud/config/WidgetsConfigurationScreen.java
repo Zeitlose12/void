@@ -229,7 +229,8 @@ public class WidgetsConfigurationScreen extends Screen {
 			ScreenRectangle rect = selectedWidget.widget.getRectangle().transformAxisAligned(scaleMatrix);
 			GuiHelper.border(context, rect.left() - 1, rect.top() - 1, rect.width() + 2, rect.height() + 2, CommonColors.GREEN);
 		}
-		topBarWidget.visible = selectedWidget == null || selectedWidget.widget.getY() >= 16;
+		// Demon: no Skyblocker top bar - island, layer and options live in Demon's panel on the left
+		topBarWidget.visible = !de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED && (selectedWidget == null || selectedWidget.widget.getY() >= 16);
 
 		sidePanelWidget.extractRenderState(context, mouseX, mouseY, deltaTicks);
 		// Render on top of everything
@@ -436,6 +437,11 @@ public class WidgetsConfigurationScreen extends Screen {
 		}
 		if (!hoveredWidget.equals(selectedWidget)) {
 			selectedWidget = hoveredWidget;
+		}
+		// Demon: a widget that comes from Hypixel's tab list (Minions, Pet …) becomes a normal, movable widget when grabbed
+		if (selectedWidget.fromTab && de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED && click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			selectedWidget = voidPromote(selectedWidget);
+			hoveredWidget = selectedWidget;
 		}
 		mouseX /= TabHud.getScaleFactor();
 		mouseY /= TabHud.getScaleFactor();
@@ -691,6 +697,27 @@ public class WidgetsConfigurationScreen extends Screen {
 			layer.editor().add(saved.widget(), saved.rule());
 		}
 		updateBuilderPositions();
+	}
+
+	/** Demon: turns a widget placed automatically from the tab list into a layer widget at the same spot. */
+	private PositionedWidget voidPromote(PositionedWidget fromTab) {
+		HudWidget widget = fromTab.widget;
+		int x = widget.getX();
+		int y = widget.getY();
+		PositionedWidget added = layer.editor().add(widget);
+		added.rule = new PositionRule("screen", PositionRule.Point.DEFAULT, PositionRule.Point.DEFAULT, x, y);
+		updateBuilderPositions();
+		return added;
+	}
+
+	/** Demon: the layer being edited (HUD or Tab). */
+	public WidgetManager.ScreenLayer voidLayer() {
+		return currentScreenLayer;
+	}
+
+	/** Demon: Skyblocker's "Options" (global scale, hidden tab widgets). */
+	public void voidOpenOptions() {
+		openPopup(OtherOptionsScreen::new);
 	}
 
 	/** Void: is Skyblocker's side panel open on the left (then Void's list hides)? */

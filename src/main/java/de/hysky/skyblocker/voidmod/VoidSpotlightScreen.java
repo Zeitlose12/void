@@ -26,6 +26,7 @@ import de.hysky.skyblocker.skyblock.item.SkyblockItemRarity;
 import de.hysky.skyblocker.skyblock.item.tooltip.info.TooltipInfoType;
 import de.hysky.skyblocker.skyblock.item.wikilookup.WikiLookupManager;
 import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
+import de.hysky.skyblocker.skyblock.itemlist.recipes.SkyblockCraftingRecipe;
 import de.hysky.skyblocker.skyblock.itemlist.recipes.SkyblockRecipe;
 import de.hysky.skyblocker.utils.BazaarProduct;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
@@ -145,7 +146,8 @@ public class VoidSpotlightScreen extends Screen {
 		ItemStack s = item.getStackOrEmpty();
 		List<SkyblockRecipe> list = showUsages ? usages : recipes;
 		int areaH = (int) (AREA_H * RECIPE_SCALE) + 14;
-		int h = 40 + 70 + (list.isEmpty() ? 24 : areaH) + 30;
+		boolean craftable = !showUsages && !list.isEmpty() && list.get(Math.max(0, Math.min(page, list.size() - 1))) instanceof SkyblockCraftingRecipe;
+		int h = 40 + 74 + (list.isEmpty() ? 24 : areaH) + 30 + (craftable ? 28 : 0);
 		Glass.panel(g, x0, y, x1(), y + h, 1f);
 
 		// head: item, name, rarity
@@ -178,19 +180,22 @@ public class VoidSpotlightScreen extends Screen {
 		}
 		if (prices.isEmpty()) g.text(this.font, Component.literal("Keine Preisdaten"), x0 + 12, py + 4, Glass.TEXT_DIM, false);
 
-		// tabs
+		// tabs: plain text with an underline, spaced out, a line below
 		int ty = py + 64;
-		tab(g, mouseX, mouseY, x0 + 12, ty, "Rezept (" + recipes.size() + ")", !showUsages, () -> {
+		int tx = x0 + 12;
+		tx = tab(g, mouseX, mouseY, tx, ty, "Rezept (" + recipes.size() + ")", !showUsages, () -> {
 			showUsages = false;
 			page = 0;
-		});
-		tab(g, mouseX, mouseY, x0 + 102, ty, "Verwendet in (" + usages.size() + ")", showUsages, () -> {
+		}) + 18;
+		tx = tab(g, mouseX, mouseY, tx, ty, "Verwendet in (" + usages.size() + ")", showUsages, () -> {
 			showUsages = true;
 			page = 0;
-		});
-		tab(g, mouseX, mouseY, x0 + 222, ty, "Wiki ↗", false, () -> {
+		}) + 18;
+		tab(g, mouseX, mouseY, tx, ty, "Wiki ↗", false, () -> {
 			if (this.minecraft != null && this.minecraft.player != null) WikiLookupManager.openWiki(s, this.minecraft.player);
 		});
+		g.fill(x0 + 10, ty + 15, x1() - 10, ty + 16, Glass.argb(0.12f, 0xFFFFFF));
+		ty += 6;
 
 		// recipe
 		int ry = ty + 20;
@@ -247,15 +252,27 @@ public class VoidSpotlightScreen extends Screen {
 			hits.add(new Hit(this.width / 2 - pw / 2 - 4, by - 2, this.width / 2 - pw / 2 + 10, by + 10, () -> page = (page - 1 + list.size()) % list.size()));
 			hits.add(new Hit(this.width / 2 + pw / 2 - 10, by - 2, this.width / 2 + pw / 2 + 4, by + 10, () -> page = (page + 1) % list.size()));
 		}
+
+		// Quick Supercraft: opens Hypixel's recipe menu for this item (shown in Demon's glass look)
+		if (recipe instanceof SkyblockCraftingRecipe) {
+			int by = ry + (int) (AREA_H * RECIPE_SCALE) + (list.size() > 1 ? 30 : 16);
+			boolean bh = hover(mouseX, mouseY, x0 + 12, by, x1() - 12, by + 20);
+			Glass.tile(g, x0 + 12, by, x1() - 12, by + 20, 1f, true);
+			Glass.rim(g, x0 + 12, by, x1() - 12, by + 20, bh ? 0.9f : 0.5f);
+			g.centeredText(this.font, Component.literal("+ Quick Supercraft öffnen"), (x0 + x1()) / 2, by + 6, Glass.ACCENT);
+			final String id = item.getSkyblockApiId();
+			final String name = s.getHoverName().getString();
+			hits.add(new Hit(x0 + 12, by, x1() - 12, by + 20, () -> DemonSupercraft.open(id, name)));
+		}
 	}
 
-	private void tab(GuiGraphicsExtractor g, int mx, int my, int x, int y, String label, boolean on, Runnable action) {
-		int w = this.font.width(label) + 14;
-		boolean h = hover(mx, my, x, y, x + w, y + 14);
-		Glass.tile(g, x, y, x + w, y + 14, 1f, on || h);
-		if (on) g.fill(x + 3, y + 12, x + w - 3, y + 13, Glass.ACCENT);
-		g.text(this.font, Component.literal(label), x + 7, y + 3, on ? Glass.TEXT : Glass.TEXT_DIM, false);
-		hits.add(new Hit(x, y, x + w, y + 14, action));
+	private int tab(GuiGraphicsExtractor g, int mx, int my, int x, int y, String label, boolean on, Runnable action) {
+		int w = this.font.width(label);
+		boolean h = hover(mx, my, x - 3, y - 2, x + w + 3, y + 15);
+		g.text(this.font, Component.literal(label), x, y + 3, on || h ? Glass.TEXT : Glass.TEXT_DIM, false);
+		if (on) g.fill(x - 2, y + 13, x + w + 2, y + 15, Glass.ACCENT);
+		hits.add(new Hit(x - 3, y - 2, x + w + 3, y + 15, action));
+		return x + w;
 	}
 
 	/** Prices like Skyblocker's tooltips: Bazaar insta-buy / insta-sell, lowest BIN, 3-day average, NPC. */

@@ -30,7 +30,9 @@ import net.minecraft.network.chat.Component;
 
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.skyblock.tabhud.config.WidgetsConfigurationScreen;
+import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager;
 import de.hysky.skyblocker.utils.Location;
+import de.hysky.skyblocker.utils.Utils;
 
 /**
  * Demon's menu (/demon). Left: categories, and at the bottom HUD editor, drop cards and settings.
@@ -175,7 +177,12 @@ public class VoidMenuScreen extends Screen {
 			y += 19;
 		}
 		int by = H - 64;
-		navItem(g, mx, my, by, "▦ HUD bearbeiten", false, () -> this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(Location.HUB, this)));
+		navItem(g, mx, my, by, "▦ HUD bearbeiten", false, () -> {
+			// edit the island you are on (Hub when you are not in SkyBlock)
+			Location here = Utils.getLocation();
+			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+		});
 		navItem(g, mx, my, by + 19, "✦ Drop-Karten", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
 		navItem(g, mx, my, by + 38, "⚙ Einstellungen", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
 	}

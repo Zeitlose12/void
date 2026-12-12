@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import org.jspecify.annotations.Nullable;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.ChatFormatting;
@@ -21,8 +22,10 @@ import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.LayerConfig;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.ScreenConfig;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetConfig;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager;
+import de.hysky.skyblocker.skyblock.tabhud.util.PlayerListManager;
 import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
 import de.hysky.skyblocker.utils.Location;
+import de.hysky.skyblocker.utils.Utils;
 
 /**
  * Void's HUD editor panel on the left of Skyblocker's editor (all its features stay: drag, resize, hide,
@@ -37,8 +40,15 @@ public final class VoidHud {
 
 	private VoidHud() {}
 
+	private static int tabTicks;
+
 	@Init
 	public static void init() {
+		// while Tab is held: refresh the tab widgets 5x a second, so animated names (SBO gradients) keep moving
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (mc.player == null || !mc.options.keyPlayerList.isDown() || !Utils.isOnSkyblock()) return;
+			if (++tabTicks % 4 == 0) PlayerListManager.updateListNow();
+		});
 		ScreenEvents.AFTER_INIT.register((_, screen, _, height) -> {
 			if (!(screen instanceof WidgetsConfigurationScreen editor)) return;
 			ScreenEvents.afterExtract(screen).register((_, g, mouseX, mouseY, _) -> drawPanel(g, editor, height, mouseX, mouseY));
@@ -108,7 +118,18 @@ public final class VoidHud {
 
 		// selected widget: only on this island
 		HudWidget selected = editor.voidSelectedWidget();
-		int listTop = oy + 36;
+		// layer: HUD (always on screen) or Tab (while holding Tab), and Skyblocker's other options
+		int ly = oy + 36;
+		boolean tab = editor.voidLayer() == WidgetManager.ScreenLayer.MAIN_TAB;
+		int lhalf = (PANEL_W - 16) / 2;
+		g.fill(x0 + 8, ly, x1 - 8, ly + 14, Glass.argb(0.08f, 0xFFFFFF));
+		g.fill(tab ? x0 + 8 + lhalf : x0 + 9, ly + 1, tab ? x1 - 9 : x0 + 8 + lhalf, ly + 13, Glass.argb(0.22f, 0xFFFFFF));
+		g.centeredText(font, Component.literal("HUD"), x0 + 8 + lhalf / 2, ly + 3, tab ? Glass.TEXT_DIM : Glass.TEXT);
+		g.centeredText(font, Component.literal("Tab (Taste)"), x0 + 8 + lhalf + lhalf / 2, ly + 3, tab ? Glass.TEXT : Glass.TEXT_DIM);
+		boolean oh = mx >= x0 + 8 && mx < x1 - 8 && my >= ly + 18 && my < ly + 32;
+		g.text(font, Component.literal("Weitere Optionen ›"), x0 + 8, ly + 21, oh ? Glass.ACCENT : Glass.TEXT_DIM, false);
+
+		int listTop = oy + 72;
 		if (selected != null) {
 			boolean only = d.hudIslandOnly.contains(selected.getInternalID());
 			g.text(font, Component.literal("Nur auf dieser Insel"), x0 + 8, listTop + 2, d.hudOneLayout ? Glass.TEXT : Glass.TEXT_DIM, false);
@@ -185,7 +206,16 @@ public final class VoidHud {
 			}
 			return true;
 		}
-		int listTop = oy + 36;
+		int ly = oy + 36;
+		if (my >= ly && my < ly + 14) {
+			editor.setCurrentScreenLayer(mx < x0 + 8 + (PANEL_W - 16) / 2 ? WidgetManager.ScreenLayer.HUD : WidgetManager.ScreenLayer.MAIN_TAB);
+			return true;
+		}
+		if (my >= ly + 18 && my < ly + 32) {
+			editor.voidOpenOptions();
+			return true;
+		}
+		int listTop = oy + 72;
 		if (selected != null) {
 			if (my >= listTop && my < listTop + 14) {
 				String id = selected.getInternalID();
