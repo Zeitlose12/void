@@ -28,8 +28,6 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.utils.Utils;
@@ -55,7 +53,7 @@ public final class VoidTitle {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (!(screen instanceof TitleScreen) || !active()) return;
 			addWidgets(client, screen, width, height);
-			ScreenEvents.afterExtract(screen).register((s, g, _, _, _) -> draw(s, g));
+			ScreenEvents.afterExtract(screen).register((s, g, _, _, _) -> safeDraw(s, g));
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(VoidTitle::remember);
 	}
@@ -172,6 +170,24 @@ public final class VoidTitle {
 		}
 	}
 
+	private static long pausedUntil;
+	private static boolean logged;
+
+	/**
+	 * The title screen must never take the game down: if drawing fails (e.g. while Minecraft is still loading),
+	 * Demon's extras are skipped for 2 seconds and then tried again.
+	 */
+	private static void safeDraw(Screen screen, GuiGraphicsExtractor g) {
+		if (System.currentTimeMillis() < pausedUntil) return;
+		try {
+			draw(screen, g);
+		} catch (RuntimeException e) {
+			pausedUntil = System.currentTimeMillis() + 2000;
+			if (!logged) com.mojang.logging.LogUtils.getLogger().warn("[Demon] Title screen extras paused after an error", e);
+			logged = true;
+		}
+	}
+
 	private static void draw(Screen screen, GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
 		measureMenu(screen);
@@ -188,28 +204,18 @@ public final class VoidTitle {
 
 		drawHeader(g, font, name, menuCenter, y, scale, now);
 
-		// level and purse (with a coin) in a glass pill
+		// level and purse in a glass pill
 		String levelPart = d.lastLevel > 0 ? "SkyBlock Level " + d.lastLevel : "";
 		String pursePart = d.lastNetworth.isEmpty() ? "" : "Purse " + d.lastNetworth;
 		String sep = !levelPart.isEmpty() && !pursePart.isEmpty() ? "   ·   " : "";
 		if (levelPart.isEmpty() && pursePart.isEmpty()) levelPart = "◆ Demon";
-		int coinW = pursePart.isEmpty() ? 0 : 11;
-		int w = font.width(levelPart + sep) + coinW + font.width(pursePart) + 16;
+		int w = font.width(levelPart + sep) + font.width(pursePart) + 16;
 		int px = menuCenter - w / 2;
 		Glass.panel(g, px, py, px + w, py + 14, 1f);
 		int tx = px + 8;
 		g.text(font, Component.literal(levelPart + sep), tx, py + 3, Glass.TEXT, false);
 		tx += font.width(levelPart + sep);
-		if (!pursePart.isEmpty()) {
-			Matrix3x2fStack pose = g.pose();
-			pose.pushMatrix();
-			pose.translate(tx, py + 2.5f);
-			pose.scale(0.56f, 0.56f);
-			g.item(coin(), 0, 0);
-			pose.popMatrix();
-			tx += coinW;
-			g.text(font, Component.literal(pursePart), tx, py + 3, Glass.GOLD, false);
-		}
+		if (!pursePart.isEmpty()) g.text(font, Component.literal(pursePart), tx, py + 3, Glass.GOLD, false);
 	}
 
 	/** "[544] Name Σ" centred at (cx, y): level in your level colour, name in your gradient, then your emblem. */
@@ -247,13 +253,6 @@ public final class VoidTitle {
 		}
 	}
 
-	/** Made on first use: items don't exist yet while the mod starts (creating it then crashed the game). */
-	private static @Nullable ItemStack coin;
-
-	private static ItemStack coin() {
-		if (coin == null) coin = new ItemStack(Items.GOLD_NUGGET);
-		return coin;
-	}
 
 	private static int nameWidth(Font font, String name) {
 		boolean bold = VoidNameStyle.current().bold;
