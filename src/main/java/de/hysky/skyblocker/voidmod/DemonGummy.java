@@ -29,16 +29,13 @@ import net.minecraft.world.item.Items;
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
-import de.hysky.skyblocker.skyblock.slayers.SlayerManager;
-import de.hysky.skyblocker.skyblock.slayers.SlayerType;
 import de.hysky.skyblocker.skyblock.tabhud.util.PlayerListManager;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
-import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.Utils;
 import de.hysky.skyblocker.utils.scheduler.Scheduler;
 
 /**
- * Re-heated Gummy Polar Bear reminder for Blaze slayer: a warning when a Blaze quest starts without the effect,
+ * Re-heated Gummy Polar Bear reminder for every slayer, on every island: a warning when a quest starts without the effect,
  * a warning 10 s before it runs out and when it ran out, and the time left for the timer widget.
  * The time comes from the "You ate ..." chat message (+1 h each, they stack) and, if you show the Active Effects
  * in your tab list, from there. Like Hypixel's effects, it only counts down while you are on SkyBlock.
@@ -98,21 +95,13 @@ public final class DemonGummy {
 			if (toast == Kind.MISSING || toast == Kind.EXPIRING || toast == Kind.EXPIRED) toast = Kind.NONE;
 			save();
 		} else if (msg.equals("SLAYER QUEST STARTED!")) {
-			// the scoreboard tells the quest type a moment later
-			Scheduler.INSTANCE.schedule(DemonGummy::checkQuest, 40);
+			// any slayer, anywhere (Sven in the Hub too)
+			Scheduler.INSTANCE.schedule(DemonGummy::checkQuest, 10);
 		}
 	}
 
 	private static void checkQuest() {
-		if (!blaze()) return;
 		if (remaining() <= 0) show(Kind.MISSING, true);
-	}
-
-	/** A Blaze quest (Re-heated Gummy only does something against Inferno Demonlords). */
-	public static boolean blaze() {
-		SlayerManager.SlayerQuest q = SlayerManager.getSlayerQuest();
-		if (q != null) return q.slayerType == SlayerType.DEMONLORD;
-		return Utils.getLocation() == Location.CRIMSON_ISLE;
 	}
 
 	private static void tick() {
@@ -123,14 +112,13 @@ public final class DemonGummy {
 		if (data.remaining > 0) {
 			long before = data.remaining;
 			data.remaining -= dt;
-			boolean care = blaze() || SlayerManager.isInSlayerQuest() && Utils.getLocation() == Location.CRIMSON_ISLE;
 			if (!warned10 && data.remaining <= 10_000 && before > 10_000) {
 				warned10 = true;
-				if (care) show(Kind.EXPIRING, true);
+				show(Kind.EXPIRING, true);
 			}
 			if (data.remaining <= 0) {
 				data.remaining = 0;
-				if (care) show(Kind.EXPIRED, true);
+				show(Kind.EXPIRED, true);
 				save();
 			}
 			if (now - lastSave > 30_000) save();

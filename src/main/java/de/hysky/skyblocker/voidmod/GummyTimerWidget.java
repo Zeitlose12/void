@@ -11,11 +11,10 @@ import de.hysky.skyblocker.skyblock.slayers.SlayerManager;
 import de.hysky.skyblocker.skyblock.tabhud.widget.ElementBasedWidget;
 import de.hysky.skyblocker.skyblock.tabhud.widget.element.Elements;
 import de.hysky.skyblocker.utils.FlexibleItemStack;
-import de.hysky.skyblocker.utils.Location;
 
 /**
- * Small timer for the Re-heated Gummy Polar Bear: move it in the HUD editor like every widget. It only shows
- * while you do a slayer quest on the Crimson Isle.
+ * Small timer for the Re-heated Gummy Polar Bear: move it in the HUD editor like every widget. It shows on every
+ * island while you do a slayer quest (any slayer).
  */
 @RegisterWidget
 public class GummyTimerWidget extends ElementBasedWidget {
@@ -23,7 +22,7 @@ public class GummyTimerWidget extends ElementBasedWidget {
 	private static final FlexibleItemStack FALLBACK = new FlexibleItemStack(Items.HONEY_BOTTLE);
 
 	public GummyTimerWidget() {
-		super(TITLE, 0xFAC775, new Information("demon_gummy_timer", Component.literal("Gummy Timer"), Location.CRIMSON_ISLE));
+		super(TITLE, 0xFAC775, new Information("demon_gummy_timer", Component.literal("Gummy Timer")));
 	}
 
 	@Override
