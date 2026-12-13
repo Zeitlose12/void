@@ -55,6 +55,7 @@ public final class DemonDiscord {
 		// line 1: island and level; line 2: your text / purse (they take turns if both are on)
 		List<String> top = new ArrayList<>();
 		if (d.discordIsland) top.add(place);
+		VoidSettings.checkAccount();
 		if (d.discordLevel && d.lastLevel > 0) top.add("SkyBlock Level " + d.lastLevel);
 		List<String> bottom = new ArrayList<>();
 		if (d.discordText != null && !d.discordText.isBlank()) bottom.add(d.discordText.trim());

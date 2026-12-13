@@ -62,6 +62,10 @@ public final class VoidSettings {
 		public boolean gummyExpiry = true;
 		public boolean gummySound = true;
 		public boolean gummyBlazeOnly = false;
+		/** Whose account the "last values" below belong to (a shared config shows nothing of someone else). */
+		public String lastAccount = "";
+		/** Set after the first account check (an old config without an account keeps its Discord text once). */
+		public String lastAccountSeen = "";
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;
 		public String lastNetworth = "";
@@ -69,6 +73,31 @@ public final class VoidSettings {
 	}
 
 	private VoidSettings() {}
+
+	/**
+	 * The level, purse, emblem and level colours belong to one account: if someone else plays with this config
+	 * (a shared modpack), they are cleared and filled again from his own tab list once he is in SkyBlock.
+	 */
+	public static void checkAccount() {
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc == null || mc.getUser() == null || mc.getUser().getProfileId() == null) return;
+		String me = mc.getUser().getProfileId().toString();
+		Data d = get();
+		if (me.equals(d.lastAccount)) return;
+		Data fresh = new Data();
+		d.lastAccount = me;
+		d.lastLevel = fresh.lastLevel;
+		d.lastNetworth = fresh.lastNetworth;
+		d.lastEmblem = fresh.lastEmblem;
+		d.lastEmblemColor = fresh.lastEmblemColor;
+		d.lastLevelColor = fresh.lastLevelColor;
+		d.lastBracketColor = fresh.lastBracketColor;
+		d.lastSeen = 0;
+		// your own Discord text ("Diana Leaderboard #299") is about you, not about him
+		if (!d.lastAccountSeen.isEmpty()) d.discordText = fresh.discordText;
+		d.lastAccountSeen = me;
+		save();
+	}
 
 	public static Data get() {
 		if (data != null) return data;

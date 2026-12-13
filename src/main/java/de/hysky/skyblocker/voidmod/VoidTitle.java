@@ -194,6 +194,7 @@ public final class VoidTitle {
 		if (skinScreen != screen && ++skinRetry % 20 == 0) tryAddSkin(mc, screen);
 		if (skin != null && skinScreen == screen) placeSkin(screen);
 		Font font = mc.font;
+		VoidSettings.checkAccount();
 		VoidSettings.Data d = VoidSettings.get();
 		String name = mc.getUser().getName();
 		long now = System.currentTimeMillis();
@@ -341,6 +342,7 @@ public final class VoidTitle {
 	/** While in SkyBlock: remember your level (from your tab name) and purse for the title screen. */
 	private static void remember(Minecraft mc) {
 		if (++tick % 200 != 0 || mc.player == null || mc.getConnection() == null || !Utils.isOnSkyblock()) return;
+		VoidSettings.checkAccount();
 		VoidSettings.Data d = VoidSettings.get();
 		boolean changed = false;
 		// Hypixel's tab entries are not the real players, so look through every line: either the
