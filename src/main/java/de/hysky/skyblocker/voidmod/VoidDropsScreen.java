@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -205,6 +206,11 @@ public class VoidDropsScreen extends Screen {
 			tabs(g, mx, my, d, top);
 			list(g, mx, my, d, top + 22, bottom);
 		}
+		// on top of everything: the category list, the tab menu and the name box
+		if (menuFor != null && query.trim().length() < 2) categoryMenu(g, mx, my, d);
+		else menuFor = null;
+		if (tabMenu != null) tabMenu(g, mx, my, d);
+		if (nameBox) nameBox(g, mx, my, d);
 		canvas.end(g);
 		if (tooltip != null) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
 		DropCard.draw(g);
@@ -256,27 +262,50 @@ public class VoidDropsScreen extends Screen {
 		return out;
 	}
 
-	private static int count(VoidDrops.Data d, @Nullable DropCategory c) {
+	/** Every category as {key, label}: the built-in ones, then yours ("C:" + name). */
+	private static List<String[]> cats(VoidDrops.Data d) {
+		List<String[]> out = new ArrayList<>();
+		for (DropCategory c : DropCategory.values()) out.add(new String[]{c.name(), c.label});
+		for (String own : d.customCategories) out.add(new String[]{"C:" + own, own});
+		return out;
+	}
+
+	/** The name of a category key, or null if the drop still needs one. */
+	private static @Nullable String catLabel(VoidDrops.Data d, @Nullable String key) {
+		if (key == null || key.isEmpty()) return null;
+		DropCategory c = DropCategory.byName(key);
+		if (c != null) return c.label;
+		if (key.startsWith("C:") && d.customCategories.contains(key.substring(2))) return key.substring(2);
+		return null;
+	}
+
+	private static int count(VoidDrops.Data d, String key) {
 		int n = 0;
-		for (VoidDrops.Entry e : d.drops) if (c == null || c.name().equals(e.category)) n++;
+		for (VoidDrops.Entry e : d.drops) if (key.equals(e.category)) n++;
 		return n;
 	}
 
-	/** All · the categories you have drops in · Trophy · Dyes. */
+	/** Right-click targets of your own tabs (rename / delete). */
+	private final List<int[]> ownTabRects = new ArrayList<>();
+	private final List<String> ownTabKeys = new ArrayList<>();
+
+	/** All · categories with drops (and all of yours) · Trophy · Dyes · +. */
 	private void tabs(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
+		ownTabRects.clear();
+		ownTabKeys.clear();
 		List<String[]> tabs = new ArrayList<>();
 		tabs.add(new String[]{"ALL", "All", String.valueOf(d.drops.size())});
-		for (DropCategory c : DropCategory.values()) {
-			int n = count(d, c);
-			if (n > 0 || c.name().equals(tab)) tabs.add(new String[]{c.name(), c.label, String.valueOf(n)});
+		for (String[] c : cats(d)) {
+			int n = count(d, c[0]);
+			if (n > 0 || c[0].equals(tab) || c[0].startsWith("C:")) tabs.add(new String[]{c[0], c[1], String.valueOf(n)});
 		}
 		tabs.add(new String[]{"TROPHY", "Trophy", String.valueOf(DropCategory.trophyIds().size())});
 		tabs.add(new String[]{"DYES", "Dyes", ItemRepository.filesImported() ? String.valueOf(dyes().size()) : "…"});
-		// shrink the padding (and then drop the numbers) if they don't fit in one row
+		// shrink the padding (and then drop the numbers) if they don't fit in one row (room for the + too)
 		int pad = 14;
 		boolean numbers = true;
 		while (true) {
-			int w = 0;
+			int w = 20;
 			for (String[] t : tabs) w += this.ui.width(numbers ? t[1] + " " + t[2] : t[1]) + pad + 4;
 			if (w <= W - 20 || (!numbers && pad <= 6)) break;
 			if (pad > 8) pad -= 2;
@@ -290,6 +319,7 @@ public class VoidDropsScreen extends Screen {
 			boolean on = t[0].equals(tab);
 			String label = numbers ? t[1] + " " + t[2] : t[1];
 			int w = this.ui.width(label) + pad;
+			if (x + w > W - 32) break;
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + w, y + 16);
 			g.fill(x, y, x + w, y + 16, Glass.argb(on ? 0.30f : hover ? 0.14f : 0.07f, on ? 0x5DCAA5 : 0xFFFFFF));
 			if (on) Glass.rim(g, x, y, x + w, y + 16, 0.6f);
@@ -300,8 +330,18 @@ public class VoidDropsScreen extends Screen {
 				tab = key;
 				scroll = 0;
 			});
+			if (key.startsWith("C:")) {
+				ownTabRects.add(new int[]{x, y, x + w, y + 16});
+				ownTabKeys.add(key);
+			}
 			x += w + 4;
 		}
+		// + : a new category of your own
+		boolean ph = DemonCanvas.over(mx, my, x, y, x + 16, y + 16);
+		g.fill(x, y, x + 16, y + 16, Glass.argb(ph ? 0.40f : 0.25f, 0x5DCAA5));
+		Glass.rim(g, x, y, x + 16, y + 16, 0.5f);
+		g.centeredText(this.ui, Component.literal("+"), x + 8, y + 4, Glass.TEXT);
+		canvas.hit(x, y, x + 16, y + 16, () -> openNameBox(null, null));
 	}
 
 	private void list(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int top, int bottom) {
@@ -315,15 +355,15 @@ public class VoidDropsScreen extends Screen {
 			rows.add("Item list is loading – sorting in a moment…");
 			rows.addAll(d.drops);
 		} else if (tab.equals("ALL")) {
-			List<VoidDrops.Entry> pick = d.drops.stream().filter(e -> DropCategory.byName(e.category) == null).toList();
+			List<VoidDrops.Entry> pick = d.drops.stream().filter(e -> catLabel(d, e.category) == null).toList();
 			if (!pick.isEmpty()) {
 				rows.add("Pick a category (click the chip)");
 				rows.addAll(pick);
 			}
-			for (DropCategory c : DropCategory.values()) {
-				List<VoidDrops.Entry> in = d.drops.stream().filter(e -> c.name().equals(e.category)).toList();
+			for (String[] c : cats(d)) {
+				List<VoidDrops.Entry> in = d.drops.stream().filter(e -> c[0].equals(e.category)).toList();
 				if (in.isEmpty()) continue;
-				rows.add(c.label + "  " + in.size());
+				rows.add(c[1] + "  " + in.size());
 				rows.addAll(in);
 			}
 		} else {
@@ -359,16 +399,19 @@ public class VoidDropsScreen extends Screen {
 		if (hover && !s.isEmpty()) tooltip = s;
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, W - 280)), 40, ry + 7, Glass.TEXT, true);
 		long now = System.currentTimeMillis();
-		// category: click to switch to the next one
-		DropCategory cat = DropCategory.byName(e.category);
+		// category: click opens a small list to pick from
+		String cat = catLabel(VoidDrops.get(), e.category);
 		int catX = W - 226;
+		boolean open = menuFor == e;
 		boolean cHover = DemonCanvas.over(mx, my, catX, ry + 3, catX + 70, ry + 18);
-		float pulse = cat == null ? 0.25f + 0.2f * (float) Math.abs(Math.sin(now / 300.0)) : cHover ? 0.22f : 0.10f;
+		float pulse = cat == null ? 0.25f + 0.2f * (float) Math.abs(Math.sin(now / 300.0)) : open || cHover ? 0.22f : 0.10f;
 		g.fill(catX, ry + 3, catX + 70, ry + 18, Glass.argb(pulse, cat == null ? 0x5DCAA5 : 0xFFFFFF));
-		g.centeredText(this.ui, Component.literal((cat == null ? "Pick" : cat.label) + " ›"), catX + 35, ry + 7, Glass.TEXT);
+		if (open) Glass.rim(g, catX, ry + 3, catX + 70, ry + 18, 0.7f);
+		g.centeredText(this.ui, Component.literal(DemonCanvas.fit(this.ui, cat == null ? "Pick" : cat, 56) + " ▾"), catX + 35, ry + 7, Glass.TEXT);
 		canvas.hit(catX, ry + 3, catX + 70, ry + 18, () -> {
-			e.category = cat == null ? DropCategory.SLAYER.name() : cat.next().name();
-			VoidDrops.save();
+			menuFor = open ? null : e;
+			menuX = catX;
+			menuY = ry + 19;
 		});
 		DropDesign design = e.design();
 		int chipX = W - 150;
@@ -416,6 +459,142 @@ public class VoidDropsScreen extends Screen {
 			canvas.button(g, this.ui, mx, my, W - 38, ry + 3, 22, 15, "▶", false,
 					() -> DropCard.show(s, dyeTab ? DropDesign.DYE : DropDesign.TROPHY, dyeTab ? null : "◆ DIAMOND"));
 		}
+	}
+
+	// ---- category list, tab menu and name box ----
+
+	private VoidDrops.@Nullable Entry menuFor;
+	private int menuX;
+	private int menuY;
+	private @Nullable String tabMenu;
+	private int tabMenuX;
+	private int tabMenuY;
+	private boolean nameBox;
+	private String nameText = "";
+	/** Rename this category ("C:" + name), or null for a new one. */
+	private @Nullable String nameRename;
+	/** Put this drop into the new category once it exists. */
+	private VoidDrops.@Nullable Entry nameFor;
+
+	private void openNameBox(@Nullable String rename, VoidDrops.@Nullable Entry forEntry) {
+		nameBox = true;
+		nameRename = rename;
+		nameFor = forEntry;
+		nameText = rename == null ? "" : rename.substring(2);
+		menuFor = null;
+		tabMenu = null;
+		searchFocused = false;
+	}
+
+	/** A click anywhere else closes an open list. */
+	private void closer(Runnable close) {
+		canvas.hit(0, 0, W, H, close);
+	}
+
+	private void categoryMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
+		VoidDrops.Entry e = menuFor;
+		if (e == null) return;
+		List<String[]> cats = cats(d);
+		int w = 112;
+		int h = 6 + cats.size() * 13 + 18;
+		int x = Math.min(menuX, W - w - 6);
+		int y = menuY + h > H - 4 ? Math.max(4, menuY - 22 - h) : menuY;
+		closer(() -> menuFor = null);
+		g.fill(x + 2, y + 2, x + w + 2, y + h + 2, Glass.argb(0.35f, 0x000000));
+		g.fill(x, y, x + w, y + h, Glass.argb(0.97f, 0x232836));
+		Glass.rim(g, x, y, x + w, y + h, 0.25f);
+		canvas.hit(x, y, x + w, y + h, () -> { });
+		for (int i = 0; i < cats.size(); i++) {
+			String[] c = cats.get(i);
+			int oy = y + 3 + i * 13;
+			boolean sel = c[0].equals(e.category);
+			boolean hov = DemonCanvas.over(mx, my, x + 2, oy, x + w - 2, oy + 12);
+			if (sel || hov) g.fill(x + 2, oy, x + w - 2, oy + 12, Glass.argb(sel ? 0.25f : 0.10f, sel ? 0x5DCAA5 : 0xFFFFFF));
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, c[1], w - 40)), x + 8, oy + 2, Glass.TEXT, true);
+			if (c[0].startsWith("C:")) g.text(this.ui, Component.literal("own"), x + w - 10 - this.ui.width("own") - (sel ? 10 : 0), oy + 2, 0xFF6E7380, true);
+			if (sel) g.text(this.ui, Component.literal("✔"), x + w - 12, oy + 2, Glass.ACCENT, true);
+			String key = c[0];
+			canvas.hit(x + 2, oy, x + w - 2, oy + 12, () -> {
+				e.category = key;
+				menuFor = null;
+				VoidDrops.save();
+			});
+		}
+		int ny = y + 3 + cats.size() * 13 + 2;
+		g.fill(x + 4, ny - 1, x + w - 4, ny, Glass.argb(0.15f, 0xFFFFFF));
+		boolean nh = DemonCanvas.over(mx, my, x + 2, ny + 1, x + w - 2, ny + 14);
+		g.text(this.ui, Component.literal("+ New category…"), x + 8, ny + 4, nh ? 0xFF9FE1CB : Glass.ACCENT, true);
+		canvas.hit(x + 2, ny + 1, x + w - 2, ny + 14, () -> openNameBox(null, e));
+	}
+
+	private void tabMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
+		String key = tabMenu;
+		if (key == null || !key.startsWith("C:")) {
+			tabMenu = null;
+			return;
+		}
+		int w = 90;
+		int x = Math.min(tabMenuX, W - w - 6);
+		int y = tabMenuY;
+		closer(() -> tabMenu = null);
+		g.fill(x, y, x + w, y + 32, Glass.argb(0.97f, 0x232836));
+		Glass.rim(g, x, y, x + w, y + 32, 0.25f);
+		canvas.hit(x, y, x + w, y + 32, () -> { });
+		boolean rh = DemonCanvas.over(mx, my, x + 2, y + 3, x + w - 2, y + 15);
+		if (rh) g.fill(x + 2, y + 3, x + w - 2, y + 15, Glass.argb(0.10f, 0xFFFFFF));
+		g.text(this.ui, Component.literal("Rename"), x + 8, y + 5, Glass.TEXT, true);
+		canvas.hit(x + 2, y + 3, x + w - 2, y + 15, () -> openNameBox(key, null));
+		boolean dh = DemonCanvas.over(mx, my, x + 2, y + 17, x + w - 2, y + 29);
+		if (dh) g.fill(x + 2, y + 17, x + w - 2, y + 29, Glass.argb(0.12f, 0xFF5A5A));
+		g.text(this.ui, Component.literal("Delete"), x + 8, y + 19, 0xFFFF7A7A, true);
+		canvas.hit(x + 2, y + 17, x + w - 2, y + 29, () -> {
+			// its drops go back to "Pick", nothing is lost
+			d.customCategories.remove(key.substring(2));
+			for (VoidDrops.Entry e : d.drops) if (key.equals(e.category)) e.category = "";
+			if (tab.equals(key)) tab = "ALL";
+			tabMenu = null;
+			VoidDrops.save();
+		});
+	}
+
+	private void nameBox(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
+		int w = 200;
+		int h = 64;
+		int x = (W - w) / 2;
+		int y = 170;
+		closer(() -> { });
+		g.fill(0, 0, W, H, Glass.argb(0.35f, 0x000000));
+		Glass.panel(g, x, y, x + w, y + h, 1f);
+		g.text(this.ui, Component.literal(nameRename == null ? "New category" : "Rename category").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.TEXT, true);
+		Glass.tile(g, x + 8, y + 21, x + w - 8, y + 37, 1f, true);
+		Glass.rim(g, x + 8, y + 21, x + w - 8, y + 37, 0.5f);
+		String shown = nameText + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+		g.text(this.ui, Component.literal(shown.isEmpty() ? "_" : shown), x + 13, y + 25, nameText.isEmpty() ? Glass.TEXT_DIM : Glass.TEXT, true);
+		canvas.button(g, this.ui, mx, my, x + 8, y + 43, 88, 15, "Cancel", false, () -> nameBox = false);
+		canvas.button(g, this.ui, mx, my, x + w - 96, y + 43, 88, 15, nameRename == null ? "Create" : "Save", true, () -> confirmName(d));
+	}
+
+	private void confirmName(VoidDrops.Data d) {
+		String name = nameText.trim();
+		if (name.isEmpty()) return;
+		boolean taken = d.customCategories.stream().anyMatch(n -> n.equalsIgnoreCase(name))
+				|| java.util.Arrays.stream(DropCategory.values()).anyMatch(c -> c.label.equalsIgnoreCase(name) || c.name().equalsIgnoreCase(name));
+		String renaming = nameRename;
+		if (renaming != null) {
+			String old = renaming.substring(2);
+			if (!old.equalsIgnoreCase(name) && taken) return;
+			int idx = d.customCategories.indexOf(old);
+			if (idx >= 0) d.customCategories.set(idx, name);
+			for (VoidDrops.Entry e : d.drops) if (renaming.equals(e.category)) e.category = "C:" + name;
+			if (tab.equals(renaming)) tab = "C:" + name;
+		} else {
+			if (taken) return;
+			d.customCategories.add(name);
+			if (nameFor != null) nameFor.category = "C:" + name;
+		}
+		nameBox = false;
+		nameFor = null;
+		VoidDrops.save();
 	}
 
 	private void results(GuiGraphicsExtractor g, int mx, int my, int top, int bottom) {
@@ -487,7 +666,7 @@ public class VoidDropsScreen extends Screen {
 						(Runnable) () -> DropCard.show(sample("MINOS_RELIC"), DropDesign.RAINBOW, null)},
 				{"Crimson", "Blood Moon", d.crimsonStyle, (Runnable) () -> d.crimsonStyle = flip(d.crimsonStyle),
 						(Runnable) () -> DropCard.show(sample("DARK_CLAYMORE"), DropDesign.CRIMSON, null)},
-				{"Dye", "Paint", d.dyeStyle, (Runnable) () -> d.dyeStyle = flip(d.dyeStyle),
+				{"Dye", "INK".equals(d.dyeStyle) ? "Ink Bloom" : "Splash", d.dyeStyle, (Runnable) () -> d.dyeStyle = nextDye(d.dyeStyle),
 						(Runnable) () -> DropCard.show(sampleDye(), DropDesign.DYE, null)},
 				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
 						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")}};
@@ -506,6 +685,11 @@ public class VoidDropsScreen extends Screen {
 			});
 			canvas.button(g, this.ui, mx, my, bx + cell - 20, by, 16, 16, "▶", false, (Runnable) l[4]);
 		}
+	}
+
+	/** Dye: Splash → Ink Bloom → Card → Splash. */
+	private static String nextDye(String style) {
+		return "CARD".equals(style) ? "ANIMATION" : "INK".equals(style) ? "CARD" : "INK";
 	}
 
 	/** A dye for the test button (Celeste if the item list has it). */
@@ -538,6 +722,22 @@ public class VoidDropsScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
+		if (event.button() == 1 && !nameBox) {
+			// right-click on one of your own tabs: rename / delete
+			int x = canvas.x(event.x());
+			int y = canvas.y(event.y());
+			for (int i = 0; i < ownTabRects.size(); i++) {
+				int[] r = ownTabRects.get(i);
+				if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) {
+					tabMenu = ownTabKeys.get(i);
+					tabMenuX = r[0];
+					tabMenuY = r[3] + 2;
+					menuFor = null;
+					return true;
+				}
+			}
+			return false;
+		}
 		if (event.button() != 0) return false;
 		searchFocused = false;
 		boolean hit = canvas.click(event.x(), event.y());
@@ -547,6 +747,8 @@ public class VoidDropsScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		menuFor = null;
+		tabMenu = null;
 		scroll += scrollY < 0 ? 1 : -1;
 		if (scroll < 0) scroll = 0;
 		return true;
@@ -555,6 +757,10 @@ public class VoidDropsScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		if (!event.isAllowedChatCharacter()) return false;
+		if (nameBox) {
+			if (nameText.length() < 16) nameText += event.codepointAsString();
+			return true;
+		}
 		if (!searchFocused && Character.isWhitespace(event.codepoint())) return false;
 		searchFocused = true;
 		if (allSelected) query = "";
@@ -566,6 +772,17 @@ public class VoidDropsScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (nameBox) {
+			if (event.key() == GLFW_ESCAPE) nameBox = false;
+			else if (event.key() == GLFW_BACKSPACE && !nameText.isEmpty()) nameText = nameText.substring(0, nameText.length() - 1);
+			else if (event.key() == 257 || event.key() == 335) confirmName(VoidDrops.get());
+			return true;
+		}
+		if (event.key() == GLFW_ESCAPE && (menuFor != null || tabMenu != null)) {
+			menuFor = null;
+			tabMenu = null;
+			return true;
+		}
 		if (event.key() == GLFW_ESCAPE && (searchFocused || !query.isEmpty())) {
 			query = "";
 			searchFocused = false;

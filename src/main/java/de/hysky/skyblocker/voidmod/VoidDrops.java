@@ -66,6 +66,8 @@ public final class VoidDrops {
 		public String rainbowStyle = "ANIMATION";
 		public String crimsonStyle = "ANIMATION";
 		public String dyeStyle = "ANIMATION";
+		/** Your own categories for the drop list (e.g. "Kuudra"); a drop in one has category "C:" + name. */
+		public List<String> customCategories = new ArrayList<>();
 		/** Dyes and trophy fish / frogs you switched off (item ids). */
 		public Set<String> offDyes = new LinkedHashSet<>();
 		public Set<String> offTrophy = new LinkedHashSet<>();
@@ -92,6 +94,7 @@ public final class VoidDrops {
 		}
 		if (d.drops == null) d.drops = new ArrayList<>();
 		if (d.offDyes == null) d.offDyes = new LinkedHashSet<>();
+		if (d.customCategories == null) d.customCategories = new ArrayList<>();
 		if (d.offTrophy == null) d.offTrophy = new LinkedHashSet<>();
 		if (d.goldStyle == null) d.goldStyle = "ANIMATION";
 		if (d.rainbowStyle == null) d.rainbowStyle = "ANIMATION";
