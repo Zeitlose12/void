@@ -66,6 +66,8 @@ public final class VoidSettings {
 		public String lastAccount = "";
 		/** Accounts (UUIDs) that already got their item protection / slot locks from Skyblocker - once each. */
 		public java.util.List<String> importedAccounts = new java.util.ArrayList<>();
+		/** Shown once in chat after the import, then cleared. */
+		public String importMessage = "";
 		/** Set after the first account check (an old config without an account keeps its Discord text once). */
 		public String lastAccountSeen = "";
 		/** Last values seen in SkyBlock, shown on the title screen. */

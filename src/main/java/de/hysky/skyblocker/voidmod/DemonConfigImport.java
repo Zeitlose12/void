@@ -25,7 +25,7 @@ import de.hysky.skyblocker.config.SkyblockerConfigManager;
  * profile. Protected items are added (protection is never taken away), the slot locks become his.
  * Only reads files, changes nothing in the other profiles.
  */
-final class DemonConfigImport {
+public final class DemonConfigImport {
 	private static final Logger LOGGER = LogUtils.getLogger();
 
 	private DemonConfigImport() {}
@@ -35,6 +35,7 @@ final class DemonConfigImport {
 			Path source = findSource();
 			if (source == null) {
 				LOGGER.info("[Demon] New account on this config: no Skyblocker config found to take item protection from");
+				tell("No Skyblocker config found – item protection and slot locks start empty.");
 				return;
 			}
 			JsonObject root = JsonParser.parseString(Files.readString(source, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -50,9 +51,32 @@ final class DemonConfigImport {
 				config.general.lockedSlots.addAll(slots);
 			});
 			LOGGER.info("[Demon] Took {} protected items and {} locked slots from {}", items.size(), slots.size(), source);
+			tell("Skyblocker config imported ✔ " + items.size() + " protected items, " + slots.size() + " locked slots.");
 		} catch (Exception e) {
 			LOGGER.warn("[Demon] Could not take item protection from the Skyblocker config", e);
+			tell("Could not import your Skyblocker config – item protection starts empty.");
 		}
+	}
+
+	private static void tell(String msg) {
+		VoidSettings.get().importMessage = msg;
+		VoidSettings.save();
+	}
+
+	/** Once you are in a world: the import message in chat, one time only. */
+	@de.hysky.skyblocker.annotations.Init
+	public static void init() {
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (mc.player == null) return;
+			VoidSettings.Data d = VoidSettings.get();
+			if (d.importMessage == null || d.importMessage.isEmpty()) return;
+			String msg = d.importMessage;
+			d.importMessage = "";
+			VoidSettings.save();
+			mc.player.displayClientMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get()
+					.append(net.minecraft.network.chat.Component.literal(msg).withStyle(msg.contains("✔")
+							? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.YELLOW)), false);
+		});
 	}
 
 	/** The newest skyblocker.json of the other launcher profiles, else the one in this profile's config. */
