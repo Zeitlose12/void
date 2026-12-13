@@ -1,5 +1,6 @@
 package de.hysky.skyblocker.voidmod;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +25,7 @@ import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetConfig;
 import de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager;
 import de.hysky.skyblocker.skyblock.tabhud.util.PlayerListManager;
 import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
+import de.hysky.skyblocker.skyblock.tabhud.widget.TabHudWidget;
 import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.Utils;
 
@@ -118,18 +120,24 @@ public final class VoidHud {
 
 		// selected widget: only on this island
 		HudWidget selected = editor.voidSelectedWidget();
-		// layer: HUD (always on screen) or Tab (while holding Tab), and Skyblocker's other options
-		int ly = oy + 36;
+		// what you edit: the HUD (always on screen) or the Tab list (while holding Tab) - big and clear
 		boolean tab = editor.voidLayer() == WidgetManager.ScreenLayer.MAIN_TAB;
+		int ey = oy + 36;
+		g.text(font, Component.literal("You are editing:"), x0 + 8, ey, Glass.TEXT_DIM, false);
+		int ly = ey + 11;
 		int lhalf = (PANEL_W - 16) / 2;
-		g.fill(x0 + 8, ly, x1 - 8, ly + 14, Glass.argb(0.08f, 0xFFFFFF));
-		g.fill(tab ? x0 + 8 + lhalf : x0 + 9, ly + 1, tab ? x1 - 9 : x0 + 8 + lhalf, ly + 13, Glass.argb(0.22f, 0xFFFFFF));
-		g.centeredText(font, Component.literal("HUD"), x0 + 8 + lhalf / 2, ly + 3, tab ? Glass.TEXT_DIM : Glass.TEXT);
-		g.centeredText(font, Component.literal("Tab (key)"), x0 + 8 + lhalf + lhalf / 2, ly + 3, tab ? Glass.TEXT : Glass.TEXT_DIM);
-		boolean oh = mx >= x0 + 8 && mx < x1 - 8 && my >= ly + 18 && my < ly + 32;
-		g.text(font, Component.literal("More options ›"), x0 + 8, ly + 21, oh ? Glass.ACCENT : Glass.TEXT_DIM, false);
+		g.fill(x0 + 8, ly, x1 - 8, ly + 18, Glass.argb(0.08f, 0xFFFFFF));
+		int ax0 = tab ? x0 + 8 + lhalf : x0 + 9;
+		int ax1 = tab ? x1 - 9 : x0 + 8 + lhalf;
+		int col = tab ? TAB_COLOR : HUD_COLOR;
+		g.fill(ax0, ly + 1, ax1, ly + 17, Glass.argb(0.35f, col));
+		Glass.rim(g, ax0, ly + 1, ax1, ly + 17, 0.5f);
+		g.centeredText(font, Component.literal("HUD").withStyle(tab ? ChatFormatting.RESET : ChatFormatting.BOLD), x0 + 8 + lhalf / 2, ly + 5, tab ? 0xFF9FE1CB : Glass.TEXT);
+		g.centeredText(font, Component.literal("Tab list").withStyle(tab ? ChatFormatting.BOLD : ChatFormatting.RESET), x0 + 8 + lhalf + lhalf / 2, ly + 5, tab ? Glass.TEXT : 0xFFC9B0FF);
+		boolean oh = mx >= x0 + 8 && mx < x1 - 8 && my >= ly + 21 && my < ly + 33;
+		g.text(font, Component.literal("More options ›"), x0 + 8, ly + 23, oh ? Glass.ACCENT : Glass.TEXT_DIM, false);
 
-		int listTop = oy + 72;
+		int listTop = listTop(oy);
 		if (selected != null) {
 			boolean only = d.hudIslandOnly.contains(selected.getInternalID());
 			g.text(font, Component.literal("Only on this island"), x0 + 8, listTop + 2, d.hudOneLayout ? Glass.TEXT : Glass.TEXT_DIM, false);
@@ -139,26 +147,82 @@ public final class VoidHud {
 		g.fill(x0 + 6, listTop, x1 - 6, listTop + 1, Glass.argb(0.14f, 0xFFFFFF));
 		listTop += 4;
 
-		// widget list
-		List<HudWidget> all = editor.voidAvailableWidgets();
+		// widget list in two groups: HUD features and info from Hypixel's tab list
 		int resetY = y1 - 20;
 		boolean resetHover = mx >= x0 + 8 && mx < x1 - 8 && my >= resetY && my < resetY + 14;
 		g.fill(x0 + 8, resetY, x1 - 8, resetY + 14, Glass.argb(resetHover ? 0.22f : 0.10f, 0xFFFFFF));
 		g.centeredText(font, Component.literal("↺ Reset"), (x0 + x1) / 2, resetY + 3, Glass.TEXT);
-		int rows = Math.max(1, (resetY - 4 - listTop) / 14);
-		scroll = Math.min(scroll, Math.max(0, all.size() - rows));
-		for (int i = scroll; i < all.size() && i < scroll + rows; i++) {
-			HudWidget w = all.get(i);
-			int ry = listTop + (i - scroll) * 14;
+		List<Row> rows = rows(editor, listTop, resetY - 4);
+		for (Row row : rows) {
+			int ry = row.y;
+			if (row.widget == null) {
+				int c = row.tabGroup ? TAB_COLOR : HUD_COLOR;
+				boolean active = row.tabGroup == tab;
+				boolean hh = mx >= x0 + 4 && mx < x1 - 4 && my >= ry && my < ry + row.h;
+				if (hh && !active) g.fill(x0 + 4, ry, x1 - 4, ry + row.h, Glass.argb(0.06f, 0xFFFFFF));
+				g.fill(x0 + 8, ry + 1, x0 + 10, ry + 9, Glass.argb(1f, c));
+				g.text(font, Component.literal(row.tabGroup ? "Tab list" : "HUD").withStyle(ChatFormatting.BOLD), x0 + 14, ry + 1, Glass.argb(1f, c), false);
+				String sub = row.tabGroup ? (active ? "Only while holding Tab" : "Click to edit the Tab list") : (active ? "Always on screen" : "Click to edit the HUD");
+				g.text(font, Component.literal(sub), x0 + 8, ry + 12, Glass.TEXT_DIM, false);
+				continue;
+			}
+			HudWidget w = row.widget;
+			boolean dim = row.tabGroup != tab;
 			boolean h = mx >= x0 + 4 && mx < x1 - 4 && my >= ry && my < ry + 14;
 			if (h) g.fill(x0 + 4, ry, x1 - 4, ry + 14, Glass.argb(0.08f, 0xFFFFFF));
-			if (selected == w) g.fill(x0 + 4, ry + 2, x0 + 6, ry + 12, Glass.ACCENT);
+			if (selected == w) g.fill(x0 + 4, ry + 2, x0 + 6, ry + 12, Glass.argb(1f, row.tabGroup ? TAB_COLOR : HUD_COLOR));
 			String name = w.getInformation().displayName().getString();
 			while (name.length() > 3 && font.width(name) > PANEL_W - 44) name = name.substring(0, name.length() - 2) + "…";
-			g.text(font, Component.literal(name), x0 + 9, ry + 3, Glass.TEXT, false);
-			Glass.toggle(g, x1 - 26, ry + 2, editor.voidIsShown(w), 1f);
+			g.text(font, Component.literal(name), x0 + 9, ry + 3, dim ? 0xFF8A8F9C : Glass.TEXT, false);
+			Glass.toggle(g, x1 - 26, ry + 2, editor.voidIsShown(w), dim ? 0.6f : 1f);
 		}
-		if (all.size() > rows) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
+		if (moreBelow) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
+	}
+
+	private static final int HUD_COLOR = 0x5DCAA5;
+	private static final int TAB_COLOR = 0xB78CFF;
+	private static boolean moreBelow;
+
+	private static int listTop(int oy) {
+		return oy + 36 + 11 + 18 + 18;
+	}
+
+	/** A row of the widget list: a group header (widget == null) or a widget. */
+	private record Row(int y, int h, @Nullable HudWidget widget, boolean tabGroup) {}
+
+	/** Widgets that show what Hypixel's tab list says (vs Demon / Skyblocker HUD features). */
+	public static boolean fromTabList(HudWidget w) {
+		return w instanceof TabHudWidget;
+	}
+
+	/** The visible rows from the scroll position on; draw and click use the same layout. */
+	private static List<Row> rows(WidgetsConfigurationScreen editor, int top, int bottom) {
+		List<HudWidget> all = editor.voidAvailableWidgets();
+		List<Object> flat = new ArrayList<>();
+		flat.add(Boolean.FALSE);
+		for (HudWidget w : all) if (!fromTabList(w)) flat.add(w);
+		flat.add(Boolean.TRUE);
+		for (HudWidget w : all) if (fromTabList(w)) flat.add(w);
+		scroll = Math.max(0, Math.min(scroll, flat.size() - 1));
+		List<Row> out = new ArrayList<>();
+		int y = top;
+		boolean tabGroup = false;
+		for (int i = 0; i < flat.size(); i++) {
+			Object o = flat.get(i);
+			if (o instanceof Boolean b) tabGroup = b;
+			if (i < scroll) continue;
+			boolean header = o instanceof Boolean;
+			int gap = header && !out.isEmpty() ? 6 : 0;
+			int h = header ? 24 : 14;
+			if (y + gap + h > bottom) {
+				moreBelow = true;
+				return out;
+			}
+			out.add(header ? new Row(y + gap, 22, null, tabGroup) : new Row(y, 14, (HudWidget) o, tabGroup));
+			y += gap + h;
+		}
+		moreBelow = false;
+		return out;
 	}
 
 	/** True when the click was on the panel (then the editor doesn't get it). */
@@ -206,16 +270,16 @@ public final class VoidHud {
 			}
 			return true;
 		}
-		int ly = oy + 36;
-		if (my >= ly && my < ly + 14) {
+		int ly = oy + 36 + 11;
+		if (my >= ly && my < ly + 18) {
 			editor.setCurrentScreenLayer(mx < x0 + 8 + (PANEL_W - 16) / 2 ? WidgetManager.ScreenLayer.HUD : WidgetManager.ScreenLayer.MAIN_TAB);
 			return true;
 		}
-		if (my >= ly + 18 && my < ly + 32) {
+		if (my >= ly + 21 && my < ly + 33) {
 			editor.voidOpenOptions();
 			return true;
 		}
-		int listTop = oy + 72;
+		int listTop = listTop(oy);
 		if (selected != null) {
 			if (my >= listTop && my < listTop + 14) {
 				String id = selected.getInternalID();
@@ -226,11 +290,16 @@ public final class VoidHud {
 			listTop += 16;
 		}
 		listTop += 4;
-		List<HudWidget> all = editor.voidAvailableWidgets();
-		int index = scroll + (int) ((my - listTop) / 14);
-		if (my >= listTop && index >= 0 && index < all.size()) {
-			editor.voidToggle(all.get(index));
-			if (d.hudCompact) editor.voidCompact();
+		for (Row row : rows(editor, listTop, height - 4 - 20 - 4)) {
+			if (my < row.y || my >= row.y + row.h) continue;
+			if (row.widget == null) {
+				// a group header switches to what that group is for
+				editor.setCurrentScreenLayer(row.tabGroup ? WidgetManager.ScreenLayer.MAIN_TAB : WidgetManager.ScreenLayer.HUD);
+			} else {
+				editor.voidToggle(row.widget);
+				if (d.hudCompact) editor.voidCompact();
+			}
+			break;
 		}
 		return true;
 	}

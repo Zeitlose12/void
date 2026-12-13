@@ -305,6 +305,58 @@ public class VoidMenuScreen extends Screen {
 		picker = null;
 	}
 
+	/** Demon's Re-heated Gummy card at the top of the Slayers page. */
+	private int gummyCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		VoidSettings.Data d = VoidSettings.get();
+		int h = 118;
+		int gold = 0xFAC775;
+		g.fill(x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		g.fill(x, y, r, y + 1, Glass.argb(0.55f, gold));
+		g.fill(x, y + h - 1, r, y + h, Glass.argb(0.55f, gold));
+		g.fill(x, y, x + 1, y + h, Glass.argb(0.55f, gold));
+		g.fill(r - 1, y, r, y + h, Glass.argb(0.55f, gold));
+		g.text(this.ui, Component.literal("Re-heated Gummy").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, gold), true);
+		g.text(this.ui, Component.literal("Demon"), r - 8 - this.ui.width("Demon"), y + 7, Glass.TEXT_DIM, true);
+		Object[][] rows = {
+				{"Warn when a slayer quest starts without Gummy", d.gummyStart, (Runnable) () -> d.gummyStart = !d.gummyStart},
+				{"Warn 10 s before it runs out + when expired", d.gummyExpiry, (Runnable) () -> d.gummyExpiry = !d.gummyExpiry},
+				{"Sound", d.gummySound, (Runnable) () -> d.gummySound = !d.gummySound},
+				{"Only for Blaze slayer", d.gummyBlazeOnly, (Runnable) () -> d.gummyBlazeOnly = !d.gummyBlazeOnly}};
+		for (int i = 0; i < rows.length; i++) {
+			int ry = y + 22 + i * 18;
+			if (ry + 14 < top || ry > bottom) continue;
+			boolean on = (Boolean) rows[i][1];
+			boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
+			if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
+			g.text(this.ui, Component.literal((String) rows[i][0]), x + 10, ry + 4, Glass.TEXT, true);
+			Glass.toggle(g, r - 30, ry + 3, on, 1f);
+			Runnable flip = (Runnable) rows[i][2];
+			canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> {
+				flip.run();
+				VoidSettings.save();
+			});
+		}
+		int ly = y + 22 + rows.length * 18;
+		if (ly + 12 > top && ly < bottom) {
+			String label = "Gummy Timer widget: ";
+			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
+			int lx = x + 10 + this.ui.width(label);
+			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? 0xFF9FE1CB : Glass.ACCENT, true);
+			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
+				Location here = Utils.getLocation();
+				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+			});
+			long left = DemonGummy.remaining();
+			String time = left > 0 ? DemonGummy.format(left) : "inactive";
+			int tw = this.ui.width("Left: " + time);
+			g.text(this.ui, Component.literal("Left: "), r - 8 - tw, ly + 4, Glass.TEXT_DIM, true);
+			g.text(this.ui, Component.literal(time), r - 8 - this.ui.width(time), ly + 4, left > 0 ? 0xFF55FF55 : 0xFFFF5555, true);
+		}
+		return y + h + 8;
+	}
+
 	private String pageName() {
 		if (!query.isEmpty()) return "Search";
 		if (page == SETTINGS) return "Settings";
@@ -354,6 +406,9 @@ public class VoidMenuScreen extends Screen {
 		List<Card> cards = visibleCards();
 		canvas.scissor(g, x - 2, top, W - 4, bottom);
 		int y = top - mainScroll;
+		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Slayer")) {
+			y = gummyCard(g, mx, my, x, r, y, top, bottom);
+		}
 		String lastCat = null;
 		Card tooltipCard = null;
 		for (Card card : cards) {

@@ -57,6 +57,11 @@ public final class VoidSettings {
 		public boolean fontLight = false;
 		/** Widgets with "Move freely" off: they stay put and can't be dragged by accident. */
 		public java.util.Set<String> hudLocked = new java.util.HashSet<>();
+		/** Re-heated Gummy Polar Bear reminder (Slayers page in /demon). */
+		public boolean gummyStart = true;
+		public boolean gummyExpiry = true;
+		public boolean gummySound = true;
+		public boolean gummyBlazeOnly = false;
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;
 		public String lastNetworth = "";

@@ -96,12 +96,21 @@ public final class DemonGummy {
 			save();
 		} else if (msg.equals("SLAYER QUEST STARTED!")) {
 			// any slayer, anywhere (Sven in the Hub too)
-			Scheduler.INSTANCE.schedule(DemonGummy::checkQuest, 10);
+			Scheduler.INSTANCE.schedule(DemonGummy::checkQuest, VoidSettings.get().gummyBlazeOnly ? 40 : 10);
 		}
 	}
 
 	private static void checkQuest() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (!d.gummyStart || d.gummyBlazeOnly && !blaze()) return;
 		if (remaining() <= 0) show(Kind.MISSING, true);
+	}
+
+	/** A Blaze quest (for "Only for Blaze slayer"). */
+	private static boolean blaze() {
+		de.hysky.skyblocker.skyblock.slayers.SlayerManager.SlayerQuest q = de.hysky.skyblocker.skyblock.slayers.SlayerManager.getSlayerQuest();
+		return q != null ? q.slayerType == de.hysky.skyblocker.skyblock.slayers.SlayerType.DEMONLORD
+				: Utils.getLocation() == de.hysky.skyblocker.utils.Location.CRIMSON_ISLE;
 	}
 
 	private static void tick() {
@@ -114,11 +123,11 @@ public final class DemonGummy {
 			data.remaining -= dt;
 			if (!warned10 && data.remaining <= 10_000 && before > 10_000) {
 				warned10 = true;
-				show(Kind.EXPIRING, true);
+				if (VoidSettings.get().gummyExpiry) show(Kind.EXPIRING, true);
 			}
 			if (data.remaining <= 0) {
 				data.remaining = 0;
-				show(Kind.EXPIRED, true);
+				if (VoidSettings.get().gummyExpiry) show(Kind.EXPIRED, true);
 				save();
 			}
 			if (now - lastSave > 30_000) save();
@@ -155,7 +164,7 @@ public final class DemonGummy {
 		toast = kind;
 		toastStart = System.currentTimeMillis();
 		Minecraft mc = Minecraft.getInstance();
-		if (sound && mc.player != null) {
+		if (sound && VoidSettings.get().gummySound && mc.player != null) {
 			mc.player.playSound(kind == Kind.EXPIRING ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.NOTE_BLOCK_BASS.value(), 1f,
 					kind == Kind.EXPIRING ? 1.4f : 0.7f);
 		}

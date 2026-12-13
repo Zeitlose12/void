@@ -225,6 +225,21 @@ public class WidgetsConfigurationScreen extends Screen {
 		}
 
 		Matrix3x2f scaleMatrix = new Matrix3x2f().scale(scale);
+		// Demon: every widget gets a coloured frame and a tag - green HUD (always on screen), purple TAB (Hypixel's tab list)
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			for (PositionedWidget shown : layer.builder().getRendered()) {
+				ScreenRectangle rect = shown.widget.getRectangle().transformAxisAligned(scaleMatrix);
+				boolean fromTab = de.hysky.skyblocker.voidmod.VoidHud.fromTabList(shown.widget);
+				int c = fromTab ? 0xFFB78CFF : 0xFF5DCAA5;
+				GuiHelper.border(context, rect.left() - 1, rect.top() - 1, rect.width() + 2, rect.height() + 2, (c & 0x00FFFFFF) | 0xB0000000);
+				String tag = fromTab ? "TAB" : "HUD";
+				int tw = this.font.width(tag) + 6;
+				int tx = rect.right() + 1 - tw;
+				int ty = Math.max(0, rect.top() - 11);
+				context.fill(tx, ty, tx + tw, ty + 10, (c & 0x00FFFFFF) | 0xD8000000);
+				context.text(this.font, net.minecraft.network.chat.Component.literal(tag), tx + 3, ty + 1, 0xFF101010, false);
+			}
+		}
 		if (hoveredWidget != null && getChildAt(mouseX, mouseY).isEmpty()) {
 			ScreenRectangle rect = hoveredWidget.widget.getRectangle().transformAxisAligned(scaleMatrix);
 			GuiHelper.border(context, rect.left() - 1, rect.top() - 1, rect.width() + 2, rect.height() + 2, CommonColors.YELLOW);
