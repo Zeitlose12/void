@@ -73,7 +73,9 @@ public class VoidDropsScreen extends Screen {
 		ItemRepository.getItemsStream().forEach(f -> {
 			ItemStack s = f.getStackOrEmpty();
 			if (s.isEmpty()) return;
-			String id = f.getNeuName();
+			// the id the item list knows it by - shards & co. compute another (shared) id from the stack
+			String repo = ItemRepository.getRepoId(f);
+			String id = repo != null ? repo : f.getNeuName();
 			// books get their enchant's name from the id ("Looting VII"), searchable as "looting 7" too
 			String enchant = DropCard.enchantName(id, s);
 			boolean book = enchant != null;
@@ -214,6 +216,17 @@ public class VoidDropsScreen extends Screen {
 		tidied = true;
 		boolean changed = false;
 		for (VoidDrops.Entry e : new ArrayList<>(d.drops)) {
+			if (stack(e.id).isEmpty()) {
+				// saved by an older Demon under the computed id: fix it if exactly one item has that id
+				List<String> match = new ArrayList<>();
+				ItemRepository.getItemsStream().forEach(f -> {
+					if (e.id.equals(f.getNeuName()) && ItemRepository.getRepoId(f) != null) match.add(ItemRepository.getRepoId(f));
+				});
+				if (match.size() == 1 && VoidDrops.find(match.get(0)) == null) {
+					e.id = match.get(0);
+					changed = true;
+				}
+			}
 			ItemStack s = stack(e.id);
 			if (DropCategory.isDye(e.id, s)) {
 				d.drops.remove(e);

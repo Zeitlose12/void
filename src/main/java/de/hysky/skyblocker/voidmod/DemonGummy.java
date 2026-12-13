@@ -54,6 +54,8 @@ public final class DemonGummy {
 
 	private static final class Data {
 		long remaining;
+		/** Whose gummy it is: a shared config doesn't hand your time to someone else. */
+		String account = "";
 	}
 
 	private static Data data = new Data();
@@ -90,6 +92,7 @@ public final class DemonGummy {
 
 	private static void onChat(String msg) {
 		if (msg.equals(ATE)) {
+			checkAccount();
 			data.remaining = remaining() + HOUR;
 			warned10 = false;
 			if (toast == Kind.MISSING || toast == Kind.EXPIRING || toast == Kind.EXPIRED) toast = Kind.NONE;
@@ -113,7 +116,21 @@ public final class DemonGummy {
 				: Utils.getLocation() == de.hysky.skyblocker.utils.Location.CRIMSON_ISLE;
 	}
 
+	private static boolean accountChecked;
+
+	private static void checkAccount() {
+		Minecraft mc = Minecraft.getInstance();
+		if (accountChecked || mc.getUser() == null || mc.getUser().getProfileId() == null) return;
+		accountChecked = true;
+		String me = mc.getUser().getProfileId().toString();
+		if (me.equals(data.account)) return;
+		if (!data.account.isEmpty()) data.remaining = 0;
+		data.account = me;
+		save();
+	}
+
 	private static void tick() {
+		checkAccount();
 		long now = System.currentTimeMillis();
 		long dt = now - lastTick;
 		lastTick = now;
@@ -236,6 +253,7 @@ public final class DemonGummy {
 			if (Files.exists(FILE)) {
 				Data d = GSON.fromJson(Files.readString(FILE, StandardCharsets.UTF_8), Data.class);
 				if (d != null) data = d;
+				if (data.account == null) data.account = "";
 			}
 		} catch (Exception e) {
 			LOGGER.warn("[Demon] Could not read demon_gummy.json", e);

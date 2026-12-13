@@ -66,7 +66,8 @@ public class RareDropSpecialEffects {
 
 		if (stack != null && stack.getStack() != null && !stack.getStack().isEmpty()) {
 			// Void: a card only for the drops on your own list, with the design you picked
-			VoidDrops.Entry entry = VoidDrops.get().rng ? VoidDrops.find(stack.getNeuName()) : null;
+			String repoId = ItemRepository.getRepoId(stack);
+			VoidDrops.Entry entry = !VoidDrops.get().rng ? null : repoId != null && VoidDrops.find(repoId) != null ? VoidDrops.find(repoId) : VoidDrops.find(stack.getNeuName());
 			if (entry != null) DropCard.show(stack.getStackOrThrow(), entry.design(), null);
 		}
 	}

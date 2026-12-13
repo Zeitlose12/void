@@ -50,6 +50,8 @@ public class ItemRepository {
 
 	private static final List<FlexibleItemStack> items = new ArrayList<>();
 	private static final Map<String, FlexibleItemStack> itemsMap = new HashMap<>();
+	/** Demon: the repo id each loaded stack was stored under (shards etc. compute a different id from the stack). */
+	private static final Map<FlexibleItemStack, String> repoIds = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
 	private static final List<SkyblockRecipe> recipes = new ArrayList<>();
 	private static final HashMap<String, @NEUId String> bazaarStocks = new HashMap<>();
 	/**
@@ -106,6 +108,7 @@ public class ItemRepository {
 
 		items.clear();
 		itemsMap.clear();
+		repoIds.clear();
 		recipes.clear();
 
 		StackOverlays.loadOverlays();
@@ -138,6 +141,7 @@ public class ItemRepository {
 
 			items.add(stack);
 			itemsMap.put(item.getSkyblockItemId(), stack);
+			repoIds.put(stack, item.getSkyblockItemId());
 		} catch (Exception e) {
 			LOGGER.error("[Skyblocker Item Repo Loader] Failed to load item, please report this! Skyblock Id: {}", item.getSkyblockItemId(), e);
 		}
@@ -193,6 +197,11 @@ public class ItemRepository {
 	public static Map<String, @NEUId String> getBazaarStocks() {
 		// This is not protected by `filesImported` because it is loaded asynchronously separately from `items`, `itemsMap`, and `recipes`.
 		return bazaarStocks;
+	}
+
+	/** Demon: the id this stack is stored under in the item list (what {@link #getItemStack(String)} finds it by). */
+	public static @Nullable String getRepoId(FlexibleItemStack stack) {
+		return repoIds.get(stack);
 	}
 
 	/**
