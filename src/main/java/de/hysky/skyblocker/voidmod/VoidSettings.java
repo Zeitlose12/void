@@ -64,6 +64,8 @@ public final class VoidSettings {
 		public boolean gummyBlazeOnly = false;
 		/** Whose account the "last values" below belong to (a shared config shows nothing of someone else). */
 		public String lastAccount = "";
+		/** Accounts (UUIDs) that already got their item protection / slot locks from Skyblocker - once each. */
+		public java.util.List<String> importedAccounts = new java.util.ArrayList<>();
 		/** Set after the first account check (an old config without an account keeps its Discord text once). */
 		public String lastAccountSeen = "";
 		/** Last values seen in SkyBlock, shown on the title screen. */
@@ -83,6 +85,15 @@ public final class VoidSettings {
 		if (mc == null || mc.getUser() == null || mc.getUser().getProfileId() == null) return;
 		String me = mc.getUser().getProfileId().toString();
 		Data d = get();
+		if (d.importedAccounts == null) d.importedAccounts = new java.util.ArrayList<>();
+		if (!d.importedAccounts.contains(me)) {
+			// someone new on this config (a shared modpack): bring his own protected items and slot locks over, once.
+			// The owner (first account on this config) keeps what he has.
+			boolean owner = d.lastAccount == null || d.lastAccount.isEmpty() || me.equals(d.lastAccount);
+			d.importedAccounts.add(me);
+			if (!owner) DemonConfigImport.run();
+			save();
+		}
 		if (me.equals(d.lastAccount)) return;
 		Data fresh = new Data();
 		d.lastAccount = me;
