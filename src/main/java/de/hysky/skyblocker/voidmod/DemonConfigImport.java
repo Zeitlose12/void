@@ -73,9 +73,9 @@ public final class DemonConfigImport {
 			String msg = d.importMessage;
 			d.importMessage = "";
 			VoidSettings.save();
-			mc.player.displayClientMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get()
+			mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get()
 					.append(net.minecraft.network.chat.Component.literal(msg).withStyle(msg.contains("✔")
-							? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.YELLOW)), false);
+							? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.YELLOW)));
 		});
 	}
 
