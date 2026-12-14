@@ -71,6 +71,20 @@ public final class VoidHidden {
 			"skyblocker.config.otherLocations.rift",
 			"skyblocker.config.otherLocations.end");
 
+	/**
+	 * Commands of features Demon doesn't have: they are not registered at all (Skyblocker's profile viewer, tips,
+	 * calculator, chat rules, egg finder, reparty, dungeon solvers and room preview, garden, fairy souls, Diana,
+	 * Spider's Den relics).
+	 */
+	private static final java.util.Set<String> DROPPED_COMMANDS = java.util.Set.of(
+			"profileViewer", "tips", "calculator", "chatRules", "eggFinder", "reparty", "deviceSolver", "puzzleSolver",
+			"roomPreview", "garden", "fairySouls", "diana", "relics");
+
+	/** False for the commands of features Demon leaves out (see {@link #DROPPED_COMMANDS}). */
+	public static boolean keepCommands(String feature) {
+		return !DROPPED_COMMANDS.contains(feature);
+	}
+
 	private VoidHidden() {}
 
 	public static String key(Component name) {

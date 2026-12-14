@@ -52,7 +52,7 @@ public class IcePath extends DungeonPuzzle {
 	@Init
 	public static void init() {
 		if (Debug.debugEnabled()) {
-			ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("dungeons").then(literal("puzzle").then(literal(INSTANCE.puzzleName)
+			if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("puzzleSolver")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("dungeons").then(literal("puzzle").then(literal(INSTANCE.puzzleName)
 					.then(literal("printBoard").executes(context -> {
 						context.getSource().sendFeedback(Constants.PREFIX.get().append(boardToString(INSTANCE.silverfishBoard)));
 						return Command.SINGLE_SUCCESS;

@@ -46,7 +46,7 @@ public class ChatRulesHandler {
 	public static void init() {
 		ClientLifecycleEvents.CLIENT_STARTED.register(_ -> CHAT_RULE_LIST.init());
 		ClientReceiveMessageEvents.ALLOW_GAME.register(ChatRulesHandler::checkMessage);
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) ->
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("chatRules")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) ->
 				dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE)
 						.then(ClientCommands.literal("chatRules")
 								.executes(

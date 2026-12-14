@@ -47,8 +47,11 @@ jobs:
               git merge --abort; echo "changed=conflict" >> "$GITHUB_OUTPUT"; exit 0
             fi
           fi
+          CH=$(git show HEAD:gradle.properties | grep '^demon_channel' | cut -d= -f2 | tr -d '[:space:]')
           sed -i "s/^mod_version.*/mod_version = $UP_VER+demon.$((N+1))/" gradle.properties
           sed -i "s/^archives_base_name.*/archives_base_name = demon/" gradle.properties
+          # Skyblocker's file has no release channel: keep Demon's
+          grep -q '^demon_channel' gradle.properties || sed -i "/^mod_version/a demon_channel = ${CH:-Beta}" gradle.properties
           git add gradle.properties
           git commit --no-edit -m "Sync Skyblocker $UP_VER" || git commit --amend --no-edit -m "Sync Skyblocker $UP_VER"
           git push origin HEAD:main
@@ -63,5 +66,46 @@ jobs:
         run: |
           gh issue create --title "Skyblocker update needs a hand" \
             --body "A new Skyblocker version clashes with Demon's changes in: ${{ steps.merge.outputs.files }}. Nothing was changed - ask Claude to merge it."
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Minecraft 26.3: Skyblocker's main branch (26.3) into Demon's mc-26.3 branch. No release of its own - the
+  # next Demon release builds it together with 26.2.
+  sync-26-3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: mc-26.3
+          fetch-depth: 0
+      - name: Merge Skyblocker main
+        id: merge
+        run: |
+          git config user.name "Grundsteuer"
+          git config user.email "Zeitlose12@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM"
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          OURS_VER=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          CH=$(grep '^demon_channel' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          if git merge --no-edit upstream/main -m "Sync Skyblocker main (26.3)"; then :; else
+            if [ "$(git diff --name-only --diff-filter=U)" = "gradle.properties" ]; then
+              git checkout --theirs gradle.properties
+              sed -i "s/^mod_version.*/mod_version = $OURS_VER/" gradle.properties
+              sed -i "s/^archives_base_name.*/archives_base_name = demon/" gradle.properties
+              grep -q '^demon_channel' gradle.properties || sed -i "/^mod_version/a demon_channel = ${CH:-Beta}" gradle.properties
+              git add gradle.properties
+              git commit --no-edit -m "Sync Skyblocker main (26.3)"
+            else
+              echo "files=$(git diff --name-only --diff-filter=U | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+              git merge --abort; echo "changed=conflict" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          git push origin HEAD:mc-26.3 && echo "changed=true" >> "$GITHUB_OUTPUT" || echo "changed=pushfail" >> "$GITHUB_OUTPUT"
+      - name: Report problem
+        if: steps.merge.outputs.changed == 'conflict' || steps.merge.outputs.changed == 'pushfail'
+        run: |
+          gh issue create --title "Skyblocker 26.3 update needs a hand" \
+            --body "Merging Skyblocker main into mc-26.3 did not work (${{ steps.merge.outputs.changed }}) ${{ steps.merge.outputs.files }}. Nothing was changed - ask Claude to merge it."
         env:
           GH_TOKEN: ${{ github.token }}

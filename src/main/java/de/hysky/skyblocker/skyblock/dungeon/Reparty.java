@@ -44,7 +44,7 @@ public class Reparty extends ChatPatternListener {
 				"\nYou have 60 seconds to accept. Click here to join!\n.*)$");
 
 		HypixelPacketEvents.PARTY_INFO.register(this::onPacket);
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("reparty")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
 			dispatcher.register(ClientCommands.literal("reparty").executes(this::executeCommand));
 			dispatcher.register(ClientCommands.literal("rp").executes(this::executeCommand));
 		});

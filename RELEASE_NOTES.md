@@ -13,6 +13,7 @@
 - Slayer boss bar can be moved and resized (`/demon` → Slayers → Boss bar · Move)
 - RNG Meter "Always" for Catacombs also works for a floor you only looked at in the RNG Meter menu
 - **Minecraft 26.3:** from now on every release has two jars – `…-mc26.2.jar` and `…-mc26.3.jar`
-- **Demon 61:** dungeon map and party finder in glass (switchable in Settings), profile viewer in glass as `/demonpv`, container value panel next to backpacks/ender chests (worked out by itself), chest profit and Croesus panels, accessories and museum helpers in glass, popups (item value, key I) and the shortcuts / status bar / title settings screens in glass
+- **Demon 61:** dungeon map and party finder in glass (switchable in Settings), container value panel next to backpacks/ender chests (worked out by itself), chest profit and Croesus panels, accessories and museum helpers in glass, popups (item value, key I) and the shortcuts / status bar / title settings screens in glass
+- **Demon 62:** clean-up – Skyblocker's profile viewer is out (no `/pv`, no download at start), commands of left-out features are gone (tips, calculator, chat rules, egg finder, reparty, dungeon solvers, room preview, garden, fairy souls, Diana, relics); the 26.3 branch now also gets Skyblocker's 26.3 fixes automatically
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

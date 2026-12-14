@@ -41,22 +41,7 @@ public class ProfileViewerNavButton extends AbstractWidget {
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
-			// Demon: glass tab, the open one in the accent colour
-			int x0 = this.getX() + 1;
-			int y0 = this.getY() + (this.toggled ? 1 : 4);
-			int x1 = this.getX() + this.width - 1;
-			int y1 = this.getY() + this.height - 2;
-			de.hysky.skyblocker.voidmod.Glass.round(graphics, x0, y0, x1, y1, de.hysky.skyblocker.voidmod.Glass.argb(0.88f, 0x12141E));
-			if (this.toggled) {
-				de.hysky.skyblocker.voidmod.Glass.round(graphics, x0, y0, x1, y1, de.hysky.skyblocker.voidmod.Glass.argb(0.26f, de.hysky.skyblocker.voidmod.Glass.accentRgb()));
-				de.hysky.skyblocker.voidmod.Glass.rimColor(graphics, x0, y0, x1, y1, 0.8f, de.hysky.skyblocker.voidmod.Glass.accentRgb());
-			} else {
-				de.hysky.skyblocker.voidmod.Glass.rim(graphics, x0, y0, x1, y1, this.isHovered() ? 0.35f : 0.16f);
-			}
-		} else {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, toggled ? BUTTON_TEXTURES_TOGGLED : BUTTON_TEXTURES, this.getX(), this.getY(), this.width, this.height - ((this.toggled) ? 0 : 4));
-		}
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, toggled ? BUTTON_TEXTURES_TOGGLED : BUTTON_TEXTURES, this.getX(), this.getY(), this.width, this.height - ((this.toggled) ? 0 : 4));
 		graphics.item(this.icon.getStackOrThrow(), this.getX() + 6, this.getY() + (this.toggled ? 7 : 9));
 		this.handleCursor(graphics);
 	}

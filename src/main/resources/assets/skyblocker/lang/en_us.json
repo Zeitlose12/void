@@ -2136,7 +2136,7 @@
   "skyblocker.tips.next": "Next Tip",
   "skyblocker.tips.orderedWaypoints": "You can import (including from Coleweight), add, remove, and toggle ordered waypoints with /skyblocker waypoints. When importing from Coleweight you must go to Share → Import Waypoints (Soopy). Make sure to import them under the desired island.",
   "skyblocker.tips.previous": "Previous Tip",
-  "skyblocker.tips.profileViewer": "You can view other players' profiles with /demonpv.",
+  "skyblocker.tips.profileViewer": "You can view other players' profiles with /pv.",
   "skyblocker.tips.protectItem": "Prevent accidentally dropping your items with /skyblocker protectItem.",
   "skyblocker.tips.quickNav": "You can customize the QuickNav buttons in the config.",
   "skyblocker.tips.shortcuts": "Use /skyblocker shortcuts to create and edit command and message shortcuts.",

@@ -58,7 +58,7 @@ public class Tips {
 			getTipFactory("skyblocker.tips.orderedWaypoints", ClickEvent.Action.SUGGEST_COMMAND, "/skyblocker waypoints"),
 			getTipFactory("skyblocker.tips.visitorHelper"),
 			getTipFactory("skyblocker.tips.slotText"),
-			getTipFactory("skyblocker.tips.profileViewer", ClickEvent.Action.SUGGEST_COMMAND, "/demonpv"),
+			getTipFactory("skyblocker.tips.profileViewer", ClickEvent.Action.SUGGEST_COMMAND, "/pv"),
 			getTipFactory("skyblocker.tips.configSearch", ClickEvent.Action.SUGGEST_COMMAND, "/skyblocker config"),
 			getTipFactory("skyblocker.tips.configureNewFeatures", ClickEvent.Action.SUGGEST_COMMAND, "/skyblocker config v" + modVersion, modVersion),
 			getTipFactory("skyblocker.tips.compactDamage", ClickEvent.Action.SUGGEST_COMMAND, "/skyblocker config"),
@@ -99,7 +99,7 @@ public class Tips {
 
 	@Init
 	public static void init() {
-		ClientCommandRegistrationCallback.EVENT.register(Tips::registerTipsCommand);
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("tips")) ClientCommandRegistrationCallback.EVENT.register(Tips::registerTipsCommand);
 		SkyblockEvents.JOIN.register(Tips::sendNextTip);
 		Collections.shuffle(TIPS);
 	}

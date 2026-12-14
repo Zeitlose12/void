@@ -91,7 +91,7 @@ public class GreenhousePaste {
 	@Init
 	public static void init() {
 		ClientLifecycleEvents.CLIENT_STARTED.register(_ -> PRESETS_DATA.init());
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("garden")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
 			LiteralArgumentBuilder<FabricClientCommandSource> greenhouseCommands = literal("greenhouse")
 					.then(literal("paste").executes(_ -> runGreenhousePaste()).then(
 							argument("preset", StringArgumentType.greedyString())
