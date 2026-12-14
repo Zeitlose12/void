@@ -16,5 +16,6 @@
 - **Demon 61:** dungeon map and party finder in glass (switchable in Settings), container value panel next to backpacks/ender chests (worked out by itself), chest profit and Croesus panels, accessories and museum helpers in glass, popups (item value, key I) and the shortcuts / status bar / title settings screens in glass
 - **Demon 62:** clean-up – Skyblocker's profile viewer is out (no `/pv`, no download at start), commands of left-out features are gone (tips, calculator, chat rules, egg finder, reparty, dungeon solvers, room preview, garden, fairy souls, Diana, relics); the 26.3 branch now also gets Skyblocker's 26.3 fixes automatically
 - **Demon 63:** the Demon menu shows Skyblocker's loose options too (Fancy Party Finder, Croesus Helper, Museum Overlay, Anvil Helper … under "More options"); grey-zone loose options (starred mob glow/boxes, class glow, blood camp helper) are now reliably off; RNG Meter widget no longer runs over its bar; value panel shows counts, updates as soon as items arrive and prices Bazaar items like Brain Food and Daedalus Stick
+- **Demon 64:** Slayer RNG Meter counts exactly (T3 100, T4 500, T5 1,500 XP – no "~"), reads Hypixel's meter line before other mods can hide it, and still counts a boss if that line doesn't come
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

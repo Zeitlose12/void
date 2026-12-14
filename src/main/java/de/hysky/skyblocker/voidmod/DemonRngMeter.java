@@ -45,7 +45,17 @@ public final class DemonRngMeter {
 	private static final Logger LOGGER = LogUtils.getLogger();
 	private static final Gson GSON = new Gson();
 	private static final Path FILE = SkyblockerMod.CONFIG_DIR.resolve("demon_rng.json");
-	private static final Pattern STORED = Pattern.compile("RNG Meter - ([\\d,]+) Stored");
+	private static final Pattern STORED = Pattern.compile("RNG Meter\\s*[-–—:]\\s*([\\d,]+)\\s*Stored");
+	/** Hypixel's line when a slayer boss is done. */
+	private static final Pattern QUEST_COMPLETE = Pattern.compile("SLAYER QUEST COMPLETE!");
+	/** Runs before other mods' chat listeners, so a mod that hides the RNG Meter line can't hide it from Demon. */
+	private static final net.minecraft.resources.Identifier EARLY = net.minecraft.resources.Identifier.fromNamespaceAndPath("skyblocker", "demon_rng_early");
+	/** A finished slayer boss whose "RNG Meter - … Stored XP" line hasn't come yet. */
+	private static @Nullable String pendingKey;
+	private static int pendingTier;
+	private static long pendingAt;
+	/** When the last "RNG Meter - … Stored" line came (it can also come before "SLAYER QUEST COMPLETE!"). */
+	private static long storedAt;
 	private static final Pattern SET = Pattern.compile("You set your (.+?) RNG Meter to drop (.+?)!");
 	/** "Slayer XP: 0/49,308" or the bar line "▬▬▬▬ 16,426/231.6k" in the lore. */
 	private static final Pattern PROGRESS = Pattern.compile("([\\d,.]+[kKmM]?)\\s*/\\s*([\\d,.]+[kKmM]?)\\s*$");
@@ -111,7 +121,8 @@ public final class DemonRngMeter {
 	@Init
 	public static void init() {
 		load();
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+		ClientReceiveMessageEvents.ALLOW_GAME.addPhaseOrdering(EARLY, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+		ClientReceiveMessageEvents.ALLOW_GAME.register(EARLY, (message, overlay) -> {
 			if (!overlay && Utils.isOnSkyblock()) onChat(message.getString().strip());
 			return true;
 		});
@@ -135,6 +146,7 @@ public final class DemonRngMeter {
 		}
 		// twice a second is plenty for the menus, once a second for the HUD
 		if (++ticks % 10 != 0) return;
+		addPendingBoss();
 		readFloor();
 		if (ticks % 20 == 0 || cachedFor != version) refresh();
 		if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen) {
@@ -144,6 +156,27 @@ public final class DemonRngMeter {
 				readMenu(screen, title);
 			}
 		}
+	}
+
+	/**
+	 * A boss is done but Hypixel's "RNG Meter - … Stored XP" line didn't come (or another mod hid it): the meter
+	 * still goes up by that tier's XP (T3 100, T4 500, T5 1,500), so the bosses left count down.
+	 */
+	private static void addPendingBoss() {
+		if (pendingKey == null || System.currentTimeMillis() - pendingAt < 3000) return;
+		String key = pendingKey;
+		pendingKey = null;
+		Meter m = data.meters.get(key);
+		if (m == null || m.stored < 0 || m.goal <= 0) return;
+		long xp = m.gain > 0 && m.gainTier == pendingTier ? m.gain : base(SlayerType.valueOf(key), pendingTier);
+		if (xp <= 0) return;
+		m.stored = Math.min(m.goal, m.stored + xp);
+		version++;
+		save();
+	}
+
+	private static long base(SlayerType type, int tier) {
+		return tier >= 0 && tier < type.xpPerTier.length ? type.xpPerTier[tier] : -1;
 	}
 
 	/** The floor from the scoreboard ("The Catacombs (M7)"). */
@@ -249,8 +282,16 @@ public final class DemonRngMeter {
 	}
 
 	private static void onChat(String msg) {
+		if (QUEST_COMPLETE.matcher(msg).find() && lastType != null && lastTier >= 2 && System.currentTimeMillis() - storedAt > 3000) {
+			// the meter line normally follows right away; if it doesn't, Demon adds the boss's XP itself (tick)
+			pendingKey = lastType.name();
+			pendingTier = lastTier;
+			pendingAt = System.currentTimeMillis();
+		}
 		Matcher stored = STORED.matcher(msg);
 		if (stored.find()) {
+			pendingKey = null;
+			storedAt = System.currentTimeMillis();
 			String key = context();
 			if (key == null) return;
 			checkAccount();
@@ -427,12 +468,14 @@ public final class DemonRngMeter {
 		float pct = Math.min(100f, m.stored * 100f / m.goal);
 		boolean learned = m.gain > 0 && (!isSlayer(key) || m.gainTier == tier);
 		long gain = learned ? m.gain : base;
+		// a slayer tier always gives the same RNG XP (T3 100, T4 500, T5 1,500): exact, no "~"
+		boolean exact = learned || isSlayer(key) && base > 0;
 		String left;
 		if (m.stored >= m.goal) {
 			left = "next " + what + ": guaranteed!";
 		} else if (gain > 0) {
 			long n = (m.goal - m.stored + gain - 1) / gain;
-			left = (learned ? "" : "~") + String.format(Locale.ROOT, "%,d", n) + " " + what + (n == 1 ? "" : plural(what)) + " left";
+			left = (exact ? "" : "~") + String.format(Locale.ROOT, "%,d", n) + " " + what + (n == 1 ? "" : plural(what)) + " left";
 		} else {
 			left = "2 " + what + "s to learn the gain";
 		}
