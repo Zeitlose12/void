@@ -1,7 +1,8 @@
 name: Build
 
-# Every push to main is built from source on GitHub's servers.
-# When mod_version in gradle.properties is new, the jar is published as a GitHub release.
+# Every push to main is built from source on GitHub's servers - for Minecraft 26.2 (main) and 26.3
+# (branch mc-26.3 with main merged in). When mod_version in gradle.properties is new, both jars are
+# published in the same GitHub release.
 
 on:
   push:
@@ -18,6 +19,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      publish: ${{ steps.ver.outputs.publish }}
+      tag: ${{ steps.ver.outputs.tag }}
+      n: ${{ steps.clean.outputs.n }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -49,8 +54,8 @@ jobs:
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           cd build/libs
           J=$(ls demon-*.jar | grep -v sources | head -1)
-          cp "$J" "Demon-$N.jar"
-          sha256sum "Demon-$N.jar" > "Demon-$N.jar.sha256"
+          cp "$J" "Demon-$N-mc26.2.jar"
+          sha256sum "Demon-$N-mc26.2.jar" > "Demon-$N-mc26.2.jar.sha256"
           ls -la
       - uses: actions/upload-artifact@v6
         with:
@@ -75,7 +80,7 @@ jobs:
           echo "channel=$C" >> "$GITHUB_OUTPUT"
           if [ "$C" = "Release" ]; then echo "pre=false" >> "$GITHUB_OUTPUT"; else echo "pre=true" >> "$GITHUB_OUTPUT"; fi
           {
-            echo "**Demon ${{ steps.clean.outputs.n }} · $C** for Minecraft 26.2 · a personal fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) ${{ steps.clean.outputs.base }} by Grundsteuer (LGPL-3.0)."
+            echo "**Demon ${{ steps.clean.outputs.n }} · $C** for Minecraft 26.2 and 26.3 (pick the jar for your version) · a personal fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) ${{ steps.clean.outputs.base }} by Grundsteuer (LGPL-3.0)."
             echo "Full credits to the Skyblocker team - not an official Skyblocker release. Built by GitHub Actions from this source code."
             if [ -f RELEASE_NOTES.md ]; then echo; cat RELEASE_NOTES.md; fi
           } > /tmp/release-body.md
@@ -88,5 +93,59 @@ jobs:
           prerelease: ${{ steps.notes.outputs.pre }}
           body_path: /tmp/release-body.md
           files: |
-            build/libs/Demon-${{ steps.clean.outputs.n }}.jar
-            build/libs/Demon-${{ steps.clean.outputs.n }}.jar.sha256
+            build/libs/Demon-${{ steps.clean.outputs.n }}-mc26.2.jar
+            build/libs/Demon-${{ steps.clean.outputs.n }}-mc26.2.jar.sha256
+
+  # Minecraft 26.3: the branch mc-26.3 holds the 26.3 changes; every build merges main into it here
+  # (not pushed back) and builds that. Its jar goes into the same release as the 26.2 jar.
+  mc-26-3:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: mc-26.3
+          fetch-depth: 0
+      - name: Merge main into the 26.3 branch
+        run: |
+          git config user.name "Grundsteuer"; git config user.email "Zeitlose12@users.noreply.github.com"
+          git merge --no-edit "${{ github.sha }}" 2>&1 | tee merge.log; exit ${PIPESTATUS[0]}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build for 26.3
+        run: ./gradlew build --no-daemon 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - name: Send the 26.3 log back (only when it failed)
+        if: failure()
+        run: |
+          touch build.log merge.log
+          { cat merge.log; grep -nE 'error:|ERROR|warning: \[|FAILURE|What went wrong|> Task .*FAILED|\.java:[0-9]+' build.log | head -300; } > ci-errors.txt || true
+          tail -120 build.log > ci-tail.txt
+          git merge --abort 2>/dev/null || true
+          git checkout --orphan ci-log-26.3
+          git rm -rq --cached . ; git clean -fdq -e ci-errors.txt -e ci-tail.txt
+          echo "${{ github.sha }}" > commit.txt
+          git add ci-errors.txt ci-tail.txt commit.txt
+          git commit -qm "26.3 build log for ${{ github.sha }}"
+          git push -f origin ci-log-26.3
+      - name: Jar for 26.3
+        run: |
+          N="${{ needs.build.outputs.n }}"
+          cd build/libs
+          J=$(ls demon-*.jar | grep -v sources | head -1)
+          cp "$J" "Demon-$N-mc26.3.jar"
+          sha256sum "Demon-$N-mc26.3.jar" > "Demon-$N-mc26.3.jar.sha256"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Demon-26.3-${{ github.sha }}
+          path: build/libs/
+      - uses: softprops/action-gh-release@v2
+        if: needs.build.outputs.publish == 'true'
+        with:
+          tag_name: ${{ needs.build.outputs.tag }}
+          files: |
+            build/libs/Demon-${{ needs.build.outputs.n }}-mc26.3.jar
+            build/libs/Demon-${{ needs.build.outputs.n }}-mc26.3.jar.sha256
