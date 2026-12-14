@@ -100,7 +100,10 @@ public final class DemonFrame {
 		if (version == null) {
 			String v = de.hysky.skyblocker.SkyblockerMod.VERSION;
 			int i = v.lastIndexOf("demon.");
-			version = i >= 0 ? "v" + v.substring(i + 6) : v;
+			String n = i >= 0 ? v.substring(i + 6) : v;
+			// "62+26.2" (the jar adds the Minecraft version) -> "62"
+			int plus = n.indexOf('+');
+			version = "v" + (plus > 0 ? n.substring(0, plus) : n);
 		}
 		return version;
 	}

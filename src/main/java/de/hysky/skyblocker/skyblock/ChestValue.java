@@ -210,6 +210,7 @@ public class ChestValue {
 			};
 		} else if (SkyblockerConfigManager.get().uiAndVisuals.chestValue.enableChestValue && (title.contains("Backpack (Slot") || title.startsWith("Ender Chest ("))) {
 			update = p -> {
+				// value and count per item name
 				java.util.Map<String, double[]> byName = new java.util.LinkedHashMap<>();
 				java.util.Map<String, Component> names = new java.util.HashMap<>();
 				double total = 0;
@@ -220,11 +221,16 @@ public class ChestValue {
 					if (stack.isEmpty()) continue;
 					String id = stack.getSkyblockApiId();
 					if (id.isEmpty()) continue;
-					if (ItemUtils.getItemPrice(id).isEmpty()) incomplete = true;
+					OptionalDouble single = ItemUtils.getItemPrice(id);
+					if (single.isEmpty()) incomplete = true;
 					double price = NetworthCalculator.getItemNetworth(stack, stack.getCount()).price();
+					// items the networth calculator has no value for (e.g. Brain Food, Daedalus Stick): Bazaar/BIN price
+					if (price <= 0 && single.isPresent()) price = single.getAsDouble() * stack.getCount();
 					if (price <= 0) continue;
 					String key = stack.getHoverName().getString();
-					byName.computeIfAbsent(key, _ -> new double[1])[0] += price;
+					double[] entry = byName.computeIfAbsent(key, _ -> new double[2]);
+					entry[0] += price;
+					entry[1] += stack.getCount();
 					names.putIfAbsent(key, stack.getHoverName());
 					total += price;
 				}
@@ -235,7 +241,10 @@ public class ChestValue {
 				for (int i = 0; i < Math.min(4, sorted.size()); i++) {
 					double v = sorted.get(i).getValue()[0];
 					shown += v;
-					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(names.get(sorted.get(i).getKey()), Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) v))));
+					int count = (int) sorted.get(i).getValue()[1];
+					Component name = names.get(sorted.get(i).getKey());
+					Component label = count > 1 ? Component.literal(count + "× ").withStyle(ChatFormatting.GRAY).append(name) : name;
+					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(label, Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) v))));
 				}
 				if (sorted.size() > 4) {
 					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(Component.literal("Rest"), Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) (total - shown)))));
@@ -247,10 +256,20 @@ public class ChestValue {
 			return false;
 		}
 		Screens.getWidgets(screen).add(panel);
+		// work it out again as soon as Hypixel sends or changes an item (checked every tick, cheap), at least every 2 s
+		long[] last = {Long.MIN_VALUE};
 		int[] ticks = {0};
-		update.accept(panel);
 		ScreenEvents.afterTick(screen).register(_ -> {
-			if (++ticks[0] % 20 == 0) update.accept(panel);
+			long key = 17;
+			ChestMenu menu = screen.getMenu();
+			for (int i = 0; i < menu.getRowCount() * 9; i++) {
+				ItemStack st = menu.getSlot(i).getItem();
+				key = key * 31 + System.identityHashCode(st) + st.getCount();
+			}
+			if (key != last[0] || ++ticks[0] % 40 == 0) {
+				last[0] = key;
+				update.accept(panel);
+			}
 		});
 		return true;
 	}

@@ -112,7 +112,7 @@ public final class VoidHidden {
 		boolean restored = de.hysky.skyblocker.VoidConfigCopy.restoredFromSkyblocker();
 		boolean changed = false;
 		for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
-			for (OptionGroup group : category.groups()) {
+			for (OptionGroup group : groups(category)) {
 				String groupKey = key(group.name());
 				for (Option<?> option : group.options()) {
 					String k = key(option.name());
@@ -135,6 +135,16 @@ public final class VoidHidden {
 		return changed;
 	}
 
+	/** All groups of a category, including the options without a group (Skyblocker's "root group"). */
+	static List<OptionGroup> groups(ConfigCategory category) {
+		OptionGroup root = category.rootGroup();
+		if (root == null) return category.groups();
+		List<OptionGroup> all = new java.util.ArrayList<>(category.groups().size() + 1);
+		all.add(root);
+		all.addAll(category.groups());
+		return all;
+	}
+
 	private static boolean startsWithAny(String key) {
 		for (String k : BACK_IN_57) {
 			if (key.startsWith(k)) return true;
@@ -146,7 +156,7 @@ public final class VoidHidden {
 		try {
 			boolean changed = false;
 			for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
-				for (OptionGroup group : category.groups()) {
+				for (OptionGroup group : groups(category)) {
 					boolean groupHidden = hidden(group.name());
 					for (Option<?> option : group.options()) {
 						if (!(groupHidden || hidden(option.name())) || option.type() != Boolean.class) continue;
@@ -160,7 +170,7 @@ public final class VoidHidden {
 				}
 			}
 			for (ConfigCategory category : SkyblockerConfigManager.voidExcludedCategories()) {
-				for (OptionGroup group : category.groups()) {
+				for (OptionGroup group : groups(category)) {
 					for (Option<?> option : group.options()) {
 						if (option.type() != Boolean.class) continue;
 						@SuppressWarnings("unchecked")

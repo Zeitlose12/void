@@ -87,7 +87,11 @@ public class VoidMenuScreen extends Screen {
 	 * One feature: a group of options (or a single loose option). {@code master} is the group's real on/off
 	 * option if it has one; otherwise the card's switch stands for all its on/off options together.
 	 */
-	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options) {
+	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options, boolean loose) {
+		Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options) {
+			this(title, category, master, bools, options, false);
+		}
+
 		boolean hasSwitch() {
 			return master != null || !bools.isEmpty();
 		}
@@ -144,6 +148,15 @@ public class VoidMenuScreen extends Screen {
 	private List<Card> cards(ConfigCategory category) {
 		List<Card> out = new ArrayList<>();
 		String cat = category.name().getString();
+		// Skyblocker's options without a group: one "More options" block under the features (as single cards
+		// when searching)
+		List<Option<?>> loose = new ArrayList<>();
+		OptionGroup root = category.rootGroup();
+		if (root != null) {
+			for (Option<?> o : root.options()) {
+				if (!VoidHidden.hidden(o.name()) && !(o instanceof LabelOption)) loose.add(o);
+			}
+		}
 		for (OptionGroup group : category.groups()) {
 			if (VoidHidden.hidden(group.name())) continue;
 			List<Option<?>> shown = new ArrayList<>();
@@ -167,6 +180,13 @@ public class VoidMenuScreen extends Screen {
 				if (master == null && isMainSwitch(b, title)) master = b;
 			}
 			out.add(new Card(title, cat, master, bools, shown));
+		}
+		if (!loose.isEmpty()) {
+			if (query.isEmpty()) {
+				out.add(new Card("More options", cat, null, List.of(), loose, true));
+			} else {
+				for (Option<?> o : loose) out.add(new Card(o.name().getString(), cat, bool(o), bool(o) == null ? List.of() : List.of(bool(o)), List.of(o)));
+			}
 		}
 		return out;
 	}
@@ -583,6 +603,19 @@ public class VoidMenuScreen extends Screen {
 		String lastCat = null;
 		Card tooltipCard = null;
 		for (Card card : cards) {
+			if (card.loose) {
+				// a line between the features above and the loose options, which are shown directly
+				y += 6;
+				if (y + 12 > top && y < bottom) heading(g, card.title, x, r, y);
+				y += 16;
+				rowLeft = x + 6;
+				rowRight = r - 6;
+				for (Option<?> o : card.options) {
+					if (y + ROW > top && y < bottom) row(g, mx, my, o, y);
+					y += ROW;
+				}
+				continue;
+			}
 			if (!query.isEmpty() && !card.category.equals(lastCat)) {
 				heading(g, card.category, x, r, y);
 				y += 16;

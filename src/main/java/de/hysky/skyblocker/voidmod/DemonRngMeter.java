@@ -436,7 +436,7 @@ public final class DemonRngMeter {
 		} else {
 			left = "2 " + what + "s to learn the gain";
 		}
-		String progress = String.format(Locale.ROOT, "%s / %s %s · %.0f%%", shortNumber(m.stored), shortNumber(m.goal), unit, Math.floor(pct));
+		String progress = String.format(Locale.ROOT, "%s / %s %s", shortNumber(m.stored), shortNumber(m.goal), unit);
 		return new Shown(icon, head, m.item, progress, left, pct, 0xFFAA00);
 	}
 
