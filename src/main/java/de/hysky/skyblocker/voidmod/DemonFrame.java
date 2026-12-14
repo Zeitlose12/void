@@ -60,10 +60,14 @@ public final class DemonFrame {
 		if (floating()) {
 			// sidebar panel with the name on top
 			Glass.floating(g, 0, 0, SIDE, H, 1f);
-			g.text(ui, Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD), 12, 11, Glass.accent(), true);
+			Component name = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
+			g.text(ui, name, 12, 11, Glass.accent(), true);
+			g.text(ui, Component.literal(version()), 16 + ui.width(name), 11, Glass.TEXT_DIM, true);
 			// header panel: page name and what it is
 			Glass.floating(g, SIDE + GAP, 0, W, HEADER + 8, 1f);
-			g.text(ui, Component.literal(page).withStyle(ChatFormatting.BOLD), SIDE + GAP + 12, 7, Glass.TEXT, true);
+			Component pageName = Component.literal(page).withStyle(ChatFormatting.BOLD);
+			g.text(ui, pageName, SIDE + GAP + 12, 7, Glass.TEXT, true);
+			credits(g, ui, SIDE + GAP + 18 + ui.width(pageName), 7);
 			g.text(ui, Component.literal(subtitle), SIDE + GAP + 12, 19, Glass.TEXT_DIM, true);
 			// content panel
 			Glass.floating(g, SIDE + GAP, HEADER + 8 + GAP, W, H, 1f);
@@ -76,12 +80,36 @@ public final class DemonFrame {
 			g.fill(1, HEADER, W - 1, HEADER + 1, Glass.argb(0.55f, accent));
 			Component title = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
 			g.text(ui, title, 12, 10, Glass.accent(), true);
-			g.text(ui, Component.literal("› " + page), 18 + ui.width(title), 10, Glass.TEXT_DIM, true);
+			int vx = 16 + ui.width(title);
+			g.text(ui, Component.literal(version()), vx, 10, Glass.TEXT_DIM, true);
+			int px = vx + ui.width(version()) + 8;
+			Component pageText = Component.literal("› " + page);
+			g.text(ui, pageText, px, 10, Glass.TEXT_DIM, true);
+			credits(g, ui, px + ui.width(pageText) + 8, 10);
 			closeButton(g, ui, canvas, mx, my, W - 24, 7, close);
 			// sidebar in its own soft box
 			Glass.round(g, 6, HEADER + 7, SIDE, H - 7, Glass.argb(0.035f, 0xFFFFFF));
 			sidebar(g, ui, canvas, mx, my, items, activeKey, 6, HEADER + 11, SIDE, H - 11, false);
 		}
+	}
+
+	private static @org.jspecify.annotations.Nullable String version;
+
+	/** "v46" from the mod version (…+demon.46). */
+	static String version() {
+		if (version == null) {
+			String v = de.hysky.skyblocker.SkyblockerMod.VERSION;
+			int i = v.lastIndexOf("demon.");
+			version = i >= 0 ? "v" + v.substring(i + 6) : v;
+		}
+		return version;
+	}
+
+	/** Small credits line, cut short before the search box. */
+	private static void credits(GuiGraphicsExtractor g, Font ui, int x, int y) {
+		int max = searchBox()[0] - 10 - x;
+		if (max < 30) return;
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, "by Grundsteuer · based on Skyblocker", max)), x, y, 0xFF6E7380, true);
 	}
 
 	private static void closeButton(GuiGraphicsExtractor g, Font ui, DemonCanvas canvas, int mx, int my, int x, int y, Runnable close) {
