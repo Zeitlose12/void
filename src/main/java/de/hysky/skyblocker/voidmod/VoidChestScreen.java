@@ -568,7 +568,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		String low = raw.toLowerCase(Locale.ENGLISH);
 		String head;
 		String sub;
-		if (low.contains("co-op auction house")) {
+		if (kind.equals("Recipe")) {
+			// Hypixel's '"STARRED_TERMINATOR" Recipes': the item's real name instead of its id
+			head = "Recipes";
+			sub = DemonSupercraft.lastName().isEmpty() ? raw : DemonSupercraft.lastName() + " · pick one";
+		} else if (low.contains("co-op auction house")) {
 			head = "Co-op Auction House";
 			sub = "";
 		} else if (low.contains("auction") || kind.equals("Auction") && !low.contains("bazaar")) {

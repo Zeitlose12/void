@@ -15,6 +15,9 @@ import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
  */
 public final class DemonSupercraft {
 	private static @Nullable String expected;
+	/** The item's id ("starred_terminator"): Hypixel's recipe list is titled with it. */
+	private static String expectedId = "";
+	private static String lastName = "";
 	private static long expectedAt;
 	/** Set when you clicked an ingredient or "Back" in Demon's recipe window: Hypixel's next menu keeps the look. */
 	private static long continueAt;
@@ -26,6 +29,8 @@ public final class DemonSupercraft {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || skyblockId.isBlank()) return;
 		expected = itemName.toLowerCase(Locale.ENGLISH).trim();
+		expectedId = skyblockId.toLowerCase(Locale.ENGLISH).trim();
+		lastName = itemName.replaceAll("§.", "").trim();
 		expectedAt = System.currentTimeMillis();
 		// Skyblocker's message queue keeps the usual cooldown between commands
 		MessageScheduler.INSTANCE.sendMessageAfterCooldown("/recipe " + skyblockId, true);
@@ -61,9 +66,15 @@ public final class DemonSupercraft {
 		if (!m.matches()) return false;
 		String t = clean(m.group(1));
 		String e = clean(expected);
-		if (t.isEmpty() || !(t.equals(e) || t.startsWith(e) || e.startsWith(t))) return false;
+		boolean byId = m.group(1).trim().equals(expectedId);
+		if (!byId && (t.isEmpty() || !(t.equals(e) || t.startsWith(e) || e.startsWith(t)))) return false;
 		expected = null;
 		return true;
+	}
+
+	/** Name of the item you opened Quick Supercraft for (for the window title). */
+	public static String lastName() {
+		return lastName;
 	}
 
 	/** A recipe picked in the list: the next menu is that recipe. */
