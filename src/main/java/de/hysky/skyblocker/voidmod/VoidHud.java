@@ -276,6 +276,8 @@ public final class VoidHud {
 		return true;
 	}
 
+	private static boolean moreBelow;
+
 	private static int listTop(int oy) {
 		return oy + 36 + 11 + 18 + 18;
 	}
