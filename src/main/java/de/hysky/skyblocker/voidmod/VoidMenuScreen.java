@@ -410,6 +410,52 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
+	/** RNG Meter card under the Gummy card on the Slayers page. */
+	private int rngCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		VoidSettings.Data d = VoidSettings.get();
+		int h = 22 + 3 * 18 + 22;
+		int pink = 0xFF55FF;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, pink);
+		g.text(this.ui, Component.literal("RNG Meter").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, pink), true);
+		g.text(this.ui, Component.literal("Demon"), r - 8 - this.ui.width("Demon"), y + 7, Glass.TEXT_DIM, true);
+		int ry = y + 22;
+		if (ry + 14 > top && ry < bottom) {
+			boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
+			if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
+			g.text(this.ui, Component.literal("Show RNG Meter (tier III and up)"), x + 10, ry + 4, Glass.TEXT, true);
+			Glass.toggle(g, r - 30, ry + 3, d.rngMeter, 1f);
+			canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> gummySet(() -> d.rngMeter = !d.rngMeter));
+		}
+		ry += 18;
+		if (ry + 14 > top && ry < bottom) {
+			choiceRow(g, mx, my, x + 4, r - 4, ry, "When", new String[][] {{"SLAYER", "While slaying"}, {"ALWAYS", "Always"}},
+					d.rngAlways ? "ALWAYS" : "SLAYER", v -> gummySet(() -> d.rngAlways = v.equals("ALWAYS")));
+		}
+		ry += 18;
+		if (ry + 14 > top && ry < bottom) {
+			g.text(this.ui, Component.literal(d.rngAlways ? "Stays after a boss (only for \"While slaying\")" : "Stays after a boss"), x + 10, ry + 4,
+					d.rngAlways ? Glass.TEXT_DIM : Glass.TEXT, true);
+			number(g, mx, my, d.rngLinger >= 60 ? d.rngLinger / 60 + " min" : d.rngLinger + " s", r - 8, ry,
+					() -> gummySet(() -> d.rngLinger = d.rngLinger <= 60 ? Math.max(30, d.rngLinger - 30) : d.rngLinger - 60),
+					() -> gummySet(() -> d.rngLinger = d.rngLinger < 60 ? d.rngLinger + 30 : Math.min(600, d.rngLinger + 60)));
+		}
+		int ly = ry + 20;
+		if (ly + 12 > top && ly < bottom) {
+			String label = "RNG Meter widget: ";
+			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
+			int lx = x + 10 + this.ui.width(label);
+			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
+				Location here = Utils.getLocation();
+				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+			});
+		}
+		return y + h + 8;
+	}
+
 	private static void gummySet(Runnable change) {
 		change.run();
 		VoidSettings.save();
@@ -469,6 +515,7 @@ public class VoidMenuScreen extends Screen {
 		int y = top - mainScroll;
 		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Slayer")) {
 			y = gummyCard(g, mx, my, x, r, y, top, bottom);
+			y = rngCard(g, mx, my, x, r, y, top, bottom);
 		}
 		String lastCat = null;
 		Card tooltipCard = null;

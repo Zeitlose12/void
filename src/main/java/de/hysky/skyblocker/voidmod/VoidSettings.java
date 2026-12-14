@@ -72,6 +72,12 @@ public final class VoidSettings {
 		public boolean gummyBlazeOnly = false;
 		/** Red flash at the screen edges with the warning. */
 		public boolean gummyEdge = true;
+		/** Slayer RNG Meter on the HUD (the widget still has to be placed once in Edit HUD). */
+		public boolean rngMeter = true;
+		/** Always show it (last slayer when no quest), or only while slaying. */
+		public boolean rngAlways = false;
+		/** How long it stays after a boss, waiting for the next quest (seconds). */
+		public int rngLinger = 120;
 		/** How long the warning stays (seconds) and how big it is (1 = normal). */
 		public float gummySeconds = 6f;
 		public float gummyScale = 1f;

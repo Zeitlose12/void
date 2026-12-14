@@ -61,7 +61,13 @@ public final class DemonRngMeter {
 	private static final class Data {
 		String account = "";
 		Map<String, Meter> meters = new HashMap<>();
+		/** The last slayer of tier III or higher you did (for "Always" and the time after a boss). */
+		String shownType = "";
+		int shownTier = -1;
 	}
+
+	/** When a tier III+ quest was last running (the widget stays a while after the boss). */
+	private static long activeAt;
 
 	private static Data data = new Data();
 	/** The slayer you last did a quest for (the quest is already over when the chat line comes). */
@@ -198,17 +204,43 @@ public final class DemonRngMeter {
 	}
 
 	private static @Nullable Shown compute() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (!d.rngMeter) return null;
 		SlayerManager.SlayerQuest q = SlayerManager.getSlayerQuest();
-		if (q == null || !SlayerManager.isInSlayerQuest() || q.slayerTier.ordinal() < 2) return null;
-		Meter m = data.meters.get(q.slayerType.name());
-		int tier = q.slayerTier.ordinal();
-		String head = q.slayerType.bossName + " T" + (tier + 1);
-		if (m == null || m.item.equals("?")) return new Shown(q.slayerType, head, "Open Maddox's RNG Meter once", null, null, -1, 0xFFFF55);
-		if (System.currentTimeMillis() - m.droppedAt < DROPPED_MS) return new Shown(q.slayerType, head, "RNG item dropped! Meter reset", null, null, -1, 0x55FF55);
-		if (m.item.isEmpty()) return new Shown(q.slayerType, head, "No RNG drop selected", null, null, -1, 0xFF5555);
-		if (m.goal <= 0 || m.stored < 0) return new Shown(q.slayerType, head, m.item, "Open Maddox's RNG Meter once", null, -1, 0xFFAA00);
+		SlayerType type;
+		int tier;
+		if (q != null && SlayerManager.isInSlayerQuest() && q.slayerTier.ordinal() >= 2) {
+			type = q.slayerType;
+			tier = q.slayerTier.ordinal();
+			activeAt = System.currentTimeMillis();
+			if (!type.name().equals(data.shownType) || tier != data.shownTier) {
+				data.shownType = type.name();
+				data.shownTier = tier;
+				save();
+			}
+		} else {
+			// between two bosses (or always): keep showing the last slayer
+			boolean recent = System.currentTimeMillis() - activeAt < Math.max(30, d.rngLinger) * 1000L;
+			if (!d.rngAlways && !recent || data.shownType == null || data.shownType.isEmpty()) return null;
+			try {
+				type = SlayerType.valueOf(data.shownType);
+			} catch (IllegalArgumentException _) {
+				return null;
+			}
+			tier = data.shownTier;
+		}
+		Meter m = data.meters.get(type.name());
+		String head = type.bossName + " T" + (tier + 1);
+		return build(type, tier, head, m);
+	}
+
+	private static Shown build(SlayerType slayer, int tier, String head, @Nullable Meter m) {
+		if (m == null || m.item.equals("?")) return new Shown(slayer, head, "Open Maddox's RNG Meter once", null, null, -1, 0xFFFF55);
+		if (System.currentTimeMillis() - m.droppedAt < DROPPED_MS) return new Shown(slayer, head, "RNG item dropped! Meter reset", null, null, -1, 0x55FF55);
+		if (m.item.isEmpty()) return new Shown(slayer, head, "No RNG drop selected", null, null, -1, 0xFF5555);
+		if (m.goal <= 0 || m.stored < 0) return new Shown(slayer, head, m.item, "Open Maddox's RNG Meter once", null, -1, 0xFFAA00);
 		float pct = Math.min(100f, m.stored * 100f / m.goal);
-		long gain = m.gain > 0 && m.gainTier == tier ? m.gain : base(q.slayerType, tier);
+		long gain = m.gain > 0 && m.gainTier == tier ? m.gain : base(slayer, tier);
 		boolean estimated = !(m.gain > 0 && m.gainTier == tier);
 		String bosses;
 		if (m.stored >= m.goal) {
@@ -220,7 +252,7 @@ public final class DemonRngMeter {
 			bosses = "kill 2 bosses to learn XP";
 		}
 		String progress = String.format(Locale.ROOT, "%s / %s XP · %.0f%%", shortNumber(m.stored), shortNumber(m.goal), Math.floor(pct));
-		return new Shown(q.slayerType, head, m.item, progress, bosses, pct, 0xFFAA00);
+		return new Shown(slayer, head, m.item, progress, bosses, pct, 0xFFAA00);
 	}
 
 	/** One HUD state: headline, item (or message), progress line and percent (-1 = no bar). */
@@ -284,7 +316,11 @@ public final class DemonRngMeter {
 		if (mc.getUser() == null || mc.getUser().getProfileId() == null) return;
 		String me = mc.getUser().getProfileId().toString();
 		if (me.equals(data.account)) return;
-		if (!data.account.isEmpty()) data.meters.clear();
+		if (!data.account.isEmpty()) {
+			data.meters.clear();
+			data.shownType = "";
+			data.shownTier = -1;
+		}
 		data.account = me;
 		save();
 	}
