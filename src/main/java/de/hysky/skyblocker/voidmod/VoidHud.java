@@ -52,9 +52,11 @@ public final class VoidHud {
 		});
 		ScreenEvents.AFTER_INIT.register((_, screen, _, height) -> {
 			if (!(screen instanceof WidgetsConfigurationScreen editor)) return;
+			islandList = false;
 			ScreenEvents.afterExtract(screen).register((_, g, mouseX, mouseY, _) -> drawPanel(g, editor, height, mouseX, mouseY));
 			ScreenMouseEvents.allowMouseClick(screen).register((_, event) -> !clickPanel(editor, height, event.x(), event.y(), event.button()));
 			ScreenMouseEvents.allowMouseScroll(screen).register((_, mouseX, mouseY, _, scrollY) -> {
+				if (islandList) return false;
 				if (!overPanel(editor, height, mouseX, mouseY)) return true;
 				scroll = Math.max(0, scroll + (scrollY < 0 ? 1 : -1));
 				return false;
@@ -199,7 +201,7 @@ public final class VoidHud {
 			Glass.toggle(g, x1 - 26, ry + 2, editor.voidIsShown(w), dim ? 0.6f : 1f);
 		}
 		if (moreBelow) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10 - (tabLayer ? 18 : 0), Glass.TEXT_DIM);
-		if (tabLayer && islandList) drawIslands(g, font, editor, x1 + 4, oy, height, mx, my);
+		if (tabLayer && islandList) drawIslands(g, font, editor, mx, my);
 	}
 
 	private static final int COLLAPSED_W = 20;
@@ -222,43 +224,49 @@ public final class VoidHud {
 		return all;
 	}
 
-	private static final int ISLAND_COL_W = 118;
-	private static final int ISLAND_ROW_H = 11;
+	private static final int ISLAND_COLS = 3;
+	private static final int ISLAND_COL_W = 112;
+	private static final int ISLAND_ROW_H = 14;
+	/** Where the island picker was drawn (clicks use the same place). */
+	private static int islX;
+	private static int islY;
+	private static int islRows;
 
-	private static int islandRows(int count) {
-		return (count + 1) / 2;
-	}
-
-	private static void drawIslands(GuiGraphicsExtractor g, Font font, WidgetsConfigurationScreen editor, int x, int y, int height, int mx, int my) {
+	/** The island picker: a dark window in the middle of the screen, everything behind it dimmed and not clickable. */
+	private static void drawIslands(GuiGraphicsExtractor g, Font font, WidgetsConfigurationScreen editor, int mx, int my) {
 		List<Location> all = islands();
-		int rows = islandRows(all.size());
-		int w = ISLAND_COL_W * 2 + 8;
-		int h = rows * ISLAND_ROW_H + 8;
-		Glass.panel(g, x, y, x + w, y + h, 1f);
+		islRows = (all.size() + ISLAND_COLS - 1) / ISLAND_COLS;
+		int w = ISLAND_COLS * ISLAND_COL_W + 16;
+		int h = islRows * ISLAND_ROW_H + 34;
+		islX = (g.guiWidth() - w) / 2;
+		islY = Math.max(4, (g.guiHeight() - h) / 2);
+		g.nextStratum();
+		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0xB0000000);
+		Glass.round(g, islX, islY, islX + w, islY + h, 0xF2101218);
+		Glass.rimColor(g, islX, islY, islX + w, islY + h, 0.7f, Glass.tabColor());
+		g.text(font, Component.literal("Tab list for which island?").withStyle(ChatFormatting.BOLD), islX + 10, islY + 9, Glass.TEXT, false);
+		String hint = "Click outside = cancel";
+		g.text(font, Component.literal(hint), islX + w - 10 - font.width(hint), islY + 9, Glass.TEXT_DIM, false);
 		for (int i = 0; i < all.size(); i++) {
 			Location loc = all.get(i);
-			int cx = x + 4 + (i / rows) * ISLAND_COL_W;
-			int cy = y + 4 + (i % rows) * ISLAND_ROW_H;
+			int cx = islX + 8 + (i / islRows) * ISLAND_COL_W;
+			int cy = islY + 26 + (i % islRows) * ISLAND_ROW_H;
 			boolean cur = loc == editor.getCurrentLocation();
-			boolean h2 = mx >= cx && mx < cx + ISLAND_COL_W && my >= cy && my < cy + ISLAND_ROW_H;
-			if (cur || h2) g.fill(cx, cy, cx + ISLAND_COL_W - 2, cy + ISLAND_ROW_H, Glass.argb(cur ? 0.28f : 0.10f, cur ? Glass.tabColor() : 0xFFFFFF));
+			boolean hov = mx >= cx && mx < cx + ISLAND_COL_W - 4 && my >= cy && my < cy + ISLAND_ROW_H - 1;
+			if (cur || hov) Glass.round(g, cx, cy, cx + ISLAND_COL_W - 4, cy + ISLAND_ROW_H - 1, Glass.argb(cur ? 0.34f : 0.14f, cur ? Glass.tabColor() : 0xFFFFFF));
 			String name = loc.toString();
-			while (name.length() > 3 && font.width(name) > ISLAND_COL_W - 8) name = name.substring(0, name.length() - 2) + "…";
-			g.text(font, Component.literal(name), cx + 3, cy + 2, cur ? Glass.TEXT : 0xFFB8BDC8, false);
+			while (name.length() > 3 && font.width(name) > ISLAND_COL_W - 14) name = name.substring(0, name.length() - 2) + "…";
+			g.text(font, Component.literal(name), cx + 5, cy + 3, cur || hov ? Glass.TEXT : 0xFFB8BDC8, false);
 		}
 	}
 
-	/** A click in the island list: switch the editor to that island (the HUD is copied over first). */
+	/** Any click while the picker is open: pick an island, or close it. Nothing behind it gets the click. */
 	private static boolean clickIslands(WidgetsConfigurationScreen editor, double mx, double my) {
-		int x = 4 + PANEL_W + 4;
-		int y = top() + 22 + 20;
 		List<Location> all = islands();
-		int rows = islandRows(all.size());
-		if (mx < x || mx >= x + ISLAND_COL_W * 2 + 8 || my < y || my >= y + rows * ISLAND_ROW_H + 8) return false;
-		int col = (int) ((mx - x - 4) / ISLAND_COL_W);
-		int row = (int) ((my - y - 4) / ISLAND_ROW_H);
-		int i = col * rows + row;
-		if (row >= 0 && row < rows && col >= 0 && col < 2 && i < all.size()) {
+		int col = (int) Math.floor((mx - islX - 8) / ISLAND_COL_W);
+		int row = (int) Math.floor((my - islY - 26) / ISLAND_ROW_H);
+		int i = col * islRows + row;
+		if (col >= 0 && col < ISLAND_COLS && row >= 0 && row < islRows && i < all.size()) {
 			Location old = editor.getCurrentLocation();
 			editor.setCurrentScreenLayer(editor.voidLayer());
 			sync(old);
@@ -267,7 +275,6 @@ public final class VoidHud {
 		islandList = false;
 		return true;
 	}
-	private static boolean moreBelow;
 
 	private static int listTop(int oy) {
 		return oy + 36 + 11 + 18 + 18;
@@ -313,12 +320,11 @@ public final class VoidHud {
 
 	/** True when the click was on the panel (then the editor doesn't get it). */
 	private static boolean clickPanel(WidgetsConfigurationScreen editor, int height, double mx, double my, int button) {
-		if (islandList && button == 0 && !collapsed && !editor.voidSidePanelLeft() && editor.voidLayer() == WidgetManager.ScreenLayer.MAIN_TAB) {
-			if (clickIslands(editor, mx, my)) return true;
-			if (!overPanel(editor, height, mx, my)) {
-				islandList = false;
-				return true;
-			}
+		if (islandList) {
+			// the picker is open: nothing behind it can be clicked
+			if (button == 0) return clickIslands(editor, mx, my);
+			islandList = false;
+			return true;
 		}
 		if (!overPanel(editor, height, mx, my) || button != 0) return false;
 		VoidSettings.Data d = VoidSettings.get();
