@@ -77,7 +77,16 @@ public class CrystalsHudWidget extends HudWidget {
 		//get if the player is in the crystals
 		float scale = SkyblockerConfigManager.get().mining.crystalsHud.mapScaling;
 		w = h = (int) (62 * scale);
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			// Demon: glass frame with a title around the map
+			w += 2 * DEMON_PAD;
+			h += DEMON_HEAD + DEMON_PAD;
+		}
 	}
+
+	private static final int DEMON_PAD = 4;
+	private static final int DEMON_HEAD = 13;
+	private static final Component DEMON_TITLE = Component.literal("Crystal Hollows");
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, float delta) {
@@ -87,8 +96,18 @@ public class CrystalsHudWidget extends HudWidget {
 		//and set position and scale
 		Matrix3x2fStack matrices = graphics.pose();
 		matrices.pushMatrix();
-		matrices.scale(scale, scale);
 		w = h = (int) (62 * scale);
+		boolean demon = de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED;
+		if (demon) {
+			int mapPx = w;
+			w += 2 * DEMON_PAD;
+			h += DEMON_HEAD + DEMON_PAD;
+			de.hysky.skyblocker.voidmod.VoidHudStyle.frame(graphics, w, h, DEMON_TITLE, 0x5DCAA5, true, 0.75f, true);
+			matrices.translate(DEMON_PAD, DEMON_HEAD);
+			// soft rim around the map
+			de.hysky.skyblocker.voidmod.Glass.rim(graphics, -1, -1, mapPx + 1, mapPx + 1, 0.22f);
+		}
+		matrices.scale(scale, scale);
 
 		//draw map texture
 		graphics.blit(RenderPipelines.GUI_TEXTURED, MAP_TEXTURE, 0, 0, 0, 0, 62, 62, 62, 62);
@@ -106,7 +125,18 @@ public class CrystalsHudWidget extends HudWidget {
 				}
 
 				//fill square of size locationSize around the coordinates of the location
-				graphics.fill(renderPos.x() - locationSize / 2, renderPos.y() - locationSize / 2, renderPos.x() + locationSize / 2, renderPos.y() + locationSize / 2, category.getColor());
+				if (demon) {
+					// Demon: round dot with a dark outline
+					int r = Math.max(1, locationSize / 2);
+					int px = renderPos.x();
+					int py = renderPos.y();
+					graphics.fill(px - r, py - r - 1, px + r, py + r + 1, 0xAA000000);
+					graphics.fill(px - r - 1, py - r, px + r + 1, py + r, 0xAA000000);
+					graphics.fill(px - r + 1, py - r, px + r - 1, py + r, 0xFF000000 | category.getColor());
+					graphics.fill(px - r, py - r + 1, px + r, py + r - 1, 0xFF000000 | category.getColor());
+				} else {
+					graphics.fill(renderPos.x() - locationSize / 2, renderPos.y() - locationSize / 2, renderPos.x() + locationSize / 2, renderPos.y() + locationSize / 2, category.getColor());
+				}
 			}
 		}
 

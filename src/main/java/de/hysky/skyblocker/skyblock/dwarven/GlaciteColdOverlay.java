@@ -82,7 +82,31 @@ public class GlaciteColdOverlay {
 
 	public static void extract(GuiGraphicsExtractor graphics) {
 		if (Utils.isInDwarvenMines() && SkyblockerConfigManager.get().mining.glacite.coldOverlay) {
-			extractOverlay(graphics, POWDER_SNOW_OUTLINE, cold / 100f);
+			if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+				// Demon: a soft frost glow at the screen edges instead of the powder snow texture
+				frost(graphics, cold / 100f);
+			} else {
+				extractOverlay(graphics, POWDER_SNOW_OUTLINE, cold / 100f);
+			}
+		}
+	}
+
+	/** Demon: the current cold (0-100), for the Cold widget. */
+	public static int cold() {
+		return cold;
+	}
+
+	private static void frost(GuiGraphicsExtractor g, float strength) {
+		if (strength <= 0.01f) return;
+		int sw = g.guiWidth();
+		int sh = g.guiHeight();
+		for (int i = 0; i < 14; i++) {
+			int c = de.hysky.skyblocker.voidmod.Glass.argb(0.38f * strength * (1f - i / 14f), 0xBFE6FF);
+			int th = 3;
+			g.fill(0, i * th, sw, i * th + th, c);
+			g.fill(0, sh - i * th - th, sw, sh - i * th, c);
+			g.fill(i * th, (i + 1) * th, i * th + th, sh - (i + 1) * th, c);
+			g.fill(sw - i * th - th, (i + 1) * th, sw - i * th, sh - (i + 1) * th, c);
 		}
 	}
 }

@@ -847,6 +847,7 @@ public class VoidMenuScreen extends Screen {
 	}
 
 	private static final String[][] STYLES = {{"GLASS", "Glass Sidebar"}, {"FLOATING", "Floating Panels"}};
+	private static final String[][] BAR_STYLES = {{"DEMON", "Demon"}, {"SKYBLOCKER", "Skyblocker"}};
 	private static final String[][] SHOP_STYLES = {{"MENU", "Like menu"}, {"GLASS", "Glass Sidebar"}, {"FLOATING", "Floating Panels"}};
 
 	/** A row of choices like [Glass Sidebar | Floating Panels]; returns the new y. */
@@ -889,6 +890,7 @@ public class VoidMenuScreen extends Screen {
 		y += 12;
 		y = choiceRow(g, mx, my, l, r, y, "Menu style", STYLES, d.menuStyle, v -> d.menuStyle = v);
 		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Status bars (health, mana …)", BAR_STYLES, d.barStyle, v -> d.barStyle = v);
 		g.text(this.ui, Component.literal("Accent colour"), l + 6, y + 4, Glass.TEXT, true);
 		int ax = r - 6 - Glass.ACCENTS.length * 18;
 		for (String a : Glass.ACCENTS) {

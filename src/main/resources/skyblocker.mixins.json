@@ -89,7 +89,8 @@
 		"discordipc.ConnectionMixin",
 		"jgit.SystemReaderMixin",
 		"jgit.UrlConfigMixin",
-		"VoidTitleScreenMixin"
+		"VoidTitleScreenMixin",
+		"DemonButtonSkinMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

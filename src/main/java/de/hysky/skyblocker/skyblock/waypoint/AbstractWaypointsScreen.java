@@ -36,7 +36,18 @@ import de.hysky.skyblocker.utils.render.gui.DropdownWidget;
 import de.hysky.skyblocker.utils.waypoint.NamedWaypoint;
 import de.hysky.skyblocker.utils.waypoint.WaypointGroup;
 
-public abstract class AbstractWaypointsScreen<T extends Screen> extends Screen {
+public abstract class AbstractWaypointsScreen<T extends Screen> extends Screen implements de.hysky.skyblocker.voidmod.DemonSkin {
+	/** Demon: dark backdrop and a glass panel instead of Minecraft's menu background. */
+	@Override
+	public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			super.extractBackground(graphics, mouseX, mouseY, a);
+			return;
+		}
+		int half = Math.min(this.width / 2 - 6, 220);
+		de.hysky.skyblocker.voidmod.DemonSkin.backdrop(this, graphics, this.width / 2 - half, 4, this.width / 2 + half, this.height - 4);
+	}
+
 	protected final T parent;
 	protected final Multimap<Location, WaypointGroup> waypoints;
 	protected Location island;

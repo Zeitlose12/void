@@ -145,7 +145,12 @@ public class StatusBar implements LayoutElement, Renderable, GuiEventListener, N
 
 		int barWidth = iconPosition.equals(IconPosition.OFF) ? renderWidth : renderWidth - ICON_SIZE - 1;
 		int barX = iconPosition.equals(IconPosition.LEFT) ? renderX + ICON_SIZE + 1 : renderX;
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BAR_BACK, barX, renderY + 1, barWidth, 7, transparency);
+		if (de.hysky.skyblocker.voidmod.DemonBars.active()) {
+			// Demon: rounded glass track instead of Skyblocker's sprite (switch in /demon → Settings)
+			de.hysky.skyblocker.voidmod.DemonBars.track(graphics, barX, renderY + 1, barWidth, inMouse);
+		} else {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BAR_BACK, barX, renderY + 1, barWidth, 7, transparency);
+		}
 		extractBarFill(graphics, barX, barWidth);
 		//context.drawText(MinecraftClient.getInstance().textRenderer, gridX + " " + gridY + " s:" + size , x, y-9, Colors.WHITE, true);
 	}
@@ -166,6 +171,10 @@ public class StatusBar implements LayoutElement, Renderable, GuiEventListener, N
 			case FROM_MIDDLE -> barX + (barWidth - fillWidth) / 2;
 		};
 
+		if (de.hysky.skyblocker.voidmod.DemonBars.active()) {
+			de.hysky.skyblocker.voidmod.DemonBars.fill(graphics, x, renderY + 2, fillWidth, argb);
+			return;
+		}
 		GuiHelper.nineSliceColored(graphics, BAR_FILL, x, renderY + 2, fillWidth, 5, argb);
 	}
 

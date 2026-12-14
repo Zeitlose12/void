@@ -11,7 +11,18 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-public class SpeedPresetsScreen extends Screen {
+public class SpeedPresetsScreen extends Screen implements de.hysky.skyblocker.voidmod.DemonSkin {
+	/** Demon: dark backdrop and a glass panel instead of Minecraft's menu background. */
+	@Override
+	public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			super.extractBackground(graphics, mouseX, mouseY, a);
+			return;
+		}
+		int half = Math.min(this.width / 2 - 6, 220);
+		de.hysky.skyblocker.voidmod.DemonSkin.backdrop(this, graphics, this.width / 2 - half, 4, this.width / 2 + half, this.height - 4);
+	}
+
 	protected final Screen parent;
 
 	protected @Nullable HeaderAndFooterLayout layout;
