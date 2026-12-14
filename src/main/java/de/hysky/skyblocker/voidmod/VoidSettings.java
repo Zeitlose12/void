@@ -76,6 +76,8 @@ public final class VoidSettings {
 		public float bossScale = 1f;
 		/** Demon 57: the features that came back got their default once. */
 		public boolean featuresBack57 = false;
+		/** Demon 67: the storage overlay was switched on once. */
+		public boolean storageBack67 = false;
 		/** Dungeon map and party finder: "DEMON" (glass) or "SKYBLOCKER". */
 		public String mapStyle = "DEMON";
 		public String partyFinderStyle = "DEMON";

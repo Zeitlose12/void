@@ -22,7 +22,6 @@ public final class VoidHidden {
 			"skyblocker.config.general.updateNotifications",
 			"skyblocker.config.general.acceptReparty",
 			"skyblocker.config.uiAndVisuals.teleportOverlay",
-			"skyblocker.config.uiAndVisuals.storageOverlay",
 			"skyblocker.config.uiAndVisuals.radialMenu",
 			"skyblocker.config.uiAndVisuals.bazaarQuickQuantities",
 			"skyblocker.config.uiAndVisuals.backpackPreviewWithoutShift",
@@ -145,6 +144,17 @@ public final class VoidHidden {
 		return all;
 	}
 
+	/** Demon 67: Skyblocker's storage overlay is back and switched on once (Grundsteuer wants it); after that it's your switch. */
+	private static boolean storageBack67() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (d.storageBack67) return false;
+		d.storageBack67 = true;
+		VoidSettings.save();
+		if (SkyblockerConfigManager.get().uiAndVisuals.storageOverlay.enabled) return false;
+		SkyblockerConfigManager.get().uiAndVisuals.storageOverlay.enabled = true;
+		return true;
+	}
+
 	private static boolean startsWithAny(String key) {
 		for (String k : BACK_IN_57) {
 			if (key.startsWith(k)) return true;
@@ -183,6 +193,7 @@ public final class VoidHidden {
 				}
 			}
 			changed |= backIn57();
+			changed |= storageBack67();
 			if (changed) SkyblockerConfigManager.voidSave();
 		} catch (Exception e) {
 			com.mojang.logging.LogUtils.getLogger().warn("[Demon] Could not switch off hidden features", e);

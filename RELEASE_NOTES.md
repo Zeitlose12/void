@@ -19,5 +19,6 @@
 - **Demon 64:** Slayer RNG Meter counts exactly (T3 100, T4 500, T5 1,500 XP – no "~"), reads Hypixel's meter line before other mods can hide it, and still counts a boss if that line doesn't come
 - **Demon 65:** Edit HUD – the HUD is the same on every island, the Tab list is set per island (island picker at the top, "Copy to all islands"); bigger fold button
 - **Demon 66:** the island picker is a dark window in the middle, everything behind it dimmed and not clickable
+- **Demon 67:** Skyblocker's **storage overlay** is back – all backpacks and Ender Chest pages on one screen, with search (`/demon` → UI & Visuals → Storage Overlay)
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
