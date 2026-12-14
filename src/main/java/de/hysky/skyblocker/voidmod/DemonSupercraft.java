@@ -31,6 +31,12 @@ public final class DemonSupercraft {
 		MessageScheduler.INSTANCE.sendMessageAfterCooldown("/recipe " + skyblockId, true);
 	}
 
+	/** "(1/2) Terminator Recipe" → "terminator": page numbers, the word recipe and symbols left out. */
+	private static String clean(String title) {
+		return title.toLowerCase(Locale.ENGLISH).replaceAll("\\(\\d+/\\d+\\)", "").replace("recipe", "").replaceAll("[^a-z0-9' ]", "").trim()
+				.replaceAll(" +", " ");
+	}
+
 	/** Called right before a click in Demon's recipe window that makes Hypixel open another menu. */
 	public static void continueNext() {
 		continueAt = System.currentTimeMillis();
@@ -53,7 +59,10 @@ public final class DemonSupercraft {
 		}
 		continueAt = 0;
 		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
-		if (!titleLowercase.trim().equals(expected)) return false;
+		String t = clean(titleLowercase);
+		String e = clean(expected);
+		// items with more than one recipe (e.g. the Terminator) get "(1/2) Terminator" or "Terminator Recipe"
+		if (t.isEmpty() || !(t.equals(e) || t.startsWith(e))) return false;
 		expected = null;
 		return true;
 	}

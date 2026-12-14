@@ -25,6 +25,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -65,8 +66,8 @@ public final class VoidTitle {
 		}
 		if (top == Integer.MAX_VALUE) top = height / 4 + 48;
 		JoinButton join = new JoinButton(width / 2 - 100, top - 24, _ -> {
-			ServerData data = new ServerData("Hypixel", "mc.hypixel.net", ServerData.Type.OTHER);
-			ConnectScreen.startConnecting(screen, client, ServerAddress.parseString("mc.hypixel.net"), data, false, null);
+			ServerData data = hypixelEntry(client);
+			ConnectScreen.startConnecting(screen, client, ServerAddress.parseString(data.ip), data, false, null);
 		});
 		Screens.getWidgets(screen).add(join);
 		joinButton = join;
@@ -74,6 +75,31 @@ public final class VoidTitle {
 
 		skinScreen = null;
 		tryAddSkin(client, screen);
+	}
+
+	/**
+	 * Hypixel from your server list (also a hidden entry, like Minecraft keeps one for direct connect), so the
+	 * resource pack answer and rules you accepted once are remembered and you aren't asked on every join. If you
+	 * don't have Hypixel yet, a hidden entry is made once: Minecraft asks the first time, then never again.
+	 */
+	private static ServerData hypixelEntry(Minecraft client) {
+		try {
+			ServerList list = new ServerList(client);
+			list.load();
+			for (int i = 0; i < list.size(); i++) {
+				ServerData d = list.get(i);
+				String ip = d.ip.toLowerCase(java.util.Locale.ROOT).trim();
+				if (ip.equals("hypixel.net") || ip.endsWith(".hypixel.net") || ip.startsWith("hypixel.net:") || ip.contains(".hypixel.net:")) return d;
+			}
+			ServerData hidden = list.get("mc.hypixel.net");
+			if (hidden != null) return hidden;
+			ServerData d = new ServerData("Hypixel", "mc.hypixel.net", ServerData.Type.OTHER);
+			list.add(d, true);
+			list.save();
+			return d;
+		} catch (RuntimeException _) {
+			return new ServerData("Hypixel", "mc.hypixel.net", ServerData.Type.OTHER);
+		}
 	}
 
 	/** The title screen that already shows the skin. */
