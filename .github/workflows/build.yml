@@ -65,16 +65,28 @@ jobs:
           T="v${V/+/.}"
           echo "tag=$T" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/$T" >/dev/null; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Release notes
+        id: notes
+        if: steps.ver.outputs.publish == 'true'
+        run: |
+          # demon_channel in gradle.properties: Alpha / Beta / Release (Release = not marked as pre-release)
+          C=$(grep '^demon_channel' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          [ -z "$C" ] && C=Alpha
+          echo "channel=$C" >> "$GITHUB_OUTPUT"
+          if [ "$C" = "Release" ]; then echo "pre=false" >> "$GITHUB_OUTPUT"; else echo "pre=true" >> "$GITHUB_OUTPUT"; fi
+          {
+            echo "**Demon ${{ steps.clean.outputs.n }} · $C** for Minecraft 26.2 · a personal fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) ${{ steps.clean.outputs.base }} by Grundsteuer (LGPL-3.0)."
+            echo "Full credits to the Skyblocker team - not an official Skyblocker release. Built by GitHub Actions from this source code."
+            if [ -f RELEASE_NOTES.md ]; then echo; cat RELEASE_NOTES.md; fi
+          } > /tmp/release-body.md
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.publish == 'true'
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Demon ${{ steps.clean.outputs.n }}
-          prerelease: true
-          body: |
-            **Demon ${{ steps.clean.outputs.n }}** for Minecraft 26.2 · based on Skyblocker ${{ steps.clean.outputs.base }} (LGPL-3.0)
-            Built by GitHub Actions from this source code.
+          name: Demon ${{ steps.clean.outputs.n }} · ${{ steps.notes.outputs.channel }}
+          prerelease: ${{ steps.notes.outputs.pre }}
+          body_path: /tmp/release-body.md
           files: |
             build/libs/Demon-${{ steps.clean.outputs.n }}.jar
             build/libs/Demon-${{ steps.clean.outputs.n }}.jar.sha256
