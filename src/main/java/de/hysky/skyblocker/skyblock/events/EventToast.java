@@ -52,13 +52,24 @@ public class EventToast implements Toast {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, Font textRenderer, long startTime) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, width(), height());
+		extractToastBackground(graphics);
 
 		int y = (height() - getInnerContentsHeight())/2;
 		y = 2 + extractMessage(graphics, 30, y, CommonColors.WHITE);
 		extractTimer(graphics, 30, y);
 
 		graphics.fakeItem(icon.getStackOrThrow(), 8, height()/2 - 8);
+	}
+
+	/** Demon: glass card with a gold accent on the left instead of Skyblocker's notification sprite. */
+	protected void extractToastBackground(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, width(), height());
+			return;
+		}
+		de.hysky.skyblocker.voidmod.Glass.round(graphics, 0, 0, width(), height(), de.hysky.skyblocker.voidmod.Glass.argb(0.82f, 0x12141E));
+		de.hysky.skyblocker.voidmod.Glass.rim(graphics, 0, 0, width(), height(), 0.2f);
+		graphics.fill(0, 3, 2, height() - 3, 0xFFFAC775);
 	}
 
 	protected int extractMessage(GuiGraphicsExtractor graphics, int x, int y, int color) {

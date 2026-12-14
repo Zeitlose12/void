@@ -105,9 +105,40 @@ public class SkyblockCraftingTableScreen extends AbstractContainerScreen<Skybloc
 		super.extractBackground(graphics, mouseX, mouseY, a);
 		int i = this.leftPos;
 		int j = (this.height - this.imageHeight) / 2;
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			demonBackground(graphics, i, j);
+			return;
+		}
 		graphics.blit(RenderPipelines.GUI_TEXTURED, menu.mirrorverse ? MIRRORVERSE_TEXTURE.get() : TEXTURE.get(), i, j, 0, 0, this.imageWidth, this.imageHeight, 256, 256);
 		//4 px of margin to allow some space for custom resource packs that have size differences on the crafting table/inventory textures
 		if (TEXTURE.isUsingFallback() && !menu.mirrorverse) graphics.blit(RenderPipelines.GUI_TEXTURED, QUICK_CRAFT, i + 143, j - 3, 0, 0, 37, 90, 37, 90);
+	}
+
+	/** Demon: glass window with rounded slots instead of the crafting table texture. */
+	private void demonBackground(GuiGraphicsExtractor graphics, int i, int j) {
+		de.hysky.skyblocker.voidmod.Glass.floating(graphics, i, j, i + this.imageWidth, j + this.imageHeight, 1f);
+		for (Slot slot : menu.slots) {
+			if (!slot.isActive()) continue;
+			ItemStack stack = slot.getItem();
+			if (stack.is(Items.STAINED_GLASS_PANE.gray()) && stack.getSkyblockId().isEmpty()) continue;
+			int x = i + slot.x - 1;
+			int y = j + slot.y - 1;
+			boolean result = slot.index == 23;
+			de.hysky.skyblocker.voidmod.Glass.round(graphics, x, y, x + 18, y + 18,
+					result ? de.hysky.skyblocker.voidmod.Glass.argb(0.22f, de.hysky.skyblocker.voidmod.Glass.accentRgb()) : de.hysky.skyblocker.voidmod.Glass.argb(0.35f, 0x000000));
+			if (result) de.hysky.skyblocker.voidmod.Glass.rimColor(graphics, x, y, x + 18, y + 18, 0.8f, de.hysky.skyblocker.voidmod.Glass.accentRgb());
+		}
+	}
+
+	@Override
+	protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			super.extractLabels(graphics, mouseX, mouseY);
+			return;
+		}
+		// Demon: light text on the dark glass
+		graphics.text(this.font, this.title, this.titleLabelX, this.titleLabelY, de.hysky.skyblocker.voidmod.Glass.TEXT, false);
+		graphics.text(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, de.hysky.skyblocker.voidmod.Glass.TEXT_DIM, false);
 	}
 
 	@Override

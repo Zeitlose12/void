@@ -172,7 +172,24 @@ public class QuickNavButton extends AbstractWidget {
 		Identifier tabTexture = getTexture();
 
 		// Render the button texture, always with full alpha if it's not rendering in front
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabTexture, this.getX(), this.getY(), this.width, this.height, renderInFront ? ARGB.color(alpha, -1) : -1);
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			// Demon: glass tab, the open one in the accent colour
+			int x0 = this.getX() + 1;
+			int x1 = this.getX() + this.width - 1;
+			int y0 = this.getY() + (this.index < 7 ? 2 : 0);
+			int y1 = this.getY() + this.height - (this.index < 7 ? 0 : 2);
+			float a = renderInFront ? alpha / 255f : 1f;
+			boolean hover = this.isHovered();
+			de.hysky.skyblocker.voidmod.Glass.round(graphics, x0, y0, x1, y1, de.hysky.skyblocker.voidmod.Glass.argb(0.88f * a, 0x12141E));
+			if (renderInFront) {
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, x0, y0, x1, y1, de.hysky.skyblocker.voidmod.Glass.argb(0.26f * a, de.hysky.skyblocker.voidmod.Glass.accentRgb()));
+				de.hysky.skyblocker.voidmod.Glass.rimColor(graphics, x0, y0, x1, y1, 0.8f * a, de.hysky.skyblocker.voidmod.Glass.accentRgb());
+			} else {
+				de.hysky.skyblocker.voidmod.Glass.rim(graphics, x0, y0, x1, y1, hover ? 0.35f : 0.16f);
+			}
+		} else {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, tabTexture, this.getX(), this.getY(), this.width, this.height, renderInFront ? ARGB.color(alpha, -1) : -1);
+		}
 		// Render the button icon
 		int yOffset = this.index < 7 ? 1 : -1;
 		graphics.item(this.icon, this.getX() + 5, this.getY() + 8 + yOffset);

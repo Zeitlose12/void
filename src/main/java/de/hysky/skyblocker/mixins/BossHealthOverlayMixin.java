@@ -30,6 +30,12 @@ public abstract class BossHealthOverlayMixin {
 	private void onRender(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (SkyblockerConfigManager.get().slayers.displayBossbar && SlayerBossBar.shouldRenderBossBar()) {
 			LerpingBossEvent bossBar = SlayerBossBar.updateBossBar();
+			if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+				// Demon: glass boss bar
+				de.hysky.skyblocker.voidmod.DemonBossBar.draw(graphics, bossBar.getName(), bossBar.getProgress());
+				ci.cancel();
+				return;
+			}
 
 			int textWidth = this.minecraft.font.width(bossBar.getName());
 			graphics.text(this.minecraft.font, bossBar.getName(), graphics.guiWidth() / 2 - textWidth / 2, 3, CommonColors.WHITE);

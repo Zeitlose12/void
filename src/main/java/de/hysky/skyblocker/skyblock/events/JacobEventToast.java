@@ -5,7 +5,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.CommonColors;
@@ -34,7 +33,7 @@ public class JacobEventToast extends EventToast {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, Font textRenderer, long startTime) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, width(), height());
+		extractToastBackground(graphics);
 
 		int y = (height() - getInnerContentsHeight()) / 2;
 		if (startTime < 3_000) {
@@ -50,7 +49,12 @@ public class JacobEventToast extends EventToast {
 				graphics.item(JacobsContestWidget.FARM_DATA.getOrDefault(crops.get(i), Ico.IRON_HOE).getStackOrThrow(), x + i * (16 + 8), 7);
 			}
 			// IDK how to make the items transparent, so I just redraw the texture on top
-			GuiHelper.nineSliceColored(graphics, TEXTURE, 0, 0, width(), height(), ARGB.colorFromFloat((k >> 24) / 255f, 1f, 1f, 1f));
+			if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+				// Demon: fade the crops out with the glass colour
+				graphics.fill(1, 1, width() - 1, height() - 1, ((k >>> 24) << 24) | 0x12141E);
+			} else {
+				GuiHelper.nineSliceColored(graphics, TEXTURE, 0, 0, width(), height(), ARGB.colorFromFloat((k >> 24) / 255f, 1f, 1f, 1f));
+			}
 			y += textRenderer.lineHeight * message.size();
 		}
 		extractTimer(graphics, 30, y);

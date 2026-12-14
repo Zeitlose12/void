@@ -454,6 +454,7 @@ public class ChestValue {
 
 		StringWidget chestValueWidget = new ChestValueTextWidget(chestValueWidth, client.font.lineHeight, chestValue, client.font);
 		chestValueWidget.setPosition(x + innerWidth - chestValueWidget.getWidth() + 4, y + 6);
+		if (chestValueWidget instanceof ChestValueTextWidget valueWidget) valueWidget.pill = true;
 		Screens.getWidgets(genericContainerScreen).add(chestValueWidget);
 
 		ChestValueTextWidget chestTitleWidget = new ChestValueTextWidget(innerWidth - chestValueWidth - 2, client.font.lineHeight, title.copy().withStyle(Style.EMPTY.withColor(0x404040)), client.font);
@@ -480,9 +481,24 @@ public class ChestValue {
 	}
 
 	private static class ChestValueTextWidget extends StringWidget {
+		/** Demon: only the value gets the glass pill, not the chest title. */
+		private boolean pill;
+
 		private ChestValueTextWidget(int width, int height, Component message, Font textRenderer) {
 			super(width, height, message.copy().withStyle(Style.EMPTY.withShadowColor(0)), textRenderer);
 			setMaxWidth(getWidth(), TextOverflow.SCROLLING);
+		}
+
+		/** Demon: a small glass pill behind the value. */
+		@Override
+		public void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+			if (pill && de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+				int tw = Math.min(getWidth(), Minecraft.getInstance().font.width(getMessage()));
+				int x0 = getX() + getWidth() - tw - 4;
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, x0, getY() - 2, getX() + getWidth() + 3, getY() + getHeight() + 1,
+						de.hysky.skyblocker.voidmod.Glass.argb(0.78f, 0x12141E));
+			}
+			super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
 		}
 	}
 
