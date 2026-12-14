@@ -10,6 +10,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 
 /**
  * Hypixel's "type a number" sign (custom amount or price in the Bazaar, a bid…) in Demon's glass look: one
@@ -23,7 +24,7 @@ public class DemonSignScreen extends Screen {
 	private static final int MAX = 15;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
 	private final SignBlockEntity sign;
-	private final boolean front;
+	private final SignTextSlot front;
 	private final String[] lines = new String[4];
 	private final int input;
 	private final String prompt;
@@ -32,11 +33,11 @@ public class DemonSignScreen extends Screen {
 	private boolean allSelected;
 	private boolean sent;
 
-	public DemonSignScreen(SignBlockEntity sign, boolean front) {
+	public DemonSignScreen(SignBlockEntity sign, SignTextSlot front) {
 		super(Component.literal("Enter"));
 		this.sign = sign;
 		this.front = front;
-		Component[] messages = sign.getText(front).getMessages(false);
+		Component[] messages = sign.getText(front).getMessages(false).toArray(new Component[0]);
 		int in = 0;
 		for (int i = 0; i < 4; i++) {
 			lines[i] = messages[i].getString();
@@ -54,7 +55,7 @@ public class DemonSignScreen extends Screen {
 	}
 
 	/** Is this one of Hypixel's input signs (a line of ^^^ under the field) opened from a Demon window? */
-	public static boolean wants(SignBlockEntity sign, boolean front, Screen current) {
+	public static boolean wants(SignBlockEntity sign, SignTextSlot front, Screen current) {
 		if (!(current instanceof VoidChestScreen || current instanceof DemonSupercraftScreen)) return false;
 		boolean field = false;
 		for (Component c : sign.getText(front).getMessages(false)) {
@@ -170,7 +171,7 @@ public class DemonSignScreen extends Screen {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		lines[input] = text;
-		mc.player.connection.send(new ServerboundSignUpdatePacket(sign.getBlockPos(), front, lines[0], lines[1], lines[2], lines[3]));
+		mc.player.connection.send(new ServerboundSignUpdatePacket(sign.getBlockPos(), java.util.List.of(lines[0], lines[1], lines[2], lines[3]), front));
 	}
 
 	@Override

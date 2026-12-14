@@ -56,8 +56,8 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
 		}
 
 		// Demon: Hypixel's "type an amount/price" sign, opened from a Demon window, in Demon's look
-		if (minecraft.gui.screen() != null && de.hysky.skyblocker.voidmod.DemonSignScreen.wants(sign, front, minecraft.gui.screen())) {
-			minecraft.gui.setScreen(new de.hysky.skyblocker.voidmod.DemonSignScreen(sign, front));
+		if (minecraft.gui.screen() != null && de.hysky.skyblocker.voidmod.DemonSignScreen.wants(sign, slot, minecraft.gui.screen())) {
+			minecraft.gui.setScreen(new de.hysky.skyblocker.voidmod.DemonSignScreen(sign, slot));
 			ci.cancel();
 			return;
 		}
