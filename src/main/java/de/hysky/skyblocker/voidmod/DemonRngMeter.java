@@ -301,6 +301,11 @@ public final class DemonRngMeter {
 		return Utils.getLocation() == Location.GLACITE_MINESHAFTS || Utils.getArea() == Area.DwarvenMines.GLACITE_MINESHAFTS;
 	}
 
+	/** The Catacombs floor you are in ("M7"), "" outside of a dungeon. */
+	public static String currentFloor() {
+		return floor;
+	}
+
 	/** What the HUD shows now; null when nothing should show. */
 	static @Nullable Shown shown() {
 		return cached;
@@ -443,7 +448,7 @@ public final class DemonRngMeter {
 	record Shown(FlexibleItemStack icon, String head, String item, @Nullable String progress, @Nullable String bosses, float percent, int itemColor) {}
 
 	/** 31200 → "31.2k", 1500000 → "1.5M" (keeps the HUD narrow). */
-	static String shortNumber(long n) {
+	public static String shortNumber(long n) {
 		if (n >= 1_000_000) return trim(n / 1_000_000.0) + "M";
 		if (n >= 1_000) return trim(n / 1_000.0) + "k";
 		return Long.toString(n);

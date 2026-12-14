@@ -201,7 +201,18 @@ public class PartyEntry extends ContainerObjectSelectionList.Entry<PartyEntry> {
 		matrices.translate(x, y);
 
 		Font textRenderer = Minecraft.getInstance().font;
-		if (hovered && !isLocked) {
+		boolean demon = de.hysky.skyblocker.voidmod.DemonBars.partyFinder();
+		if (demon) {
+			// Demon: glass card, accent tint when hovered
+			de.hysky.skyblocker.voidmod.Glass.round(graphics, 0, 0, 336, 64, de.hysky.skyblocker.voidmod.Glass.argb(0.55f, 0x12141E));
+			if (hovered && !isLocked) {
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, 0, 0, 336, 64, de.hysky.skyblocker.voidmod.Glass.argb(0.18f, de.hysky.skyblocker.voidmod.Glass.accentRgb()));
+				de.hysky.skyblocker.voidmod.Glass.rimColor(graphics, 0, 0, 336, 64, 0.7f, de.hysky.skyblocker.voidmod.Glass.accentRgb());
+				if (!(this instanceof YourParty)) graphics.text(textRenderer, JOIN_TEXT, 148, 6, CommonColors.WHITE, false);
+			} else {
+				de.hysky.skyblocker.voidmod.Glass.rim(graphics, 0, 0, 336, 64, 0.18f);
+			}
+		} else if (hovered && !isLocked) {
 			graphics.blit(RenderPipelines.GUI_TEXTURED, PARTY_CARD_TEXTURE_HOVER, 0, 0, 0, 0, 336, 64, 336, 64);
 			if (!(this instanceof YourParty)) graphics.text(textRenderer, JOIN_TEXT, 148, 6, CommonColors.WHITE, false);
 		} else graphics.blit(RenderPipelines.GUI_TEXTURED, PARTY_CARD_TEXTURE, 0, 0, 0, 0, 336, 64, 336, 64);
@@ -242,7 +253,7 @@ public class PartyEntry extends ContainerObjectSelectionList.Entry<PartyEntry> {
 		graphics.item(stack, 317, 3);
 
 		int textWidth = textRenderer.width(floor);
-		graphics.text(textRenderer, floor, 314 - textWidth, 7, 0xA0000000, false);
+		graphics.text(textRenderer, floor, 314 - textWidth, 7, demon ? 0xFFB8BDC8 : 0xA0000000, false);
 
 		graphics.text(textRenderer, note, 5, 52, CommonColors.WHITE, true);
 

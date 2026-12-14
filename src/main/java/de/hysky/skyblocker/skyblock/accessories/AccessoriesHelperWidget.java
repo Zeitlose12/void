@@ -255,7 +255,11 @@ class AccessoriesHelperWidget extends AbstractContainerWidget implements Hovered
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, getX(), getY(), getWidth(), getHeight());
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, getX(), getY(), getX() + getWidth(), getY() + getHeight(), 1f); // Demon: glass panel
+		} else {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE, getX(), getY(), getWidth(), getHeight());
+		}
 		String prevHighlighted = AccessoriesContainerSolver.INSTANCE.highlightedAccessory;
 		AccessoriesContainerSolver.INSTANCE.highlightedAccessory = null;
 		for (AbstractWidget widget : widgets) {

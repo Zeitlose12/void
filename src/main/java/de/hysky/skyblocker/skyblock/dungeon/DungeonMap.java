@@ -97,8 +97,16 @@ public class DungeonMap {
 		graphics.pose().translate(x, y);
 		graphics.pose().scale(scale, scale);
 
-		if (dungeonMap.backgroundBlur) GuiHelper.blurredRectangle(graphics, 0, 0, 128, 128, 5);
-		if (dungeonMap.showOutline) GuiHelper.border(graphics, 0, 0, 128, 128, CommonColors.LIGHT_GRAY);
+		if (de.hysky.skyblocker.voidmod.DemonBars.map()) {
+			// Demon: glass frame with the floor as title
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, -5, -16, 133, 133, 1f);
+			String floor = de.hysky.skyblocker.voidmod.DemonRngMeter.currentFloor();
+			graphics.text(client.font, net.minecraft.network.chat.Component.literal("◆ Catacombs" + (floor.isEmpty() ? "" : " " + floor)), 0, -12, de.hysky.skyblocker.voidmod.Glass.accent(), true);
+			graphics.fill(-1, -1, 129, 129, 0x66000000);
+		} else {
+			if (dungeonMap.backgroundBlur) GuiHelper.blurredRectangle(graphics, 0, 0, 128, 128, 5);
+			if (dungeonMap.showOutline) GuiHelper.border(graphics, 0, 0, 128, 128, CommonColors.LIGHT_GRAY);
+		}
 
 		DungeonMapTexture.blitMap(graphics);
 		DungeonMapLabels.extractRoomNames(graphics);

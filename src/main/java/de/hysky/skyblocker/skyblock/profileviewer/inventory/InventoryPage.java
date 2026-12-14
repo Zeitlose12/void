@@ -70,7 +70,7 @@ public class InventoryPage implements ProfileViewerPage {
 		}
 
 		if (inventorySubPages[activePage] == null) {
-			graphics.text(textRenderer, "No data...", rootX + 92, rootY + 72, Color.DARK_GRAY.getRGB(), false);
+			graphics.text(textRenderer, "No data...", rootX + 92, rootY + 72, (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED ? 0xFFB8BDC8 : Color.DARK_GRAY.getRGB()), false);
 			return;
 		}
 

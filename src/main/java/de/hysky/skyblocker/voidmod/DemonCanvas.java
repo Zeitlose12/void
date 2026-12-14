@@ -204,6 +204,21 @@ public final class DemonCanvas {
 		return t + "…";
 	}
 
+	/** Shortens a text component with "…" until it fits, keeping its colour. */
+	public static net.minecraft.network.chat.Component fitComponent(Font font, net.minecraft.network.chat.Component text, int width) {
+		if (font.width(text) <= width) return text;
+		net.minecraft.network.chat.Style style = text.getStyle();
+		if (style.getColor() == null) {
+			for (net.minecraft.network.chat.Component part : text.getSiblings()) {
+				if (part.getStyle().getColor() != null) {
+					style = part.getStyle();
+					break;
+				}
+			}
+		}
+		return net.minecraft.network.chat.Component.literal(fit(font, text.getString(), width)).withStyle(style);
+	}
+
 	/** Splits text into lines that fit (also on line breaks, so no "LF" boxes show up). */
 	public static List<String> wrap(Font font, String text, int width) {
 		List<String> out = new ArrayList<>();

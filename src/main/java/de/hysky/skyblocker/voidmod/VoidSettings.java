@@ -78,6 +78,9 @@ public final class VoidSettings {
 		public float bossScale = 1f;
 		/** Demon 57: the features that came back got their default once. */
 		public boolean featuresBack57 = false;
+		/** Dungeon map and party finder: "DEMON" (glass) or "SKYBLOCKER". */
+		public String mapStyle = "DEMON";
+		public String partyFinderStyle = "DEMON";
 		/** Status bars: "DEMON" (glass) or "SKYBLOCKER" (Skyblocker's own sprites). */
 		public String barStyle = "DEMON";
 		/** Slayer RNG Meter on the HUD (the widget still has to be placed once in Edit HUD). */

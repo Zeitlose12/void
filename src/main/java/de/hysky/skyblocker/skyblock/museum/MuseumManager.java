@@ -199,7 +199,11 @@ public class MuseumManager extends AbstractWidget implements HoveredItemStackPro
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		// Render the background texture for the widget
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_TEXTURE, getX(), getY(), getWidth(), getHeight());
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, getX(), getY(), getX() + getWidth(), getY() + getHeight(), 1f); // Demon: glass panel
+		} else {
+			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_TEXTURE, getX(), getY(), getWidth(), getHeight());
+		}
 		searchField.extractRenderState(graphics, mouseX, mouseY, a);
 
 		if (this.sortButton.active) {

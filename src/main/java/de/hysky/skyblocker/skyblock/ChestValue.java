@@ -139,6 +139,7 @@ public class ChestValue {
 				Component title = screen.getTitle();
 				String titleString = title.getString();
 				RewardChestType chestType = DUNGEON_CHESTS.contains(titleString) ? RewardChestType.DUNGEON : KUUDRA_CHESTS.contains(titleString) ? RewardChestType.KUUDRA : null;
+				if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED && demonPanel(genericContainerScreen, titleString, chestType)) return;
 
 				if (chestType != null) {
 					if (SkyblockerConfigManager.get().dungeons.dungeonChestProfit.enableProfitCalculator) {
@@ -167,6 +168,91 @@ public class ChestValue {
 				}
 			}
 		});
+	}
+
+	private static final Pattern CROESUS_TITLE = Pattern.compile("(?:(?:Master )?Catacombs - Flo.*)|(?:Kuudra - .*)");
+	private static final Pattern CROESUS_CHEST = Pattern.compile("^(?:Wood|Gold|Diamond|Emerald|Obsidian|Bedrock|Free Chest|Paid Chest)$");
+
+	/**
+	 * Demon: a glass panel next to the container instead of text in the title - the value of a backpack or ender
+	 * chest (worked out by itself), the profit of a dungeon/Kuudra reward chest, and all Croesus chests compared.
+	 * Updated once a second. Returns false when Skyblocker's own way should be used.
+	 */
+	private static boolean demonPanel(ContainerScreen screen, String title, @Nullable RewardChestType chestType) {
+		AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) screen;
+		de.hysky.skyblocker.voidmod.DemonSidePanel panel = new de.hysky.skyblocker.voidmod.DemonSidePanel(acc.getX() + acc.getImageWidth() + 4, acc.getY());
+		java.util.function.Consumer<de.hysky.skyblocker.voidmod.DemonSidePanel> update;
+		if (chestType != null) {
+			if (!SkyblockerConfigManager.get().dungeons.dungeonChestProfit.enableProfitCalculator) return false;
+			update = p -> {
+				Component profit = getRewardChestProfit(screen.getMenu(), chestType);
+				if (profit != null) p.set(Component.literal("Chest profit"), profit, List.of());
+			};
+		} else if (CROESUS_TITLE.matcher(title).matches()) {
+			if (!SkyblockerConfigManager.get().dungeons.dungeonChestProfit.croesusProfit) return false;
+			update = p -> {
+				List<Object[]> chests = new java.util.ArrayList<>();
+				ChestMenu menu = screen.getMenu();
+				for (int i = 0; i < menu.getRowCount() * 9; i++) {
+					ItemStack stack = menu.getSlot(i).getItem();
+					if (stack.isEmpty() || !CROESUS_CHEST.matcher(stack.getHoverName().getString()).matches()) continue;
+					it.unimi.dsi.fastutil.doubles.DoubleBooleanPair v = de.hysky.skyblocker.skyblock.dungeon.CroesusProfit.INSTANCE.profitOf(stack);
+					chests.add(new Object[]{stack.getHoverName(), v.leftDouble(), v.rightBoolean()});
+				}
+				chests.sort((a, b) -> Double.compare((double) b[1], (double) a[1]));
+				List<de.hysky.skyblocker.voidmod.DemonSidePanel.Line> lines = new java.util.ArrayList<>();
+				for (Object[] c : chests) {
+					long v = (long) (double) c[1];
+					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line((Component) c[0], Component.literal((v > 0 ? "+" : v < 0 ? "-" : "") + de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber(Math.abs(v))).withStyle(getProfitColor((boolean) c[2], v))));
+				}
+				Component best = chests.isEmpty() || (double) chests.getFirst()[1] <= 0 ? null : Component.literal("Best: ").append((Component) chests.getFirst()[0]);
+				p.set(Component.literal("Croesus"), best, lines);
+			};
+		} else if (SkyblockerConfigManager.get().uiAndVisuals.chestValue.enableChestValue && (title.contains("Backpack (Slot") || title.startsWith("Ender Chest ("))) {
+			update = p -> {
+				java.util.Map<String, double[]> byName = new java.util.LinkedHashMap<>();
+				java.util.Map<String, Component> names = new java.util.HashMap<>();
+				double total = 0;
+				boolean incomplete = false;
+				ChestMenu menu = screen.getMenu();
+				for (int i = 0; i < menu.getRowCount() * 9; i++) {
+					ItemStack stack = menu.getSlot(i).getItem();
+					if (stack.isEmpty()) continue;
+					String id = stack.getSkyblockApiId();
+					if (id.isEmpty()) continue;
+					if (ItemUtils.getItemPrice(id).isEmpty()) incomplete = true;
+					double price = NetworthCalculator.getItemNetworth(stack, stack.getCount()).price();
+					if (price <= 0) continue;
+					String key = stack.getHoverName().getString();
+					byName.computeIfAbsent(key, _ -> new double[1])[0] += price;
+					names.putIfAbsent(key, stack.getHoverName());
+					total += price;
+				}
+				List<java.util.Map.Entry<String, double[]>> sorted = new java.util.ArrayList<>(byName.entrySet());
+				sorted.sort((a, b) -> Double.compare(b.getValue()[0], a.getValue()[0]));
+				List<de.hysky.skyblocker.voidmod.DemonSidePanel.Line> lines = new java.util.ArrayList<>();
+				double shown = 0;
+				for (int i = 0; i < Math.min(4, sorted.size()); i++) {
+					double v = sorted.get(i).getValue()[0];
+					shown += v;
+					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(names.get(sorted.get(i).getKey()), Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) v))));
+				}
+				if (sorted.size() > 4) {
+					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(Component.literal("Rest"), Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) (total - shown)))));
+				}
+				Component sum = total > 0 ? getValueText((long) total, incomplete) : null;
+				p.set(Component.literal("Value"), sum, lines);
+			};
+		} else {
+			return false;
+		}
+		Screens.getWidgets(screen).add(panel);
+		int[] ticks = {0};
+		update.accept(panel);
+		ScreenEvents.afterTick(screen).register(_ -> {
+			if (++ticks[0] % 20 == 0) update.accept(panel);
+		});
+		return true;
 	}
 
 	private static @Nullable Component getRewardChestProfit(ChestMenu handler, RewardChestType chestType) {

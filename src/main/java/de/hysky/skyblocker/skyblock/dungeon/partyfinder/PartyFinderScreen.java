@@ -51,7 +51,12 @@ import de.hysky.skyblocker.utils.ItemUtils;
 import de.hysky.skyblocker.utils.Utils;
 import de.hysky.skyblocker.utils.render.texture.FallbackedTexture;
 
-public class PartyFinderScreen extends Screen {
+public class PartyFinderScreen extends Screen implements de.hysky.skyblocker.voidmod.DemonSkin {
+	@Override
+	public boolean demonSkin() {
+		return de.hysky.skyblocker.voidmod.DemonBars.partyFinder();
+	}
+
 	protected static final Logger LOGGER = LoggerFactory.getLogger(PartyFinderScreen.class);
 	protected static final FallbackedTexture<Identifier> BACKGROUND_TEXTURE = FallbackedTexture.ofGuiSprite(
 			SkyblockerMod.id("party_finder/background"),
@@ -297,8 +302,15 @@ public class PartyFinderScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		this.extractTransparentBackground(graphics);
 		int i = partyEntryListWidget.getRowWidth() + 16 + 6;
+		if (de.hysky.skyblocker.voidmod.DemonBars.partyFinder()) {
+			// Demon: dark backdrop and a glass panel
+			int x0 = partyEntryListWidget.getRowLeft() - 8;
+			int y0 = partyEntryListWidget.getY() - 12 - 8;
+			de.hysky.skyblocker.voidmod.DemonSkin.backdrop(this, graphics, x0, y0, x0 + i, partyEntryListWidget.getBottom() + 4);
+			return;
+		}
+		this.extractTransparentBackground(graphics);
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_TEXTURE.get(), partyEntryListWidget.getRowLeft() - 8, partyEntryListWidget.getY() - 12 - 8, i, partyEntryListWidget.getBottom() - partyEntryListWidget.getY() + 16 + 12);
 	}
 

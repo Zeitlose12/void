@@ -12,7 +12,12 @@ import net.minecraft.client.gui.screens.Screen;
 public interface DemonSkin {
 	/** Is the open screen one with Demon's skin? */
 	static boolean active() {
-		return VoidHudStyle.ENABLED && Minecraft.getInstance().gui.screen() instanceof DemonSkin;
+		return VoidHudStyle.ENABLED && Minecraft.getInstance().gui.screen() instanceof DemonSkin skin && skin.demonSkin();
+	}
+
+	/** Whether this screen uses the skin right now (e.g. the party finder can be switched back to Skyblocker's look). */
+	default boolean demonSkin() {
+		return true;
 	}
 
 	/** Dark backdrop plus a glass panel behind the content (call from the screen's extractBackground). */

@@ -53,7 +53,7 @@ import de.hysky.skyblocker.utils.scheduler.Scheduler;
 
 import static net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse;
 
-public class ProfileViewerScreen extends Screen {
+public class ProfileViewerScreen extends Screen implements de.hysky.skyblocker.voidmod.DemonSkin {
 	public static final Logger LOGGER = LoggerFactory.getLogger(ProfileViewerScreen.class);
 	private static final Component TITLE = Component.nullToEmpty("Skyblocker Profile Viewer");
 	private static final String HYPIXEL_COLLECTIONS = "https://api.hypixel.net/v2/resources/skyblock/collections";
@@ -117,7 +117,12 @@ public class ProfileViewerScreen extends Screen {
 		int rootX = width / 2 - GUI_WIDTH / 2;
 		int rootY = height / 2 - GUI_HEIGHT / 2 + 5;
 
-		graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, rootX, rootY, 0, 0, GUI_WIDTH, GUI_HEIGHT, GUI_WIDTH, GUI_HEIGHT);
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			// Demon: glass window instead of Skyblocker's base plate
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, rootX, rootY, rootX + GUI_WIDTH, rootY + GUI_HEIGHT, 1f);
+		} else {
+			graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, rootX, rootY, 0, 0, GUI_WIDTH, GUI_HEIGHT, GUI_WIDTH, GUI_HEIGHT);
+		}
 		for (ProfileViewerNavButton button : profileViewerNavButtons) {
 			button.setX(rootX + button.getIndex() * 28 + 4);
 			button.setY(rootY - 28);
@@ -233,14 +238,21 @@ public class ProfileViewerScreen extends Screen {
 		fetchCollectionsData(); // caching on launch
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
-			LiteralArgumentBuilder<FabricClientCommandSource> literalArgumentBuilder = ClientCommands.literal("pv")
+			// Demon: /demonpv (Hypixel has its own /pv); /skyblocker pv still works
+			LiteralArgumentBuilder<FabricClientCommandSource> literalArgumentBuilder = ClientCommands.literal("demonpv")
 					.then(ClientCommands.argument("username", StringArgumentType.string())
 							.suggests((source, builder) -> SharedSuggestionProvider.suggest(getPlayerSuggestions(source.getSource()), builder))
 							.executes(Scheduler.queueOpenScreenFactoryCommand(context -> new ProfileViewerScreen(StringArgumentType.getString(context, "username"))))
 					)
 					.executes(Scheduler.queueOpenScreenCommand(() -> new ProfileViewerScreen(Minecraft.getInstance().getUser().getName())));
 			dispatcher.register(literalArgumentBuilder);
-			dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE).then(literalArgumentBuilder));
+			LiteralArgumentBuilder<FabricClientCommandSource> sub = ClientCommands.literal("pv")
+					.then(ClientCommands.argument("username", StringArgumentType.string())
+							.suggests((source, builder) -> SharedSuggestionProvider.suggest(getPlayerSuggestions(source.getSource()), builder))
+							.executes(Scheduler.queueOpenScreenFactoryCommand(context -> new ProfileViewerScreen(StringArgumentType.getString(context, "username"))))
+					)
+					.executes(Scheduler.queueOpenScreenCommand(() -> new ProfileViewerScreen(Minecraft.getInstance().getUser().getName())));
+			dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE).then(sub));
 		});
 	}
 
