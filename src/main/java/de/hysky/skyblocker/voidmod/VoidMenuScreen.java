@@ -979,16 +979,11 @@ public class VoidMenuScreen extends Screen {
 		VoidSettings.Data d = VoidSettings.get();
 		int l = mainL;
 		int r = detailR - 6;
-
-		// look: menu style, Bazaar & AH style, accent colour, glass strength
 		int y = startY;
-		g.text(this.ui, Component.literal("Look"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
+
+		// 1. Demon's own look: menu, colours, glass, font
+		y = section(g, l, r, y, "Demon look", "Menu, colours, glass");
 		y = choiceRow(g, mx, my, l, r, y, "Menu style", STYLES, d.menuStyle, v -> d.menuStyle = v);
-		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
-		y = choiceRow(g, mx, my, l, r, y, "Status bars (health, mana …)", BAR_STYLES, d.barStyle, v -> d.barStyle = v);
-		y = choiceRow(g, mx, my, l, r, y, "Dungeon map", BAR_STYLES, d.mapStyle, v -> d.mapStyle = v);
-		y = choiceRow(g, mx, my, l, r, y, "Party finder", BAR_STYLES, d.partyFinderStyle, v -> d.partyFinderStyle = v);
 		g.text(this.ui, Component.literal("Accent colour"), l + 6, y + 4, Glass.TEXT, true);
 		int ax = r - 6 - Glass.ACCENTS.length * 18;
 		for (String a : Glass.ACCENTS) {
@@ -1017,11 +1012,30 @@ public class VoidMenuScreen extends Screen {
 			d.glassStrength = Math.min(1f, Math.round((d.glassStrength + 0.05f) * 100) / 100f);
 			VoidSettings.save();
 		});
-		y += ROW + 8;
+		y += ROW + 3;
+		g.text(this.ui, Component.literal("Font of Demon windows"), l + 6, y + 3, Glass.TEXT, true);
+		String fontLabel = DemonFont.label(DemonFont.choice()) + " ›";
+		int fw = this.ui.width(fontLabel) + 16;
+		canvas.button(g, this.ui, mx, my, r - 6 - fw, y, fw, ROW - 2, fontLabel, false, () -> {
+			String[] all = DemonFont.CHOICES;
+			int at = java.util.Arrays.asList(all).indexOf(DemonFont.choice());
+			d.font = all[(at + 1) % all.length];
+			VoidSettings.save();
+		});
+		y += ROW + 2;
 
-		// title screen
-		g.text(this.ui, Component.literal("Title screen"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
+		// 2. Skyblocker's displays: each in Demon's glass or Skyblocker's own look
+		y = section(g, l, r, y + 10, "Skyblocker displays", "Demon or Skyblocker look");
+		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
+		y = switchRow(g, mx, my, l, r, y, "Auction House and Bazaar in Demon look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
+		y += 3;
+		y = choiceRow(g, mx, my, l, r, y, "Status bars (health, mana …)", BAR_STYLES, d.barStyle, v -> d.barStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Dungeon map", BAR_STYLES, d.mapStyle, v -> d.mapStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Party finder", BAR_STYLES, d.partyFinderStyle, v -> d.partyFinderStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Storage overlay", BAR_STYLES, d.storageStyle, v -> d.storageStyle = v);
+
+		// 3. title screen
+		y = section(g, l, r, y + 10, "Title screen", "Your name on the main menu");
 		Glass.tile(g, l, y, r, y + 44, 1f, false);
 		String name = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
 		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.2f, System.currentTimeMillis());
@@ -1061,33 +1075,14 @@ public class VoidMenuScreen extends Screen {
 			VoidNameStyle.invalidate();
 		});
 
-		// font of Demon's windows
-		y += 4;
-		g.text(this.ui, Component.literal("Font of Demon windows"), l + 6, y + 3, Glass.TEXT, true);
-		String fontLabel = DemonFont.label(DemonFont.choice()) + " ›";
-		int fw = this.ui.width(fontLabel) + 16;
-		canvas.button(g, this.ui, mx, my, r - 6 - fw, y, fw, ROW - 2, fontLabel, false, () -> {
-			String[] all = DemonFont.CHOICES;
-			int at = java.util.Arrays.asList(all).indexOf(DemonFont.choice());
-			d.font = all[(at + 1) % all.length];
-			VoidSettings.save();
-		});
-		y += ROW + 2;
-
-		// layout
-		y += 6;
-		g.text(this.ui, Component.literal("Layout"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
-		y = switchRow(g, mx, my, l, r, y, "Auction House and Bazaar in Demon look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
-		y += 8;
-		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Open classic Skyblocker menu", false,
+		// 4. other
+		y = section(g, l, r, y + 10, "Other", "");
+		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
-		y += 18;
+		y += 22;
 
-		// credits: Demon is a fork of Skyblocker
-		y += 10;
-		g.text(this.ui, Component.literal("Credits"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
+		// 5. credits: Demon is a fork of Skyblocker
+		y = section(g, l, r, y + 10, "Credits", "");
 		String[] lines = {
 				"Demon " + DemonFrame.version() + " by Grundsteuer - a personal fork of Skyblocker.",
 				"Skyblocker is made by the Skyblocker team and its contributors.",
@@ -1100,6 +1095,17 @@ public class VoidMenuScreen extends Screen {
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, lines[i], r - l - 16)), l + 8, y + 6 + i * 11, i == 0 ? Glass.TEXT : 0xFFB8BDC8, true);
 		}
 		return y + h + 6;
+	}
+
+	/** A section header: a tinted bar with the title in bold and a short hint on the right; returns the y below it. */
+	private int section(GuiGraphicsExtractor g, int l, int r, int y, String title, String hint) {
+		Glass.round(g, l, y, r, y + 18, Glass.argb(0.12f, Glass.accentRgb()));
+		g.fill(l + 1, y + 4, l + 3, y + 14, Glass.accent());
+		g.text(this.ui, Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD), l + 8, y + 5, Glass.TEXT, true);
+		if (!hint.isEmpty()) {
+			g.text(this.ui, Component.literal(hint), r - 6 - this.ui.width(hint), y + 5, Glass.TEXT_DIM, false);
+		}
+		return y + 24;
 	}
 
 	private int switchRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, boolean on, Runnable toggle) {

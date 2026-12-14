@@ -209,49 +209,16 @@ public class ChestValue {
 				p.set(Component.literal("Croesus"), best, lines);
 			};
 		} else if (SkyblockerConfigManager.get().uiAndVisuals.chestValue.enableChestValue && (title.contains("Backpack (Slot") || title.startsWith("Ender Chest ("))) {
-			update = p -> {
-				// value and count per item name
-				java.util.Map<String, double[]> byName = new java.util.LinkedHashMap<>();
-				java.util.Map<String, Component> names = new java.util.HashMap<>();
-				double total = 0;
-				boolean incomplete = false;
+			// every item with count, price each and together; movable and scrollable (Demon 68)
+			String name = title.startsWith("Ender Chest") ? title : title.replaceAll("\\s*\\(Slot #?(\\d+)\\)", " $1");
+			de.hysky.skyblocker.voidmod.DemonValuePanel.attach(screen, false, () -> name, () -> {
 				ChestMenu menu = screen.getMenu();
-				for (int i = 0; i < menu.getRowCount() * 9; i++) {
-					ItemStack stack = menu.getSlot(i).getItem();
-					if (stack.isEmpty()) continue;
-					String id = stack.getSkyblockApiId();
-					if (id.isEmpty()) continue;
-					OptionalDouble single = ItemUtils.getItemPrice(id);
-					if (single.isEmpty()) incomplete = true;
-					double price = NetworthCalculator.getItemNetworth(stack, stack.getCount()).price();
-					// items the networth calculator has no value for (e.g. Brain Food, Daedalus Stick): Bazaar/BIN price
-					if (price <= 0 && single.isPresent()) price = single.getAsDouble() * stack.getCount();
-					if (price <= 0) continue;
-					String key = stack.getHoverName().getString();
-					double[] entry = byName.computeIfAbsent(key, _ -> new double[2]);
-					entry[0] += price;
-					entry[1] += stack.getCount();
-					names.putIfAbsent(key, stack.getHoverName());
-					total += price;
-				}
-				List<java.util.Map.Entry<String, double[]>> sorted = new java.util.ArrayList<>(byName.entrySet());
-				sorted.sort((a, b) -> Double.compare(b.getValue()[0], a.getValue()[0]));
-				List<de.hysky.skyblocker.voidmod.DemonSidePanel.Line> lines = new java.util.ArrayList<>();
-				double shown = 0;
-				for (int i = 0; i < Math.min(4, sorted.size()); i++) {
-					double v = sorted.get(i).getValue()[0];
-					shown += v;
-					int count = (int) sorted.get(i).getValue()[1];
-					Component name = names.get(sorted.get(i).getKey());
-					Component label = count > 1 ? Component.literal(count + "× ").withStyle(ChatFormatting.GRAY).append(name) : name;
-					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(label, Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) v))));
-				}
-				if (sorted.size() > 4) {
-					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line(Component.literal("Rest"), Component.literal(de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber((long) (total - shown)))));
-				}
-				Component sum = total > 0 ? getValueText((long) total, incomplete) : null;
-				p.set(Component.literal("Value"), sum, lines);
-			};
+				List<ItemStack> list = new java.util.ArrayList<>();
+				// the first row is Hypixel's bar (arrows, glass panes), the items start below it
+				for (int i = 9; i < menu.getRowCount() * 9; i++) list.add(menu.getSlot(i).getItem());
+				return list;
+			}, () -> acc.getX() + acc.getImageWidth() + 4, acc::getY);
+			return true;
 		} else {
 			return false;
 		}

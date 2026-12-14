@@ -20,5 +20,8 @@
 - **Demon 65:** Edit HUD – the HUD is the same on every island, the Tab list is set per island (island picker at the top, "Copy to all islands"); bigger fold button
 - **Demon 66:** the island picker is a dark window in the middle, everything behind it dimmed and not clickable
 - **Demon 67:** Skyblocker's **storage overlay** is back – all backpacks and Ender Chest pages on one screen, with search (`/demon` → UI & Visuals → Storage Overlay)
+- **Demon 68:** value panel shows **every item** (count, price each, together, "no price" if unknown), total in k/M/B, scrollable and movable (drag the top bar, right click = back) – next to backpacks, Ender Chests and in the storage overlay
+- **Demon 68:** storage overlay in **Liquid Glass** (switch in `/demon` → Settings → Skyblocker displays; Skyblocker's look stays the default)
+- **Demon 68:** `/demon` Settings sorted into sections: Demon look, Skyblocker displays, Title screen, Other, Credits
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

@@ -78,6 +78,14 @@ public final class VoidSettings {
 		public boolean featuresBack57 = false;
 		/** Demon 67: the storage overlay was switched on once. */
 		public boolean storageBack67 = false;
+		/** Value panel next to a backpack / Ender Chest: place as a fraction of the screen (-1 = next to it). */
+		public float valueX = -1;
+		public float valueY = -1;
+		/** The same panel in the storage overlay. */
+		public float storageValueX = -1;
+		public float storageValueY = -1;
+		/** Storage overlay: "SKYBLOCKER" (Skyblocker's look, default) or "DEMON" (Liquid Glass). */
+		public String storageStyle = "SKYBLOCKER";
 		/** Dungeon map and party finder: "DEMON" (glass) or "SKYBLOCKER". */
 		public String mapStyle = "DEMON";
 		public String partyFinderStyle = "DEMON";
