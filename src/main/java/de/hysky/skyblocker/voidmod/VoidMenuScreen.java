@@ -982,7 +982,23 @@ public class VoidMenuScreen extends Screen {
 		y += 8;
 		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
-		return y + 18;
+		y += 18;
+
+		// credits: Demon is a fork of Skyblocker
+		y += 10;
+		g.text(this.ui, Component.literal("Credits"), l, y, Glass.TEXT_DIM, true);
+		y += 12;
+		int h = 4 * 11 + 12;
+		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));
+		String[] lines = {
+				"Demon " + DemonFrame.version() + " by Grundsteuer - a personal fork of Skyblocker.",
+				"Skyblocker is made by the Skyblocker team and its contributors.",
+				"All Skyblocker features and the base of this mod are their work.",
+				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker."};
+		for (int i = 0; i < lines.length; i++) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, lines[i], r - l - 16)), l + 8, y + 6 + i * 11, i == 0 ? Glass.TEXT : 0xFFB8BDC8, true);
+		}
+		return y + h + 6;
 	}
 
 	private int switchRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, boolean on, Runnable toggle) {
