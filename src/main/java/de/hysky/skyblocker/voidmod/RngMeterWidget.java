@@ -1,12 +1,20 @@
 package de.hysky.skyblocker.voidmod;
 
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.Items;
 
 import de.hysky.skyblocker.annotations.RegisterWidget;
+import de.hysky.skyblocker.skyblock.slayers.SlayerType;
 import de.hysky.skyblocker.skyblock.tabhud.widget.ElementBasedWidget;
 import de.hysky.skyblocker.skyblock.tabhud.widget.element.Elements;
+import de.hysky.skyblocker.skyblock.tabhud.widget.element.PlainTextElement;
+import de.hysky.skyblocker.utils.FlexibleItemStack;
 
 /**
  * Slayer RNG Meter on the HUD: selected drop, stored / needed XP, a bar and about how many bosses are left
@@ -16,6 +24,8 @@ import de.hysky.skyblocker.skyblock.tabhud.widget.element.Elements;
 @RegisterWidget
 public class RngMeterWidget extends ElementBasedWidget {
 	private static final MutableComponent TITLE = Component.literal("RNG Meter").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD);
+
+	private static final FlexibleItemStack PAPER = new FlexibleItemStack(Items.PAPER);
 
 	private int builtFor = -1;
 
@@ -41,21 +51,37 @@ public class RngMeterWidget extends ElementBasedWidget {
 		DemonRngMeter.Shown s = DemonRngMeter.shown();
 		if (s == null) {
 			// the HUD editor shows an example
-			addElement(Elements.iconTextComponent(null, Component.literal("Sven Packmaster T5").withStyle(ChatFormatting.GRAY)));
-			addElement(Elements.progressComponent(null, Component.literal("Overflux Capacitor · 31,200 / 50,000 XP · ~13 bosses")
-					.withStyle(ChatFormatting.GOLD), 62f, 0xFF55FF));
+			addElement(Elements.iconTextComponent(SlayerType.SVEN.dropIcon, Component.literal("Sven Packmaster T5").withStyle(ChatFormatting.GRAY)));
+			addElement(Elements.progressComponent(icon("Overflux Capacitor"), Component.literal("Overflux Capacitor").withStyle(ChatFormatting.GOLD),
+					Component.literal("31.2k / 50k XP · 62%"), 62f, 0xFF55FF));
+			addElement(new PlainTextElement(Component.literal("~13 bosses left").withStyle(ChatFormatting.YELLOW)));
 			return;
 		}
 		addElement(Elements.iconTextComponent(s.type().dropIcon, Component.literal(s.head()).withStyle(ChatFormatting.GRAY)));
 		Component item = Component.literal(s.item()).withColor(s.itemColor());
-		if (s.progress() == null) {
-			addElement(Elements.iconTextComponent(null, item));
-		} else if (s.percent() < 0) {
-			addElement(Elements.iconTextComponent(null, item));
-			addElement(Elements.iconTextComponent(null, Component.literal(s.progress()).withStyle(ChatFormatting.YELLOW)));
+		if (s.percent() >= 0 && s.progress() != null) {
+			addElement(Elements.progressComponent(icon(s.item()), item, Component.literal(s.progress()), s.percent(), 0xFF55FF));
+			if (s.bosses() != null) addElement(new PlainTextElement(Component.literal(s.bosses()).withStyle(ChatFormatting.YELLOW)));
 		} else {
-			addElement(Elements.iconTextComponent(null, item));
-			addElement(Elements.progressComponent(null, Component.literal(s.progress()).withStyle(ChatFormatting.WHITE), s.percent(), 0xFF55FF));
+			addElement(new PlainTextElement(item));
+			if (s.progress() != null) addElement(new PlainTextElement(Component.literal(s.progress()).withStyle(ChatFormatting.YELLOW)));
 		}
+	}
+
+	private static final Map<String, FlexibleItemStack> ICONS = new HashMap<>();
+
+	/** The RNG item's own picture, looked up once by its name (the paper is shown until the item list is loaded). */
+	private static FlexibleItemStack icon(String name) {
+		FlexibleItemStack cached = ICONS.get(name);
+		if (cached != null) return cached;
+		String lower = name.toLowerCase(Locale.ENGLISH);
+		for (VoidSpotlight.Entry e : VoidSpotlight.index()) {
+			if (e.lower().equals(lower)) {
+				ICONS.put(name, e.stack());
+				return e.stack();
+			}
+		}
+		if (!VoidSpotlight.index().isEmpty()) ICONS.put(name, PAPER);
+		return PAPER;
 	}
 }

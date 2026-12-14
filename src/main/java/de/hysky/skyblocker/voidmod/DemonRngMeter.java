@@ -203,10 +203,10 @@ public final class DemonRngMeter {
 		Meter m = data.meters.get(q.slayerType.name());
 		int tier = q.slayerTier.ordinal();
 		String head = q.slayerType.bossName + " T" + (tier + 1);
-		if (m == null || m.item.equals("?")) return new Shown(q.slayerType, head, "Open Maddox's RNG Meter once", null, -1, 0xFFFF55);
-		if (System.currentTimeMillis() - m.droppedAt < DROPPED_MS) return new Shown(q.slayerType, head, "RNG item dropped! Meter reset", null, -1, 0x55FF55);
-		if (m.item.isEmpty()) return new Shown(q.slayerType, head, "No RNG drop selected", null, -1, 0xFF5555);
-		if (m.goal <= 0 || m.stored < 0) return new Shown(q.slayerType, head, m.item, "Open Maddox's RNG Meter once", -1, 0xFFAA00);
+		if (m == null || m.item.equals("?")) return new Shown(q.slayerType, head, "Open Maddox's RNG Meter once", null, null, -1, 0xFFFF55);
+		if (System.currentTimeMillis() - m.droppedAt < DROPPED_MS) return new Shown(q.slayerType, head, "RNG item dropped! Meter reset", null, null, -1, 0x55FF55);
+		if (m.item.isEmpty()) return new Shown(q.slayerType, head, "No RNG drop selected", null, null, -1, 0xFF5555);
+		if (m.goal <= 0 || m.stored < 0) return new Shown(q.slayerType, head, m.item, "Open Maddox's RNG Meter once", null, -1, 0xFFAA00);
 		float pct = Math.min(100f, m.stored * 100f / m.goal);
 		long gain = m.gain > 0 && m.gainTier == tier ? m.gain : base(q.slayerType, tier);
 		boolean estimated = !(m.gain > 0 && m.gainTier == tier);
@@ -215,16 +215,28 @@ public final class DemonRngMeter {
 			bosses = "next boss: guaranteed!";
 		} else if (gain > 0) {
 			long left = (m.goal - m.stored + gain - 1) / gain;
-			bosses = (estimated ? "~" : "") + String.format(Locale.ROOT, "%,d", left) + (left == 1 ? " boss" : " bosses");
+			bosses = (estimated ? "~" : "") + String.format(Locale.ROOT, "%,d", left) + (left == 1 ? " boss left" : " bosses left");
 		} else {
 			bosses = "kill 2 bosses to learn XP";
 		}
-		String progress = String.format(Locale.ROOT, "%,d / %,d XP · %s", m.stored, m.goal, bosses);
-		return new Shown(q.slayerType, head, m.item, progress, pct, 0xFFAA00);
+		String progress = String.format(Locale.ROOT, "%s / %s XP · %.0f%%", shortNumber(m.stored), shortNumber(m.goal), Math.floor(pct));
+		return new Shown(q.slayerType, head, m.item, progress, bosses, pct, 0xFFAA00);
 	}
 
 	/** One HUD state: headline, item (or message), progress line and percent (-1 = no bar). */
-	record Shown(SlayerType type, String head, String item, @Nullable String progress, float percent, int itemColor) {}
+	record Shown(SlayerType type, String head, String item, @Nullable String progress, @Nullable String bosses, float percent, int itemColor) {}
+
+	/** 31200 → "31.2k", 1500000 → "1.5M" (keeps the HUD narrow). */
+	static String shortNumber(long n) {
+		if (n >= 1_000_000) return trim(n / 1_000_000.0) + "M";
+		if (n >= 1_000) return trim(n / 1_000.0) + "k";
+		return Long.toString(n);
+	}
+
+	private static String trim(double v) {
+		String s = String.format(Locale.ROOT, "%.1f", Math.floor(v * 10) / 10);
+		return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+	}
 
 	/** Base Slayer XP of a tier (until Demon learned your real value). */
 	private static long base(SlayerType type, int tier) {

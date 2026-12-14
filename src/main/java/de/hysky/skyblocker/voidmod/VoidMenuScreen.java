@@ -60,6 +60,13 @@ public class VoidMenuScreen extends Screen {
 
 	private final @Nullable Screen parent;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
+
+	/** Switching between Demon's pages: the window stays where it is, no pop-in again. */
+	public VoidMenuScreen still() {
+		canvas.noAnimation();
+		return this;
+	}
+
 	private final List<ConfigCategory> categories = new ArrayList<>();
 	private int page;
 	private int mainScroll;
@@ -284,7 +291,7 @@ public class VoidMenuScreen extends Screen {
 			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
 			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
 		}));
-		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent))));
+		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent).still())));
 		items.add(new DemonFrame.Item("discord", "Discord", DISCORD_ICON, true, () -> openPage(DISCORD)));
 		items.add(new DemonFrame.Item("settings", "Settings", SETTINGS_ICON, true, () -> openPage(SETTINGS)));
 		sidebar = items;

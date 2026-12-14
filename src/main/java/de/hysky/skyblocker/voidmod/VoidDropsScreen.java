@@ -40,6 +40,13 @@ public class VoidDropsScreen extends Screen {
 	private static @Nullable List<Entry> index;
 	private final @Nullable Screen parent;
 	private final DemonCanvas canvas = new DemonCanvas(DemonFrame.W, DemonFrame.H);
+
+	/** Switching between Demon's pages: the window stays where it is, no pop-in again. */
+	public VoidDropsScreen still() {
+		canvas.noAnimation();
+		return this;
+	}
+
 	/** Demon's clean font, sized for this window. */
 	private Font ui = net.minecraft.client.Minecraft.getInstance().font;
 	private boolean failed;
@@ -148,7 +155,7 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	private void openMenu(String key) {
-		VoidMenuScreen menu = new VoidMenuScreen(this.parent);
+		VoidMenuScreen menu = new VoidMenuScreen(this.parent).still();
 		if (key.equals("hud")) {
 			de.hysky.skyblocker.utils.Location here = de.hysky.skyblocker.utils.Utils.getLocation();
 			de.hysky.skyblocker.utils.Location loc = de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager.ALLOWED_LOCATIONS.contains(here)
@@ -183,7 +190,7 @@ public class VoidDropsScreen extends Screen {
 		boolean shh = DemonCanvas.over(fmx, fmy, sb[0], sb[1], sb[2], sb[3]);
 		Glass.round(g, sb[0], sb[1], sb[2], sb[3], Glass.argb(shh ? 0.10f : 0.07f, 0xFFFFFF));
 		g.text(this.ui, Component.literal("⌕ Search features"), sb[0] + 6, sb[1] + 3, Glass.TEXT_DIM, true);
-		canvas.hit(sb[0], sb[1], sb[2], sb[3], () -> this.minecraft.gui.setScreen(new VoidMenuScreen(this.parent).page("search")));
+		canvas.hit(sb[0], sb[1], sb[2], sb[3], () -> this.minecraft.gui.setScreen(new VoidMenuScreen(this.parent).still().page("search")));
 		// the page itself: its own coordinates, 12 px margin like before
 		pageX = DemonFrame.left() - 12;
 		pageY = DemonFrame.top() - 32;
