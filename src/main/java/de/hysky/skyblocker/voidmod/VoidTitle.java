@@ -65,7 +65,8 @@ public final class VoidTitle {
 			if (w instanceof Button) top = Math.min(top, w.getY());
 		}
 		if (top == Integer.MAX_VALUE) top = height / 4 + 48;
-		JoinButton join = new JoinButton(width / 2 - 100, top - 24, _ -> {
+		// bigger and with a gap above the menu, so you don't hit Singleplayer by mistake
+		JoinButton join = new JoinButton(width / 2 - 100, top - 28 - 14, _ -> {
 			ServerData data = hypixelEntry(client);
 			ConnectScreen.startConnecting(screen, client, ServerAddress.parseString(data.ip), data, false, null);
 		});
@@ -140,7 +141,7 @@ public final class VoidTitle {
 		float ty;
 
 		JoinButton(int x, int y, Button.OnPress onPress) {
-			super(x, y, 200, 20, Component.literal("▶ Join Hypixel").withStyle(ChatFormatting.GREEN), onPress, DEFAULT_NARRATION);
+			super(x, y, 200, 28, Component.literal("▶ Join Hypixel").withStyle(ChatFormatting.GREEN), onPress, DEFAULT_NARRATION);
 			drawnX = x;
 			drawnY = y;
 		}
