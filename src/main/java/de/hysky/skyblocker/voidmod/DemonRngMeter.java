@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -46,8 +47,8 @@ public final class DemonRngMeter {
 	private static final Path FILE = SkyblockerMod.CONFIG_DIR.resolve("demon_rng.json");
 	private static final Pattern STORED = Pattern.compile("RNG Meter - ([\\d,]+) Stored");
 	private static final Pattern SET = Pattern.compile("You set your (.+?) RNG Meter to drop (.+?)!");
-	/** "Slayer XP: 0/49,308", "Dungeon Score: 12,000/50,000" … in the lore of the selected drop. */
-	private static final Pattern PROGRESS = Pattern.compile(":\\s*([\\d,.]+[kKmM]?)\\s*/\\s*([\\d,.]+[kKmM]?)");
+	/** "Slayer XP: 0/49,308" or the bar line "▬▬▬▬ 16,426/231.6k" in the lore. */
+	private static final Pattern PROGRESS = Pattern.compile("([\\d,.]+[kKmM]?)\\s*/\\s*([\\d,.]+[kKmM]?)\\s*$");
 	/** "(F7)" / "(M7)" in a title or the scoreboard. */
 	private static final Pattern FLOOR = Pattern.compile("\\(([FM])([1-7])\\)");
 	private static final Pattern SCOREBOARD_FLOOR = Pattern.compile("The Catacombs \\(([FM])([1-7])\\)");
@@ -138,7 +139,10 @@ public final class DemonRngMeter {
 		if (ticks % 20 == 0 || cachedFor != version) refresh();
 		if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen) {
 			String title = screen.getTitle().getString();
-			if (title.endsWith("RNG Meter")) readMenu(screen, title);
+			// "Slayer RNG Meter" menus, "(2/2) Catacombs (M7) …", "Crystal Nucleus …", "Frozen Corpses RNG Meter"
+			if (title.contains("RNG Meter") || title.contains("Catacombs") || title.contains("Crystal Nucleus") || title.contains("Frozen Corpse")) {
+				readMenu(screen, title);
+			}
 		}
 	}
 
@@ -164,21 +168,50 @@ public final class DemonRngMeter {
 		}
 	}
 
+	/**
+	 * Reads an RNG Meter menu. Catacombs, Crystal Nucleus and Frozen Corpses have an info item named
+	 * "Catacombs (M7) RNG Meter" with "Selected Drop" / the drop's name / a bar line "16,426/231.6k". Maddox's slayer
+	 * menu marks the drop with "SELECTED" and "Slayer XP: 0/49,308". Both are understood.
+	 */
 	private static void readMenu(AbstractContainerScreen<?> screen, String title) {
+		checkAccount();
+		int slots = Math.min(54, screen.getMenu().slots.size());
+		boolean found = false;
+		// 1. the info item ("… RNG Meter" with "Selected Drop")
+		for (int i = 0; i < slots; i++) {
+			ItemStack st = screen.getMenu().getSlot(i).getItem();
+			if (st.isEmpty()) continue;
+			String name = st.getHoverName().getString().trim();
+			if (!name.endsWith("RNG Meter")) continue;
+			String key = keyFromName(name);
+			if (key == null) continue;
+			List<Component> lore = st.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
+			String selected = null;
+			long[] progress = null;
+			for (int l = 0; l < lore.size(); l++) {
+				String s = lore.get(l).getString().trim();
+				if (s.equals("Selected Drop") && l + 1 < lore.size()) selected = lore.get(l + 1).getString().trim();
+				if (s.contains("don't have an RNG drop selected") || s.contains("No drop selected")) selected = "";
+				Matcher x = PROGRESS.matcher(s);
+				if (x.find()) progress = new long[]{number(x.group(1)), number(x.group(2))};
+			}
+			if (selected == null && progress == null) continue;
+			update(key, selected, progress);
+			found = true;
+		}
+		if (found) return;
+		// 2. Maddox's slayer menu: the drop marked SELECTED
 		String key = keyFromName(title);
 		if (key == null) return;
-		checkAccount();
-		Meter m = meter(key);
 		String selected = "";
 		long[] progress = null;
-		int slots = Math.min(54, screen.getMenu().slots.size());
 		for (int i = 0; i < slots; i++) {
 			ItemStack st = screen.getMenu().getSlot(i).getItem();
 			if (st.isEmpty()) continue;
 			boolean isSelected = false;
 			long[] p = null;
 			for (Component line : st.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines()) {
-				String s = line.getString();
+				String s = line.getString().trim();
 				if (s.contains("SELECTED")) isSelected = true;
 				Matcher x = PROGRESS.matcher(s);
 				if (x.find()) p = new long[]{number(x.group(1)), number(x.group(2))};
@@ -189,9 +222,17 @@ public final class DemonRngMeter {
 				break;
 			}
 		}
-		boolean changed = !selected.equals(m.item);
-		m.item = selected;
-		if (progress != null) {
+		update(key, selected, progress);
+	}
+
+	private static void update(String key, @Nullable String selected, long @Nullable [] progress) {
+		Meter m = meter(key);
+		boolean changed = false;
+		if (selected != null && !selected.equals(m.item)) {
+			m.item = selected;
+			changed = true;
+		}
+		if (progress != null && progress[1] > 0) {
 			changed |= m.stored != progress[0] || m.goal != progress[1];
 			m.stored = progress[0];
 			m.goal = progress[1];
