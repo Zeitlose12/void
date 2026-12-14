@@ -43,8 +43,6 @@ public final class VoidSettings {
 		public java.util.List<String> nameColors = new java.util.ArrayList<>(java.util.List.of("#C77DFF", "#5DCAA5"));
 		public boolean nameBold = true;
 		public boolean nameWave = true;
-		/** HUD editor: one layout for every island. */
-		public boolean hudOneLayout = true;
 		/** How dark the glass behind HUD widgets is, 0 = clear, 1 = black. */
 		public float hudBackground = 0.55f;
 		/** HUD editor: compact mode puts every widget into tidy columns. */
