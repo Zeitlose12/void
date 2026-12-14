@@ -58,8 +58,8 @@ public final class VoidHidden {
 			"skyblocker.config.dungeons.bloodCampHelper");
 
 	/**
-	 * Demon 57: features that are back. They were switched off while hidden, so they get Skyblocker's default once
-	 * (and the Jerry timer is switched on, Grundsteuer wants it).
+	 * Demon 57: features that are back. Your old Skyblocker values are taken over once (VoidConfigCopy); without a
+	 * skyblocker.json they get Skyblocker's default. The Jerry timer is switched on either way (Grundsteuer wants it).
 	 */
 	private static final List<String> BACK_IN_57 = List.of(
 			"skyblocker.config.general.itemTooltip.showEssenceCost",
@@ -95,6 +95,7 @@ public final class VoidHidden {
 	private static boolean backIn57() {
 		VoidSettings.Data d = VoidSettings.get();
 		if (d.featuresBack57) return false;
+		boolean restored = de.hysky.skyblocker.VoidConfigCopy.restoredFromSkyblocker();
 		boolean changed = false;
 		for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
 			for (OptionGroup group : category.groups()) {
@@ -104,7 +105,10 @@ public final class VoidHidden {
 					if (hidden(option.name()) || !(startsWithAny(k) || startsWithAny(groupKey))) continue;
 					if (option.type() != Boolean.class && !option.type().isEnum()) continue;
 					Option<Object> o = (Option<Object>) option;
-					Object value = k.equals("skyblocker.config.helpers.jerry.enableJerryTimer") ? Boolean.TRUE : o.binding().defaultValue();
+					boolean jerry = k.equals("skyblocker.config.helpers.jerry.enableJerryTimer");
+					// your old Skyblocker values were taken over already: only the Jerry timer gets switched on
+					if (restored && !jerry) continue;
+					Object value = jerry ? Boolean.TRUE : o.binding().defaultValue();
 					if (!java.util.Objects.equals(o.binding().get(), value)) {
 						o.binding().set(value);
 						changed = true;
