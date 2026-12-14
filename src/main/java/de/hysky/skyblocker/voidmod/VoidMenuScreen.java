@@ -111,6 +111,18 @@ public class VoidMenuScreen extends Screen {
 			if (name.equals("misc") || name.equals("miscellaneous")) continue;
 			if (!cards(c).isEmpty()) categories.add(c);
 		}
+		List<String> names = new ArrayList<>();
+		for (ConfigCategory c : categories) names.add(c.name().getString());
+		categoryNames = List.copyOf(names);
+	}
+
+	/** The menu's category names in sidebar order (for other Demon pages that show the same sidebar). */
+	private static List<String> categoryNames = List.of();
+
+	static List<String> categoryNames(@Nullable Screen parent) {
+		// building the categories is not free: done once, not every frame
+		if (categoryNames.isEmpty()) new VoidMenuScreen(parent);
+		return categoryNames;
 	}
 
 	@Override
@@ -255,8 +267,11 @@ public class VoidMenuScreen extends Screen {
 	private static final net.minecraft.world.item.ItemStack DISCORD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG);
 	private static final net.minecraft.world.item.ItemStack SETTINGS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPARATOR);
 
-	/** The sidebar: categories, then Edit HUD, RNG Drops, Discord and Settings at the bottom. */
+	private @Nullable List<DemonFrame.Item> sidebar;
+
+	/** The sidebar: categories, then Edit HUD, RNG Drops, Discord and Settings at the bottom (built once). */
 	private List<DemonFrame.Item> sidebarItems() {
+		if (sidebar != null) return sidebar;
 		List<DemonFrame.Item> items = new ArrayList<>();
 		for (int i = 0; i < categories.size(); i++) {
 			final int index = i;
@@ -272,6 +287,7 @@ public class VoidMenuScreen extends Screen {
 		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent))));
 		items.add(new DemonFrame.Item("discord", "Discord", DISCORD_ICON, true, () -> openPage(DISCORD)));
 		items.add(new DemonFrame.Item("settings", "Settings", SETTINGS_ICON, true, () -> openPage(SETTINGS)));
+		sidebar = items;
 		return items;
 	}
 

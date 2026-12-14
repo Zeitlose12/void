@@ -128,24 +128,22 @@ public class VoidDropsScreen extends Screen {
 		return s;
 	}
 
-	/** The menu's sidebar, so RNG Drops feels like a page of /demon. */
+	/** The menu's sidebar, so RNG Drops feels like a page of /demon (built once, not every frame). */
+	private @Nullable List<DemonFrame.Item> frameItems;
+
 	private List<DemonFrame.Item> frameItems() {
+		if (frameItems != null) return frameItems;
 		List<DemonFrame.Item> items = new ArrayList<>();
-		List<net.azureaaron.dandelion.api.ConfigCategory> cats = new ArrayList<>();
-		for (net.azureaaron.dandelion.api.ConfigCategory c : de.hysky.skyblocker.config.SkyblockerConfigManager.voidCategories()) {
-			String name = c.name().getString().toLowerCase(Locale.ROOT);
-			if (name.equals("misc") || name.equals("miscellaneous")) continue;
-			cats.add(c);
-		}
-		for (int i = 0; i < cats.size(); i++) {
+		List<String> names = VoidMenuScreen.categoryNames(this.parent);
+		for (int i = 0; i < names.size(); i++) {
 			String key = "c" + i;
-			String name = cats.get(i).name().getString();
-			items.add(new DemonFrame.Item(key, name, DemonIcons.forName(name), false, () -> openMenu(key)));
+			items.add(new DemonFrame.Item(key, names.get(i), DemonIcons.forName(names.get(i)), false, () -> openMenu(key)));
 		}
 		items.add(new DemonFrame.Item("hud", "Edit HUD", new ItemStack(net.minecraft.world.item.Items.ITEM_FRAME), true, () -> openMenu("hud")));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK), true, () -> { }));
 		items.add(new DemonFrame.Item("discord", "Discord", new ItemStack(net.minecraft.world.item.Items.NAME_TAG), true, () -> openMenu("discord")));
 		items.add(new DemonFrame.Item("settings", "Settings", new ItemStack(net.minecraft.world.item.Items.COMPARATOR), true, () -> openMenu("settings")));
+		frameItems = items;
 		return items;
 	}
 
