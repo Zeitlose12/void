@@ -30,7 +30,7 @@ public class RngMeterWidget extends ElementBasedWidget {
 	private int builtFor = -1;
 
 	public RngMeterWidget() {
-		super(TITLE, 0xFF55FF, new Information("demon_rng_meter", Component.literal("RNG Meter (Slayer)")));
+		super(TITLE, 0xFF55FF, new Information("demon_rng_meter", Component.literal("RNG Meter")));
 	}
 
 	@Override
@@ -57,7 +57,7 @@ public class RngMeterWidget extends ElementBasedWidget {
 			addElement(new PlainTextElement(Component.literal("~13 bosses left").withStyle(ChatFormatting.YELLOW)));
 			return;
 		}
-		addElement(Elements.iconTextComponent(s.type().dropIcon, Component.literal(s.head()).withStyle(ChatFormatting.GRAY)));
+		addElement(Elements.iconTextComponent(s.icon(), Component.literal(s.head()).withStyle(ChatFormatting.GRAY)));
 		Component item = Component.literal(s.item()).withColor(s.itemColor());
 		if (s.percent() >= 0 && s.progress() != null) {
 			addElement(Elements.progressComponent(icon(s.item()), item, Component.literal(s.progress()), s.percent(), 0xFF55FF));

@@ -22,32 +22,49 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.skyblock.slayers.SlayerManager;
 import de.hysky.skyblocker.skyblock.slayers.SlayerType;
+import de.hysky.skyblocker.utils.Area;
+import de.hysky.skyblocker.utils.FlexibleItemStack;
+import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.Utils;
 
 /**
- * Slayer RNG Meter for the HUD: which drop you selected, how much Slayer XP is stored, how much it needs and about
- * how many bosses that still is. Read from what Hypixel shows you: Maddox's RNG Meter menu (the selected drop's
- * "Slayer XP: 31,200/50,000") and the chat line after every boss ("RNG Meter - 31,200 Stored XP"). The XP per boss is
- * learned from the difference between two kills (so boosts count), until then the base XP of the tier is used.
- * Only reads, nothing is sent or clicked.
+ * RNG Meters on the HUD: Slayer, Catacombs (F1–M7), Crystal Nucleus and Frozen Corpse. Shows the selected drop, how
+ * much is stored, how much it needs and about how many bosses/runs that still is. Read only from what Hypixel shows
+ * you: the RNG Meter menus (the SELECTED drop's "…: 31,200/50,000") and the chat line "RNG Meter - 31,200 Stored …".
+ * What one boss/run gives is learned from the difference between two (so boosts count). Nothing is sent or clicked.
  */
 public final class DemonRngMeter {
 	private static final Logger LOGGER = LogUtils.getLogger();
 	private static final Gson GSON = new Gson();
 	private static final Path FILE = SkyblockerMod.CONFIG_DIR.resolve("demon_rng.json");
-	private static final Pattern STORED = Pattern.compile("RNG Meter - ([\\d,]+) Stored XP");
+	private static final Pattern STORED = Pattern.compile("RNG Meter - ([\\d,]+) Stored");
 	private static final Pattern SET = Pattern.compile("You set your (.+?) RNG Meter to drop (.+?)!");
-	private static final Pattern SLAYER_XP = Pattern.compile("Slayer XP: ([\\d,.]+[kKmM]?)\\s*/\\s*([\\d,.]+[kKmM]?)");
+	/** "Slayer XP: 0/49,308", "Dungeon Score: 12,000/50,000" … in the lore of the selected drop. */
+	private static final Pattern PROGRESS = Pattern.compile(":\\s*([\\d,.]+[kKmM]?)\\s*/\\s*([\\d,.]+[kKmM]?)");
+	/** "(F7)" / "(M7)" in a title or the scoreboard. */
+	private static final Pattern FLOOR = Pattern.compile("\\(([FM])([1-7])\\)");
+	private static final Pattern SCOREBOARD_FLOOR = Pattern.compile("The Catacombs \\(([FM])([1-7])\\)");
+	/** "Floor VII", "Master Mode Floor III" … */
+	private static final Pattern FLOOR_WORDS = Pattern.compile("floor (vii|vi|v|iv|iii|ii|i|[1-7])\\b");
 	/** How long "RNG item dropped!" stays on the HUD. */
 	private static final long DROPPED_MS = 60_000;
+	public static final String NUCLEUS = "NUCLEUS";
+	public static final String CORPSE = "CORPSE";
+	/** All Catacombs floors, in the order of the settings. */
+	public static final String[] FLOORS = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "M1", "M2", "M3", "M4", "M5", "M6", "M7"};
 
-	/** One slayer's meter. */
+	private static final FlexibleItemStack DUNGEON_ICON = new FlexibleItemStack(Items.WITHER_SKELETON_SKULL);
+	private static final FlexibleItemStack NUCLEUS_ICON = new FlexibleItemStack(Items.AMETHYST_CLUSTER);
+	private static final FlexibleItemStack CORPSE_ICON = new FlexibleItemStack(Items.PACKED_ICE);
+
+	/** One meter (a slayer, a floor, the nucleus or the corpses). */
 	static final class Meter {
 		/** Selected drop ("" = none selected, "?" = changed, open the menu once). */
 		String item = "?";
@@ -64,10 +81,16 @@ public final class DemonRngMeter {
 		/** The last slayer of tier III or higher you did (for "Always" and the time after a boss). */
 		String shownType = "";
 		int shownTier = -1;
+		/** The last Catacombs floor you played (for "Always"). */
+		String lastFloor = "";
 	}
 
 	/** When a tier III+ quest was last running (the widget stays a while after the boss). */
 	private static long activeAt;
+	/** When you were last in a dungeon (the meter's chat line can come right as the run ends). */
+	private static long dungeonAt;
+	/** Slayer or dungeon last: which one "Always" shows when both are set to always. */
+	private static boolean dungeonLast;
 
 	private static Data data = new Data();
 	/** The slayer you last did a quest for (the quest is already over when the chat line comes). */
@@ -79,6 +102,8 @@ public final class DemonRngMeter {
 	/** What the HUD shows, worked out once a second (or when something changed), not every frame. */
 	private static @Nullable Shown cached;
 	private static int cachedFor = -1;
+	/** The floor you are in now ("" outside of the Catacombs). */
+	private static String floor = "";
 
 	private DemonRngMeter() {}
 
@@ -99,6 +124,7 @@ public final class DemonRngMeter {
 	private static void tick(Minecraft mc) {
 		if (!Utils.isOnSkyblock()) {
 			cached = null;
+			floor = "";
 			return;
 		}
 		SlayerManager.SlayerQuest q = SlayerManager.getSlayerQuest();
@@ -106,20 +132,43 @@ public final class DemonRngMeter {
 			lastType = q.slayerType;
 			lastTier = q.slayerTier.ordinal();
 		}
-		// Maddox's RNG Meter menu: read the selected drop and its progress (twice a second is plenty)
+		// twice a second is plenty for the menus, once a second for the HUD
 		if (++ticks % 10 != 0) return;
+		readFloor();
 		if (ticks % 20 == 0 || cachedFor != version) refresh();
 		if (mc.gui.screen() instanceof AbstractContainerScreen<?> screen) {
 			String title = screen.getTitle().getString();
-			if (title.endsWith(" RNG Meter")) readMenu(screen, title);
+			if (title.endsWith("RNG Meter")) readMenu(screen, title);
+		}
+	}
+
+	/** The floor from the scoreboard ("The Catacombs (M7)"). */
+	private static void readFloor() {
+		if (!Utils.isInDungeons()) {
+			floor = "";
+			return;
+		}
+		dungeonAt = System.currentTimeMillis();
+		for (String line : Utils.STRING_SCOREBOARD) {
+			Matcher m = SCOREBOARD_FLOOR.matcher(line);
+			if (m.find()) {
+				String f = m.group(1) + m.group(2);
+				if (!f.equals(floor)) {
+					floor = f;
+					data.lastFloor = f;
+					dungeonLast = true;
+					save();
+				}
+				return;
+			}
 		}
 	}
 
 	private static void readMenu(AbstractContainerScreen<?> screen, String title) {
-		SlayerType type = typeFromName(title);
-		if (type == null) return;
+		String key = keyFromName(title);
+		if (key == null) return;
 		checkAccount();
-		Meter m = meter(type);
+		Meter m = meter(key);
 		String selected = "";
 		long[] progress = null;
 		int slots = Math.min(54, screen.getMenu().slots.size());
@@ -131,7 +180,7 @@ public final class DemonRngMeter {
 			for (Component line : st.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines()) {
 				String s = line.getString();
 				if (s.contains("SELECTED")) isSelected = true;
-				Matcher x = SLAYER_XP.matcher(s);
+				Matcher x = PROGRESS.matcher(s);
 				if (x.find()) p = new long[]{number(x.group(1)), number(x.group(2))};
 			}
 			if (isSelected) {
@@ -156,16 +205,17 @@ public final class DemonRngMeter {
 	private static void onChat(String msg) {
 		Matcher stored = STORED.matcher(msg);
 		if (stored.find()) {
-			SlayerType type = lastType;
-			if (type == null) return;
+			String key = context();
+			if (key == null) return;
 			checkAccount();
-			Meter m = meter(type);
+			Meter m = meter(key);
 			long now = number(stored.group(1));
+			int tier = isSlayer(key) ? lastTier : 0;
 			if (m.stored >= 0) {
 				if (now > m.stored) {
-					// learned: what one boss of this tier gives (with all your boosts)
+					// learned: what one boss/run gives (with all your boosts)
 					m.gain = now - m.stored;
-					m.gainTier = lastTier;
+					m.gainTier = tier;
 				} else if (now < m.stored) {
 					m.droppedAt = System.currentTimeMillis();
 				}
@@ -177,10 +227,10 @@ public final class DemonRngMeter {
 		}
 		Matcher set = SET.matcher(msg);
 		if (set.find()) {
-			SlayerType type = typeFromName(set.group(1));
-			if (type == null) return;
-			Meter m = meter(type);
-			// the new drop needs a different amount: Maddox's menu tells it
+			String key = keyFromName(set.group(1));
+			if (key == null) return;
+			Meter m = meter(key);
+			// the new drop needs a different amount: the RNG Meter menu tells it
 			m.item = "?";
 			m.goal = -1;
 			version++;
@@ -188,7 +238,24 @@ public final class DemonRngMeter {
 		}
 	}
 
-	/** What the HUD shows for the slayer you are doing now; null when not in a quest of tier III or higher. */
+	/** Which meter a "RNG Meter - … Stored" line belongs to: where you are / what you just did. */
+	private static @Nullable String context() {
+		long now = System.currentTimeMillis();
+		if (SlayerManager.isInSlayerQuest() || lastType != null && now - activeAt < 20_000) {
+			if (lastType != null) return lastType.name();
+		}
+		if (!floor.isEmpty()) return floor;
+		if (now - dungeonAt < 20_000 && !data.lastFloor.isEmpty()) return data.lastFloor;
+		if (Utils.isInCrystalHollows()) return NUCLEUS;
+		if (inMineshaft()) return CORPSE;
+		return lastType != null ? lastType.name() : null;
+	}
+
+	private static boolean inMineshaft() {
+		return Utils.getLocation() == Location.GLACITE_MINESHAFTS || Utils.getArea() == Area.DwarvenMines.GLACITE_MINESHAFTS;
+	}
+
+	/** What the HUD shows now; null when nothing should show. */
 	static @Nullable Shown shown() {
 		return cached;
 	}
@@ -205,58 +272,117 @@ public final class DemonRngMeter {
 
 	private static @Nullable Shown compute() {
 		VoidSettings.Data d = VoidSettings.get();
-		if (!d.rngMeter) return null;
+		long now = System.currentTimeMillis();
+		// 1. in the Catacombs: the meter of this floor
+		if (!floor.isEmpty()) {
+			return d.rngDungeon && floorOn(d, floor) ? build(floor, 0) : null;
+		}
+		// 2. a slayer quest of tier III or higher
 		SlayerManager.SlayerQuest q = SlayerManager.getSlayerQuest();
-		SlayerType type;
-		int tier;
-		if (q != null && SlayerManager.isInSlayerQuest() && q.slayerTier.ordinal() >= 2) {
-			type = q.slayerType;
-			tier = q.slayerTier.ordinal();
-			activeAt = System.currentTimeMillis();
-			if (!type.name().equals(data.shownType) || tier != data.shownTier) {
-				data.shownType = type.name();
-				data.shownTier = tier;
+		if (d.rngMeter && q != null && SlayerManager.isInSlayerQuest() && q.slayerTier.ordinal() >= 2) {
+			activeAt = now;
+			dungeonLast = false;
+			if (!q.slayerType.name().equals(data.shownType) || q.slayerTier.ordinal() != data.shownTier) {
+				data.shownType = q.slayerType.name();
+				data.shownTier = q.slayerTier.ordinal();
 				save();
 			}
-		} else {
-			// between two bosses (or always): keep showing the last slayer
-			boolean recent = System.currentTimeMillis() - activeAt < Math.max(30, d.rngLinger) * 1000L;
-			if (!d.rngAlways && !recent || data.shownType == null || data.shownType.isEmpty()) return null;
-			try {
-				type = SlayerType.valueOf(data.shownType);
-			} catch (IllegalArgumentException _) {
-				return null;
-			}
-			tier = data.shownTier;
+			return build(q.slayerType.name(), q.slayerTier.ordinal());
 		}
-		Meter m = data.meters.get(type.name());
-		String head = type.bossName + " T" + (tier + 1);
-		return build(type, tier, head, m);
+		// 3. mining: only where they fill
+		if (d.rngNucleus && Utils.isInCrystalHollows()) return build(NUCLEUS, 0);
+		if (d.rngCorpse && inMineshaft()) return build(CORPSE, 0);
+		// 4. between two bosses / always
+		boolean slayerOk = d.rngMeter && data.shownType != null && !data.shownType.isEmpty();
+		boolean recent = now - activeAt < Math.max(30, d.rngLinger) * 1000L;
+		Shown slayer = slayerOk && (recent || d.rngAlways) ? lastSlayer() : null;
+		boolean dungeonOk = d.rngDungeon && d.rngDungeonAlways && data.lastFloor != null && !data.lastFloor.isEmpty() && floorOn(d, data.lastFloor);
+		Shown dungeon = dungeonOk ? build(data.lastFloor, 0) : null;
+		if (slayer != null && recent) return slayer;
+		if (dungeon != null && (dungeonLast || slayer == null)) return dungeon;
+		return slayer;
 	}
 
-	private static Shown build(SlayerType slayer, int tier, String head, @Nullable Meter m) {
-		if (m == null || m.item.equals("?")) return new Shown(slayer, head, "Open Maddox's RNG Meter once", null, null, -1, 0xFFFF55);
-		if (System.currentTimeMillis() - m.droppedAt < DROPPED_MS) return new Shown(slayer, head, "RNG item dropped! Meter reset", null, null, -1, 0x55FF55);
-		if (m.item.isEmpty()) return new Shown(slayer, head, "No RNG drop selected", null, null, -1, 0xFF5555);
-		if (m.goal <= 0 || m.stored < 0) return new Shown(slayer, head, m.item, "Open Maddox's RNG Meter once", null, -1, 0xFFAA00);
-		float pct = Math.min(100f, m.stored * 100f / m.goal);
-		long gain = m.gain > 0 && m.gainTier == tier ? m.gain : base(slayer, tier);
-		boolean estimated = !(m.gain > 0 && m.gainTier == tier);
-		String bosses;
-		if (m.stored >= m.goal) {
-			bosses = "next boss: guaranteed!";
-		} else if (gain > 0) {
-			long left = (m.goal - m.stored + gain - 1) / gain;
-			bosses = (estimated ? "~" : "") + String.format(Locale.ROOT, "%,d", left) + (left == 1 ? " boss left" : " bosses left");
-		} else {
-			bosses = "kill 2 bosses to learn XP";
+	private static @Nullable Shown lastSlayer() {
+		try {
+			return build(SlayerType.valueOf(data.shownType).name(), data.shownTier);
+		} catch (IllegalArgumentException _) {
+			return null;
 		}
-		String progress = String.format(Locale.ROOT, "%s / %s XP · %.0f%%", shortNumber(m.stored), shortNumber(m.goal), Math.floor(pct));
-		return new Shown(slayer, head, m.item, progress, bosses, pct, 0xFFAA00);
+	}
+
+	private static boolean floorOn(VoidSettings.Data d, String f) {
+		return d.rngFloors != null && d.rngFloors.contains(f);
+	}
+
+	static boolean isSlayer(String key) {
+		for (SlayerType t : SlayerType.values()) {
+			if (t.name().equals(key)) return true;
+		}
+		return false;
+	}
+
+	/** Headline, icon and unit of a meter. */
+	private static Shown build(String key, int tier) {
+		Meter m = data.meters.get(key);
+		FlexibleItemStack icon;
+		String head;
+		String unit;
+		long base;
+		String what;
+		if (isSlayer(key)) {
+			SlayerType type = SlayerType.valueOf(key);
+			icon = type.dropIcon;
+			head = type.bossName + " T" + (tier + 1);
+			unit = "XP";
+			base = tier >= 0 && tier < type.xpPerTier.length ? type.xpPerTier[tier] : -1;
+			what = "boss";
+		} else if (key.equals(NUCLEUS)) {
+			icon = NUCLEUS_ICON;
+			head = "Crystal Nucleus";
+			unit = "XP";
+			base = 1000;
+			what = "run";
+		} else if (key.equals(CORPSE)) {
+			icon = CORPSE_ICON;
+			head = "Frozen Corpse";
+			unit = "XP";
+			base = -1;
+			what = "corpse";
+		} else {
+			icon = DUNGEON_ICON;
+			head = "Catacombs " + key;
+			unit = "Score";
+			base = -1;
+			what = "run";
+		}
+		String menu = isSlayer(key) ? "Open Maddox's RNG Meter once" : "Open the RNG Meter menu once";
+		if (m == null || m.item.equals("?")) return new Shown(icon, head, menu, null, null, -1, 0xFFFF55);
+		if (System.currentTimeMillis() - m.droppedAt < DROPPED_MS) return new Shown(icon, head, "RNG item dropped! Meter reset", null, null, -1, 0x55FF55);
+		if (m.item.isEmpty()) return new Shown(icon, head, "No RNG drop selected", null, null, -1, 0xFF5555);
+		if (m.goal <= 0 || m.stored < 0) return new Shown(icon, head, m.item, menu, null, -1, 0xFFAA00);
+		float pct = Math.min(100f, m.stored * 100f / m.goal);
+		boolean learned = m.gain > 0 && (!isSlayer(key) || m.gainTier == tier);
+		long gain = learned ? m.gain : base;
+		String left;
+		if (m.stored >= m.goal) {
+			left = "next " + what + ": guaranteed!";
+		} else if (gain > 0) {
+			long n = (m.goal - m.stored + gain - 1) / gain;
+			left = (learned ? "" : "~") + String.format(Locale.ROOT, "%,d", n) + " " + what + (n == 1 ? "" : plural(what)) + " left";
+		} else {
+			left = "2 " + what + "s to learn the gain";
+		}
+		String progress = String.format(Locale.ROOT, "%s / %s %s · %.0f%%", shortNumber(m.stored), shortNumber(m.goal), unit, Math.floor(pct));
+		return new Shown(icon, head, m.item, progress, left, pct, 0xFFAA00);
+	}
+
+	private static String plural(String word) {
+		return word.endsWith("s") ? "es" : "s";
 	}
 
 	/** One HUD state: headline, item (or message), progress line and percent (-1 = no bar). */
-	record Shown(SlayerType type, String head, String item, @Nullable String progress, @Nullable String bosses, float percent, int itemColor) {}
+	record Shown(FlexibleItemStack icon, String head, String item, @Nullable String progress, @Nullable String bosses, float percent, int itemColor) {}
 
 	/** 31200 → "31.2k", 1500000 → "1.5M" (keeps the HUD narrow). */
 	static String shortNumber(long n) {
@@ -270,26 +396,43 @@ public final class DemonRngMeter {
 		return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
 	}
 
-	/** Base Slayer XP of a tier (until Demon learned your real value). */
-	private static long base(SlayerType type, int tier) {
-		return tier >= 0 && tier < type.xpPerTier.length ? type.xpPerTier[tier] : -1;
+	private static Meter meter(String key) {
+		return data.meters.computeIfAbsent(key, _ -> new Meter());
 	}
 
-	private static Meter meter(SlayerType type) {
-		return data.meters.computeIfAbsent(type.name(), _ -> new Meter());
-	}
-
-	private static @Nullable SlayerType typeFromName(String text) {
+	/** Which meter a menu title or a chat name means: a slayer, a floor, the nucleus or the corpses. */
+	private static @Nullable String keyFromName(String text) {
 		String t = text.toLowerCase(Locale.ROOT);
+		if (t.contains("nucleus")) return NUCLEUS;
+		if (t.contains("corpse")) return CORPSE;
+		Matcher f = FLOOR.matcher(text);
+		if (f.find()) return f.group(1) + f.group(2);
+		if (t.contains("catacombs") || t.contains("floor") || t.contains("master mode")) {
+			Matcher w = FLOOR_WORDS.matcher(t);
+			if (w.find()) return (t.contains("master") ? "M" : "F") + roman(w.group(1));
+			return floor.isEmpty() ? null : floor;
+		}
 		for (SlayerType type : SlayerType.values()) {
-			if (t.contains(type.bossName.toLowerCase(Locale.ROOT))) return type;
+			if (t.contains(type.bossName.toLowerCase(Locale.ROOT))) return type.name();
 		}
 		// short names ("Sven RNG Meter", "Revenant …")
 		for (SlayerType type : SlayerType.values()) {
 			String first = type.bossName.split(" ")[0].toLowerCase(Locale.ROOT);
-			if (t.contains(first)) return type;
+			if (t.contains(first)) return type.name();
 		}
 		return null;
+	}
+
+	private static int roman(String s) {
+		return switch (s) {
+			case "i", "1" -> 1;
+			case "ii", "2" -> 2;
+			case "iii", "3" -> 3;
+			case "iv", "4" -> 4;
+			case "v", "5" -> 5;
+			case "vi", "6" -> 6;
+			default -> 7;
+		};
 	}
 
 	/** "31,200" / "49.3k" / "1.2M" → number. */
@@ -320,6 +463,7 @@ public final class DemonRngMeter {
 			data.meters.clear();
 			data.shownType = "";
 			data.shownTier = -1;
+			data.lastFloor = "";
 		}
 		data.account = me;
 		save();
@@ -332,6 +476,8 @@ public final class DemonRngMeter {
 				if (d != null) data = d;
 				if (data.account == null) data.account = "";
 				if (data.meters == null) data.meters = new HashMap<>();
+				if (data.shownType == null) data.shownType = "";
+				if (data.lastFloor == null) data.lastFloor = "";
 			}
 		} catch (Exception e) {
 			LOGGER.warn("[Demon] Could not read demon_rng.json", e);

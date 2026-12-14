@@ -1,10 +1,11 @@
-### Demon Alpha – showcase build
+### Demon Beta – the remaining Skyblocker displays in the Demon look
 
-- Liquid-glass `/demon` menu (two styles, accent colours, glass strength) and own title screen
-- Item search (Ctrl+K) with prices, recipes, "used in" and Quick Supercraft (also for items with several recipes)
-- Auction House & Bazaar redesign, Bazaar orders green/orange by fill state
-- RNG drop cards with own animations, dye and trophy designs, categories, per-drop on/off
-- Slayer: Re-heated Gummy warning and timer, RNG Meter HUD widget with settings
-- Credits page in `/demon` → Settings
+- Status bars (health, mana, defense, XP) in glass – switch between Demon and Skyblocker in `/demon` → Settings
+- Crystal Hollows map with a glass frame and round waypoint dots, powder mining tracker as a clean list
+- Glacite cold: soft frost edge plus a movable Cold widget
+- Slayer boss bar, event notifications, quick nav tabs, fancy crafting table and chest value in glass
+- Corpse profit, waypoints and speed preset screens with a glass backdrop and glass buttons
+- New **RNG Meter** page: Slayer (while slaying / always), Catacombs F1–M7 (pick your floors, in the dungeon / always), Crystal Nucleus (only in the Crystal Hollows), Frozen Corpse (only in a Glacite Mineshaft)
+- Credits: thanks to SkyHanni for the RNG Meter idea
 
-**Next – Beta:** the remaining Skyblocker displays (Crystal Hollows map and more) in the Demon look.
+**Next – Release:** all Skyblocker features back (without Dungeons and Kuudra) as "Demon Full".

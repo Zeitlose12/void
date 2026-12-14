@@ -15,6 +15,7 @@ and all [Skyblocker contributors](https://github.com/SkyblockerMod/Skyblocker/gr
 - Skyblocker: <https://github.com/SkyblockerMod/Skyblocker> · [Modrinth](https://modrinth.com/mod/skyblocker-liap) · [Discord](https://discord.com/invite/aNNJHQykck)
 - Every Skyblocker feature, the item repo handling, the HUD system and the config are their work.
 - The original Skyblocker readme is kept in [`SKYBLOCKER_README.md`](SKYBLOCKER_README.md).
+- Thanks to [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) – Demon's RNG Meter idea was inspired by their mod (no code copied).
 - The in-game credits are in `/demon` → **Settings** → **Credits**.
 
 ## What Demon adds
@@ -23,7 +24,9 @@ and all [Skyblocker contributors](https://github.com/SkyblockerMod/Skyblocker/gr
 - **Item search (Ctrl+K)** – prices, recipes, "used in" and **Quick Supercraft** (Hypixel's recipe menu in the Demon look)
 - **Auction House & Bazaar redesign** – tiles, categories, bigger buttons, Bazaar orders green/orange by fill state
 - **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, own categories, per-drop on/off
-- **Slayer helpers** – Re-heated Gummy warning and timer, **RNG Meter** HUD widget
+- **Slayer helpers** – Re-heated Gummy warning and timer
+- **RNG Meter** HUD widget – Slayer, Catacombs F1–M7 (pick your floors), Crystal Nucleus, Frozen Corpse
+- **Skyblocker displays in the Demon look** – status bars (switchable), Crystal Hollows map, powder tracker, Glacite cold, slayer boss bar, event toasts, quick nav tabs, crafting table, chest value, corpse profit / waypoints / speed preset screens
 - Features Grundsteuer doesn't use are hidden and switched off (see [`VOID_FEATURES.md`](VOID_FEATURES.md))
 
 Demon only shows information and changes how menus look. It sends nothing on its own and never clicks for you.

@@ -80,6 +80,13 @@ public final class VoidSettings {
 		public boolean rngAlways = false;
 		/** How long it stays after a boss, waiting for the next quest (seconds). */
 		public int rngLinger = 120;
+		/** Catacombs RNG Meter: on/off, always (last floor) or only in the dungeon, and for which floors. */
+		public boolean rngDungeon = true;
+		public boolean rngDungeonAlways = false;
+		public java.util.List<String> rngFloors = new java.util.ArrayList<>(java.util.List.of(DemonRngMeter.FLOORS));
+		/** Crystal Nucleus meter (only in the Crystal Hollows) and Frozen Corpse meter (only in a Glacite Mineshaft). */
+		public boolean rngNucleus = true;
+		public boolean rngCorpse = true;
 		/** How long the warning stays (seconds) and how big it is (1 = normal). */
 		public float gummySeconds = 6f;
 		public float gummyScale = 1f;

@@ -147,6 +147,7 @@ public class VoidDropsScreen extends Screen {
 			items.add(new DemonFrame.Item(key, names.get(i), DemonIcons.forName(names.get(i)), false, () -> openMenu(key)));
 		}
 		items.add(new DemonFrame.Item("hud", "Edit HUD", new ItemStack(net.minecraft.world.item.Items.ITEM_FRAME), true, () -> openMenu("hud")));
+		items.add(new DemonFrame.Item("meter", "RNG Meter", VoidMenuScreen.METER_ICON, true, () -> openMenu("meter")));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK), true, () -> { }));
 		items.add(new DemonFrame.Item("discord", "Discord", new ItemStack(net.minecraft.world.item.Items.NAME_TAG), true, () -> openMenu("discord")));
 		items.add(new DemonFrame.Item("settings", "Settings", new ItemStack(net.minecraft.world.item.Items.COMPARATOR), true, () -> openMenu("settings")));

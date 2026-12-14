@@ -55,6 +55,7 @@ public class VoidMenuScreen extends Screen {
 	private int contentBottom = DemonFrame.bottom();
 	private static final int SETTINGS = -1;
 	private static final int DISCORD = -2;
+	private static final int METER = -3;
 	private static final int GLFW_ESCAPE = 256;
 	private static final int GLFW_BACKSPACE = 259;
 
@@ -262,6 +263,8 @@ public class VoidMenuScreen extends Screen {
 			settings(g, mx, my);
 		} else if (page == DISCORD && query.isEmpty()) {
 			discord(g, mx, my);
+		} else if (page == METER && query.isEmpty()) {
+			settings(g, mx, my);
 		} else {
 			main(g, mx, my);
 		}
@@ -270,6 +273,7 @@ public class VoidMenuScreen extends Screen {
 	}
 
 	private static final net.minecraft.world.item.ItemStack HUD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ITEM_FRAME);
+	static final net.minecraft.world.item.ItemStack METER_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
 	private static final net.minecraft.world.item.ItemStack DROPS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
 	private static final net.minecraft.world.item.ItemStack DISCORD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG);
 	private static final net.minecraft.world.item.ItemStack SETTINGS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPARATOR);
@@ -291,6 +295,7 @@ public class VoidMenuScreen extends Screen {
 			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
 			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
 		}));
+		items.add(new DemonFrame.Item("meter", "RNG Meter", METER_ICON, true, () -> openPage(METER)));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent).still())));
 		items.add(new DemonFrame.Item("discord", "Discord", DISCORD_ICON, true, () -> openPage(DISCORD)));
 		items.add(new DemonFrame.Item("settings", "Settings", SETTINGS_ICON, true, () -> openPage(SETTINGS)));
@@ -302,6 +307,7 @@ public class VoidMenuScreen extends Screen {
 		if (!query.isEmpty()) return "";
 		if (page == SETTINGS) return "settings";
 		if (page == DISCORD) return "discord";
+		if (page == METER) return "meter";
 		return "c" + page;
 	}
 
@@ -310,6 +316,7 @@ public class VoidMenuScreen extends Screen {
 		if (!query.isEmpty()) return "Search in all features";
 		if (page == SETTINGS) return "Demon itself: look, title screen, layout";
 		if (page == DISCORD) return "Your \"Playing Demon\" status";
+		if (page == METER) return "Slayer, Catacombs and mining RNG Meters on your HUD";
 		return "Skyblocker features · click a line for its options";
 	}
 
@@ -317,6 +324,7 @@ public class VoidMenuScreen extends Screen {
 	public VoidMenuScreen page(String key) {
 		if (key.equals("settings")) openPage(SETTINGS);
 		else if (key.equals("discord")) openPage(DISCORD);
+		else if (key.equals("meter")) openPage(METER);
 		else if (key.startsWith("c")) {
 			try {
 				openPage(Integer.parseInt(key.substring(1)));
@@ -410,50 +418,93 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
-	/** RNG Meter card under the Gummy card on the Slayers page. */
-	private int rngCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
-		VoidSettings.Data d = VoidSettings.get();
-		int h = 22 + 3 * 18 + 22;
-		int pink = 0xFF55FF;
-		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
-		Glass.rimColor(g, x, y, r, y + h, 0.55f, pink);
-		g.text(this.ui, Component.literal("RNG Meter").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, pink), true);
-		g.text(this.ui, Component.literal("Demon"), r - 8 - this.ui.width("Demon"), y + 7, Glass.TEXT_DIM, true);
-		int ry = y + 22;
-		if (ry + 14 > top && ry < bottom) {
-			boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
-			if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
-			g.text(this.ui, Component.literal("Show RNG Meter (tier III and up)"), x + 10, ry + 4, Glass.TEXT, true);
-			Glass.toggle(g, r - 30, ry + 3, d.rngMeter, 1f);
-			canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> gummySet(() -> d.rngMeter = !d.rngMeter));
-		}
-		ry += 18;
-		if (ry + 14 > top && ry < bottom) {
-			choiceRow(g, mx, my, x + 4, r - 4, ry, "When", new String[][] {{"SLAYER", "While slaying"}, {"ALWAYS", "Always"}},
-					d.rngAlways ? "ALWAYS" : "SLAYER", v -> gummySet(() -> d.rngAlways = v.equals("ALWAYS")));
-		}
-		ry += 18;
-		if (ry + 14 > top && ry < bottom) {
-			g.text(this.ui, Component.literal(d.rngAlways ? "Stays after a boss (only for \"While slaying\")" : "Stays after a boss"), x + 10, ry + 4,
-					d.rngAlways ? Glass.TEXT_DIM : Glass.TEXT, true);
-			number(g, mx, my, d.rngLinger >= 60 ? d.rngLinger / 60 + " min" : d.rngLinger + " s", r - 8, ry,
-					() -> gummySet(() -> d.rngLinger = d.rngLinger <= 60 ? Math.max(30, d.rngLinger - 30) : d.rngLinger - 60),
-					() -> gummySet(() -> d.rngLinger = d.rngLinger < 60 ? d.rngLinger + 30 : Math.min(600, d.rngLinger + 60)));
-		}
-		int ly = ry + 20;
-		if (ly + 12 > top && ly < bottom) {
-			String label = "RNG Meter widget: ";
-			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
-			int lx = x + 10 + this.ui.width(label);
-			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
-			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
-			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
-				Location here = Utils.getLocation();
-				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
-				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
-			});
+	/** On the Slayers page: where the RNG Meter settings are now. */
+	private int rngLink(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		int h = 22;
+		if (y + h > top && y < bottom) {
+			boolean hover = DemonCanvas.over(mx, my, x, Math.max(y, top), r, Math.min(y + h, bottom));
+			Glass.round(g, x, y, r, y + h, Glass.argb(hover ? 0.10f : 0.06f, 0xFFFFFF));
+			Glass.rimColor(g, x, y, r, y + h, 0.55f, 0xFF55FF);
+			g.text(this.ui, Component.literal("RNG Meter").withStyle(ChatFormatting.BOLD), x + 8, y + 7, 0xFFFF55FF, true);
+			String more = "Settings ›";
+			g.text(this.ui, Component.literal(more), r - 8 - this.ui.width(more), y + 7, hover ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(x, Math.max(y, top), r, Math.min(y + h, bottom), () -> openPage(METER));
 		}
 		return y + h + 8;
+	}
+
+	/** The RNG Meter page: Slayer, Catacombs (which floors), Crystal Nucleus and Frozen Corpse. */
+	private int meterBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
+		VoidSettings.Data d = VoidSettings.get();
+		int l = mainL;
+		int r = detailR - 6;
+		int y = startY;
+
+		g.text(this.ui, Component.literal("The RNG Meter widget: place it once per island in"), l, y + 3, Glass.TEXT_DIM, true);
+		int lx = l + this.ui.width("The RNG Meter widget: place it once per island in") + 4;
+		boolean lh = DemonCanvas.over(mx, my, lx, y, lx + this.ui.width("Edit HUD ›"), y + 12);
+		g.text(this.ui, Component.literal("Edit HUD ›"), lx, y + 3, lh ? Glass.accentLight() : Glass.accent(), true);
+		canvas.hit(lx, y, lx + this.ui.width("Edit HUD ›"), y + 12, () -> {
+			Location here = Utils.getLocation();
+			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+		});
+		y += 18;
+
+		// slayer
+		g.text(this.ui, Component.literal("Slayer"), l, y, Glass.TEXT_DIM, true);
+		y += 12;
+		y = switchRow(g, mx, my, l, r, y, "Revenant, Tarantula, Sven, Voidgloom, Riftstalker, Inferno (tier III+)", d.rngMeter, () -> d.rngMeter = !d.rngMeter);
+		y = choiceRow(g, mx, my, l, r, y, "When", new String[][] {{"SLAYER", "While slaying"}, {"ALWAYS", "Always"}},
+				d.rngAlways ? "ALWAYS" : "SLAYER", v -> d.rngAlways = v.equals("ALWAYS"));
+		g.text(this.ui, Component.literal("Stays after a boss"), l + 6, y + 4, d.rngAlways ? Glass.TEXT_DIM : Glass.TEXT, true);
+		number(g, mx, my, d.rngLinger >= 60 ? d.rngLinger / 60 + " min" : d.rngLinger + " s", r - 6, y,
+				() -> gummySet(() -> d.rngLinger = d.rngLinger <= 60 ? Math.max(30, d.rngLinger - 30) : d.rngLinger - 60),
+				() -> gummySet(() -> d.rngLinger = d.rngLinger < 60 ? d.rngLinger + 30 : Math.min(600, d.rngLinger + 60)));
+		y += ROW + 8;
+
+		// catacombs
+		g.text(this.ui, Component.literal("Catacombs"), l, y, Glass.TEXT_DIM, true);
+		y += 12;
+		y = switchRow(g, mx, my, l, r, y, "Catacombs RNG Meter (the floor you are in)", d.rngDungeon, () -> d.rngDungeon = !d.rngDungeon);
+		y = choiceRow(g, mx, my, l, r, y, "When", new String[][] {{"DUNGEON", "In the dungeon"}, {"ALWAYS", "Always"}},
+				d.rngDungeonAlways ? "ALWAYS" : "DUNGEON", v -> d.rngDungeonAlways = v.equals("ALWAYS"));
+		if (d.rngFloors == null) d.rngFloors = new ArrayList<>();
+		for (int row = 0; row < 2; row++) {
+			g.text(this.ui, Component.literal(row == 0 ? "Floors" : "Master"), l + 6, y + 4, Glass.TEXT, true);
+			int cx = l + 60;
+			for (int i = 0; i < 7; i++) {
+				String f = DemonRngMeter.FLOORS[row * 7 + i];
+				boolean on = d.rngFloors.contains(f);
+				boolean h = DemonCanvas.over(mx, my, cx, y + 1, cx + 26, y + 15);
+				Glass.round(g, cx, y + 1, cx + 26, y + 15, on ? Glass.argb(0.28f, 0xFF55FF) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
+				if (on) Glass.rimColor(g, cx, y + 1, cx + 26, y + 15, 0.7f, 0xFF55FF);
+				g.centeredText(this.ui, Component.literal(f), cx + 13, y + 4, on ? Glass.TEXT : Glass.TEXT_DIM);
+				canvas.hit(cx, y + 1, cx + 26, y + 15, () -> {
+					if (!d.rngFloors.remove(f)) d.rngFloors.add(f);
+					VoidSettings.save();
+				});
+				cx += 30;
+			}
+			y += ROW + 2;
+		}
+		int allW = this.ui.width("All") + 14;
+		int noneW = this.ui.width("None") + 14;
+		canvas.button(g, this.ui, mx, my, l + 60, y, allW, ROW - 2, "All", false, () -> gummySet(() -> {
+			d.rngFloors.clear();
+			d.rngFloors.addAll(List.of(DemonRngMeter.FLOORS));
+		}));
+		canvas.button(g, this.ui, mx, my, l + 64 + allW, y, noneW, ROW - 2, "None", false, () -> gummySet(() -> d.rngFloors.clear()));
+		String count = d.rngFloors.size() + " selected";
+		g.text(this.ui, Component.literal(count), r - 6 - this.ui.width(count), y + 4, Glass.TEXT_DIM, true);
+		y += ROW + 8;
+
+		// mining
+		g.text(this.ui, Component.literal("Mining"), l, y, Glass.TEXT_DIM, true);
+		y += 12;
+		y = switchRow(g, mx, my, l, r, y, "Crystal Nucleus (only in the Crystal Hollows)", d.rngNucleus, () -> d.rngNucleus = !d.rngNucleus);
+		y = switchRow(g, mx, my, l, r, y, "Frozen Corpse (only in a Glacite Mineshaft)", d.rngCorpse, () -> d.rngCorpse = !d.rngCorpse);
+		return y + 4;
 	}
 
 	private static void gummySet(Runnable change) {
@@ -465,6 +516,7 @@ public class VoidMenuScreen extends Screen {
 		if (!query.isEmpty()) return "Search";
 		if (page == SETTINGS) return "Settings";
 		if (page == DISCORD) return "Discord";
+		if (page == METER) return "RNG Meter";
 		return page >= 0 && page < categories.size() ? categories.get(page).name().getString() : "";
 	}
 
@@ -515,7 +567,7 @@ public class VoidMenuScreen extends Screen {
 		int y = top - mainScroll;
 		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Slayer")) {
 			y = gummyCard(g, mx, my, x, r, y, top, bottom);
-			y = rngCard(g, mx, my, x, r, y, top, bottom);
+			y = rngLink(g, mx, my, x, r, y, top, bottom);
 		}
 		String lastCat = null;
 		Card tooltipCard = null;
@@ -834,7 +886,7 @@ public class VoidMenuScreen extends Screen {
 		int view = contentBottom - contentTop + 4;
 		settingsScroll = Math.max(0, Math.min(settingsScroll, Math.max(0, settingsHeight - view)));
 		canvas.scissor(g, mainL - 2, contentTop - 2, detailR + 2, contentBottom + 2);
-		int end = settingsBody(g, mx, my, contentTop - settingsScroll);
+		int end = page == METER ? meterBody(g, mx, my, contentTop - settingsScroll) : settingsBody(g, mx, my, contentTop - settingsScroll);
 		canvas.unscissor(g);
 		settingsHeight = end + settingsScroll - contentTop + 6;
 		if (settingsHeight > view) {
@@ -990,13 +1042,14 @@ public class VoidMenuScreen extends Screen {
 		y += 10;
 		g.text(this.ui, Component.literal("Credits"), l, y, Glass.TEXT_DIM, true);
 		y += 12;
-		int h = 4 * 11 + 12;
-		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));
 		String[] lines = {
 				"Demon " + DemonFrame.version() + " by Grundsteuer - a personal fork of Skyblocker.",
 				"Skyblocker is made by the Skyblocker team and its contributors.",
 				"All Skyblocker features and the base of this mod are their work.",
-				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker."};
+				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker.",
+				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod."};
+		int h = lines.length * 11 + 12;
+		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));
 		for (int i = 0; i < lines.length; i++) {
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, lines[i], r - l - 16)), l + 8, y + 6 + i * 11, i == 0 ? Glass.TEXT : 0xFFB8BDC8, true);
 		}
@@ -1062,7 +1115,7 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		int mx = canvas.x(mouseX);
-		if (mx >= mainL && page == SETTINGS && query.isEmpty()) {
+		if (mx >= mainL && (page == SETTINGS || page == METER) && query.isEmpty()) {
 			settingsScroll = Math.max(0, settingsScroll - (int) (scrollY * 20));
 			return true;
 		}
