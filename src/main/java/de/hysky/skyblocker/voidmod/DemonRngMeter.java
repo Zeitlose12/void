@@ -388,13 +388,15 @@ public final class DemonRngMeter {
 			icon = CORPSE_ICON;
 			head = "Frozen Corpse";
 			unit = "XP";
-			base = -1;
+			// Lapis 500, Umber/Tungsten 2,500, Vanguard 25,000 XP: until learned, an Umber/Tungsten corpse
+			base = 2500;
 			what = "corpse";
 		} else {
 			icon = DUNGEON_ICON;
 			head = "Catacombs " + key;
 			unit = "Score";
-			base = -1;
+			// every S+ run adds its score: about 300 until your real gain is learned
+			base = 300;
 			what = "run";
 		}
 		String menu = isSlayer(key) ? "Open Maddox's RNG Meter once" : "Open the RNG Meter menu once";

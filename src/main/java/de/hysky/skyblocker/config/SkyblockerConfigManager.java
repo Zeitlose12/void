@@ -158,7 +158,7 @@ public class SkyblockerConfigManager {
 
 	/**
 	 * Void: the categories shown in Void's menu, built on the same config object the classic menu edits.
-	 * Dungeons, Foraging, Crimson Isle, Farming and Chat are left out on purpose.
+	 * Foraging, Crimson Isle (with Kuudra), Farming and Chat are left out on purpose; Dungeons are back since Demon 56.
 	 */
 	public static List<ConfigCategory> voidCategories() {
 		SkyblockerConfig defaults = CONFIG_MANAGER.defaults();
@@ -171,17 +171,17 @@ public class SkyblockerConfigManager {
 				HuntingCategory.create(defaults, config),
 				OtherLocationsCategory.create(defaults, config),
 				SlayersCategory.create(defaults, config),
+				DungeonsCategory.create(defaults, config),
 				QuickNavigationCategory.create(defaults, config),
 				EventNotificationsCategory.create(defaults, config),
 				MiscCategory.create(defaults, config));
 	}
 
-	/** Void: the categories Void leaves out completely (Odin, Stella and Devonian do dungeons). Their switches get turned off. */
+	/** Void: the categories Demon leaves out completely. Their switches get turned off. */
 	public static List<ConfigCategory> voidExcludedCategories() {
 		SkyblockerConfig defaults = CONFIG_MANAGER.defaults();
 		SkyblockerConfig config = CONFIG_MANAGER.unpatchedInstance();
 		return List.of(
-				DungeonsCategory.create(defaults, config),
 				ForagingCategory.create(defaults, config),
 				CrimsonIsleCategory.create(defaults, config),
 				FarmingCategory.create(defaults, config),

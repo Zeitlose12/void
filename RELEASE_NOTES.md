@@ -7,5 +7,6 @@
 - Corpse profit, waypoints and speed preset screens with a glass backdrop and glass buttons
 - New **RNG Meter** page: Slayer (while slaying / always), Catacombs F1–M7 (pick your floors, in the dungeon / always), Crystal Nucleus (only in the Crystal Hollows), Frozen Corpse (only in a Glacite Mineshaft)
 - Credits: thanks to SkyHanni for the RNG Meter idea
+- **Dungeons are back** (without solvers, glow through walls and auto messages) – your old Skyblocker dungeon settings are taken over once
 
-**Next – Release:** all Skyblocker features back (without Dungeons and Kuudra) as "Demon Full".
+**Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

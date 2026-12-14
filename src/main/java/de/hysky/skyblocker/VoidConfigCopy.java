@@ -30,6 +30,28 @@ public final class VoidConfigCopy {
 		CONFIG_FILE = config.resolve("void.json");
 		CONFIG_DIR = config.resolve("void");
 		copyOnce(config.resolve("skyblocker.json"), CONFIG_FILE, config.resolve("skyblocker"), CONFIG_DIR);
+		restoreSectionOnce(config.resolve("skyblocker.json"), CONFIG_FILE, "dungeons", CONFIG_DIR.resolve(".restored_dungeons"));
+	}
+
+	/**
+	 * Demon 56: Dungeons are back. Demon had switched the left-out categories off in its own copy, so your old
+	 * Dungeon settings are taken once more from Skyblocker's {@code skyblocker.json} (only read, never changed).
+	 */
+	private static void restoreSectionOnce(Path from, Path to, String section, Path marker) {
+		try {
+			if (Files.exists(marker) || !Files.isRegularFile(from) || !Files.isRegularFile(to)) return;
+			com.google.gson.JsonObject src = com.google.gson.JsonParser.parseString(Files.readString(from)).getAsJsonObject();
+			com.google.gson.JsonObject dst = com.google.gson.JsonParser.parseString(Files.readString(to)).getAsJsonObject();
+			if (src.has(section) && src.get(section).isJsonObject()) {
+				dst.add(section, src.get(section).deepCopy());
+				Files.writeString(to, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(dst));
+				LOGGER.info("[Demon] Took your {} settings from Skyblocker once more", section);
+			}
+			Files.createDirectories(marker.getParent());
+			Files.writeString(marker, "done");
+		} catch (Exception e) {
+			LOGGER.error("[Demon] Could not take the {} settings from Skyblocker", section, e);
+		}
 	}
 
 	private VoidConfigCopy() {}

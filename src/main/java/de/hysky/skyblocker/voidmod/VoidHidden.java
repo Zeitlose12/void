@@ -46,7 +46,20 @@ public final class VoidHidden {
 			"skyblocker.config.otherLocations.end",
 			"skyblocker.config.otherLocations.spidersDen",
 			"skyblocker.config.slayer.slayerHud",
-			"skyblocker.config.misc.richPresence");
+			"skyblocker.config.misc.richPresence",
+			// Dungeons are back, but without the grey-zone parts: solvers, glow/boxes through walls,
+			// automatic chat messages and the blood camp prediction stay off
+			"skyblocker.config.dungeons.puzzle",
+			"skyblocker.config.dungeons.terminals",
+			"skyblocker.config.dungeons.devices",
+			"skyblocker.config.dungeons.starredMobGlow",
+			"skyblocker.config.dungeons.starredMobBoundingBoxes",
+			"skyblocker.config.dungeons.classBasedPlayerGlow",
+			"skyblocker.config.dungeons.livid",
+			"skyblocker.config.dungeons.batMessage",
+			"skyblocker.config.dungeons.mimicMessage",
+			"skyblocker.config.dungeons.princeMessage",
+			"skyblocker.config.dungeons.bloodCampHelper");
 
 	private VoidHidden() {}
 
