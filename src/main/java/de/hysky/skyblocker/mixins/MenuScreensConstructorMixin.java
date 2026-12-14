@@ -69,6 +69,13 @@ public interface MenuScreensConstructorMixin<T extends AbstractContainerMenu> {
 				ci.cancel();
 			}
 
+			// Demon: Quick Supercraft for items with several recipes - Hypixel's list to pick one, in glass
+			case ChestMenu containerScreenHandler when de.hysky.skyblocker.voidmod.DemonSupercraft.chooser(nameLowercase) -> {
+				client.player.containerMenu = containerScreenHandler;
+				client.gui.setScreen(new VoidChestScreen(containerScreenHandler, player.getInventory(), name));
+				ci.cancel();
+			}
+
 			// Demon: Quick Supercraft - the recipe menu we just asked Hypixel for, in the glass look
 			case ChestMenu containerScreenHandler when DemonSupercraft.wants(nameLowercase) -> {
 				client.player.containerMenu = containerScreenHandler;

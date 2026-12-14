@@ -49,6 +49,28 @@ public final class DemonSupercraft {
 		return c;
 	}
 
+	private static final java.util.regex.Pattern CHOOSER = java.util.regex.Pattern.compile("\"(.+)\" recipes");
+
+	/**
+	 * Items with more than one recipe: Hypixel first opens '"TERMINATOR" Recipes' to pick one. It is shown in
+	 * Demon's glass ({@link VoidChestScreen}); the recipe you click in it then opens in the recipe window.
+	 */
+	public static boolean chooser(String titleLowercase) {
+		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
+		java.util.regex.Matcher m = CHOOSER.matcher(titleLowercase.trim());
+		if (!m.matches()) return false;
+		String t = clean(m.group(1));
+		String e = clean(expected);
+		if (t.isEmpty() || !(t.equals(e) || t.startsWith(e) || e.startsWith(t))) return false;
+		expected = null;
+		return true;
+	}
+
+	/** A recipe picked in the list: the next menu is that recipe. */
+	public static boolean isChooser(String titleLowercase) {
+		return CHOOSER.matcher(titleLowercase.trim()).matches();
+	}
+
 	/** Is this the recipe menu we asked Hypixel for a moment ago (or the follow-up of a click in it)? */
 	public static boolean wants(String titleLowercase) {
 		boolean shop = titleLowercase.contains("bazaar") || titleLowercase.contains("auction");
@@ -59,6 +81,8 @@ public final class DemonSupercraft {
 		}
 		continueAt = 0;
 		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
+		// '"TERMINATOR" Recipes' is Hypixel's list to pick one of several recipes: see chooser()
+		if (CHOOSER.matcher(titleLowercase.trim()).matches()) return false;
 		String t = clean(titleLowercase);
 		String e = clean(expected);
 		// items with more than one recipe (e.g. the Terminator) get "(1/2) Terminator" or "Terminator Recipe"

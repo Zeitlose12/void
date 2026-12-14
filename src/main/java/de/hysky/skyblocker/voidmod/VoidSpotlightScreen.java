@@ -147,7 +147,8 @@ public class VoidSpotlightScreen extends Screen {
 		ItemStack s = item.getStackOrEmpty();
 		List<SkyblockRecipe> list = showUsages ? usages : recipes;
 		int areaH = (int) (AREA_H * RECIPE_SCALE) + 14;
-		boolean craftable = !showUsages && !list.isEmpty() && list.get(Math.max(0, Math.min(page, list.size() - 1))) instanceof SkyblockCraftingRecipe;
+		// room for the Quick Supercraft button (Recipe and Used in tab: then it crafts what that recipe makes)
+		boolean craftable = !list.isEmpty() && list.get(Math.max(0, Math.min(page, list.size() - 1))) instanceof SkyblockCraftingRecipe;
 		int h = 40 + 74 + (list.isEmpty() ? 24 : areaH) + 30 + (craftable ? 28 : 0);
 		Glass.panel(g, x0, y, x1(), y + h, 1f);
 
@@ -260,9 +261,20 @@ public class VoidSpotlightScreen extends Screen {
 			boolean bh = hover(mouseX, mouseY, x0 + 12, by, x1() - 12, by + 20);
 			Glass.tile(g, x0 + 12, by, x1() - 12, by + 20, 1f, true);
 			Glass.rim(g, x0 + 12, by, x1() - 12, by + 20, bh ? 0.9f : 0.5f);
-			g.centeredText(this.font, Component.literal("+ Open Quick Supercraft"), (x0 + x1()) / 2, by + 6, Glass.accent());
-			final String id = item.getSkyblockApiId();
-			final String name = s.getHoverName().getString();
+			FlexibleItemStack target = item;
+			if (showUsages) {
+				for (SkyblockRecipe.RecipeSlot out : recipe.getOutputSlots(AREA_W, AREA_H)) {
+					if (!out.stack().getStackOrEmpty().isEmpty()) {
+						FlexibleItemStack full = ItemRepository.getItemStack(out.stack().getNeuName(), out.stack());
+						target = full;
+						break;
+					}
+				}
+			}
+			final String id = target.getSkyblockApiId();
+			final String name = target.getStackOrEmpty().getHoverName().getString();
+			String label = showUsages ? DemonCanvas.fit(this.font, "+ Quick Supercraft: " + name, W - 40) : "+ Open Quick Supercraft";
+			g.centeredText(this.font, Component.literal(label), (x0 + x1()) / 2, by + 6, Glass.accent());
 			hits.add(new Hit(x0 + 12, by, x1() - 12, by + 20, () -> DemonSupercraft.open(id, name)));
 		}
 	}

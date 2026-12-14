@@ -82,6 +82,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		String t = title.getString().toLowerCase(Locale.ENGLISH);
 		if (t.contains("bazaar")) kind = "Bazaar";
 		else if (t.contains("auction")) kind = "Auction";
+		else if (DemonSupercraft.isChooser(t)) kind = "Recipe";
 		// Hypixel swaps menus on every click: no pop-in when one Demon window follows another
 		net.minecraft.client.gui.screens.Screen before = Minecraft.getInstance().gui.screen();
 		if (before instanceof VoidChestScreen || before instanceof DemonWaitScreen) canvas.noAnimation();
@@ -478,7 +479,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private boolean gridMenu() {
 		String t = this.title.getString().toLowerCase(Locale.ENGLISH);
 		if (t.contains("create") && t.contains("auction") || t.contains("auction duration")) return true;
-		return kind.equals("Bazaar");
+		return kind.equals("Bazaar") || kind.equals("Recipe");
 	}
 
 	/** Every button where Hypixel put it (glass panes left out), then "Inventory" with your items. */
@@ -1104,6 +1105,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private void click(int slot, int button) {
 		if (this.minecraft == null || this.minecraft.gameMode == null || this.minecraft.player == null) return;
 		// through the normal slot click, so Skyblocker's item protection and Light's Bazaar lock still apply
+		// a recipe picked in Hypixel's recipe list opens in Demon's recipe window
+		if (kind.equals("Recipe") && slot < rows() * 9) DemonSupercraft.continueNext();
 		this.slotClicked(this.menu.getSlot(slot), slot, button, ContainerInput.PICKUP);
 		// Hypixel's menu items can't be taken; never show one on the cursor while waiting for the server
 		this.menu.setCarried(ItemStack.EMPTY);
