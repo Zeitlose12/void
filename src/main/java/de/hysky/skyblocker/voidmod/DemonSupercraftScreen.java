@@ -113,7 +113,17 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 		float px = DemonFont.pixels(canvas);
 		canvas.begin(g);
-		Glass.panel(g, 0, 0, W, H, 1f);
+		boolean floating = Glass.floatingShops();
+		if (floating) {
+			// style C: title, recipe, ingredients, Hypixel's text and the buttons each float on their own
+			Glass.floating(g, 0, 0, W, 30, 1f);
+			Glass.floating(g, 0, 34, 120, 108, 1f);
+			Glass.floating(g, 124, 34, W, 108, 1f);
+			Glass.floating(g, 0, 112, W, H - 34, 1f);
+			Glass.floating(g, 0, H - 31, W, H, 1f);
+		} else {
+			Glass.panel(g, 0, 0, W, H, 1f);
+		}
 
 		// title bar
 		int close = W - 24;
@@ -125,7 +135,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		g.text(ui, head, 12, 12, Glass.TEXT, true);
 		int nameX = 12 + ui.width(head) + 6;
 		g.text(ui, Component.literal(DemonCanvas.fit(ui, this.title.getString(), titleW - (nameX - 12))), nameX, 12, Glass.TEXT_DIM, true);
-		Glass.line(g, 1, 30, W - 1, 31);
+		if (!floating) g.fill(1, 30, W - 1, 31, Glass.argb(0.45f, Glass.accentRgb()));
 
 		if (!loaded) {
 			g.centeredText(ui, Component.literal("loading …"), W / 2, H / 2 - 4, Glass.TEXT_DIM);
@@ -139,13 +149,14 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		for (int i = 0; i < GRID.length; i++) {
 			int x = gx + (i % 3) * 21;
 			int y = gy + (i / 3) * 21;
-			g.fill(x, y, x + 20, y + 20, Glass.argb(0.30f, 0x000000));
+			Glass.round(g, x, y, x + 20, y + 20, Glass.argb(0.30f, 0x000000));
 			slotItem(g, mx, my, item(GRID[i]), x + 2, y + 2);
 			int slot = GRID[i];
 			if (!decoration(item(slot))) canvas.hit(x, y, x + 20, y + 20, () -> open(slot));
 		}
 		g.text(ui, Component.literal("→"), gx + 68, gy + 27, Glass.TEXT_DIM, true);
-		g.fill(gx + 80, gy + 19, gx + 104, gy + 43, Glass.argb(0.25f, 0xC77DFF));
+		Glass.round(g, gx + 80, gy + 19, gx + 104, gy + 43, Glass.argb(0.25f, Glass.accentRgb()));
+		Glass.rimColor(g, gx + 80, gy + 19, gx + 104, gy + 43, 0.7f, Glass.accentRgb());
 		slotItem(g, mx, my, item(RESULT), gx + 84, gy + 23);
 
 		// ingredients with amount and a Bazaar shortcut
@@ -174,7 +185,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 
 		// what Hypixel says on the Supercraft button (enough materials or not)
-		int sy = 112;
+		int sy = floating ? 117 : 112;
 		boolean missing = false;
 		if (craft >= 0) {
 			List<Component> lore = item(craft).getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines();
@@ -191,24 +202,24 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 
 		// buttons: each as wide as its text, "Craft" takes the rest
-		int by = H - 30;
+		int by = floating ? H - 26 : H - 30;
 		int backW = 0;
 		int back = find(Items.ARROW, "go back");
 		if (back >= 0) {
 			backW = ui.width("‹ Back") + 14;
-			canvas.button(g, ui, mx, my, W - 10 - backW, by, backW, 20, "‹ Back", false, () -> open(back));
+			canvas.button(g, ui, mx, my, W - 10 - backW, by, backW, floating ? 18 : 20, "‹ Back", false, () -> open(back));
 		}
 		if (craft >= 0) {
 			int maxW = ui.width("Max (Shift)") + 14;
 			int craftW = W - 20 - maxW - 6 - (backW > 0 ? backW + 6 : 0);
 			if (missing) {
 				// nothing to craft: a dimmed button that does nothing
-				Glass.tile(g, 10, by, 10 + craftW, by + 20, 0.6f, false);
-				g.centeredText(ui, Component.literal("Missing ingredients"), 10 + craftW / 2, by + 6, Glass.TEXT_DIM);
+				Glass.tile(g, 10, by, 10 + craftW, by + (floating ? 18 : 20), 0.6f, false);
+				g.centeredText(ui, Component.literal("Missing ingredients"), 10 + craftW / 2, by + (floating ? 5 : 6), Glass.TEXT_DIM);
 			} else {
-				canvas.button(g, ui, mx, my, 10, by, craftW, 20, "Craft", true, () -> click(craft, false));
+				canvas.button(g, ui, mx, my, 10, by, craftW, floating ? 18 : 20, "Craft", true, () -> click(craft, false));
 			}
-			canvas.button(g, ui, mx, my, 10 + craftW + 6, by, maxW, 20, "Max (Shift)", false, () -> click(craft, true));
+			canvas.button(g, ui, mx, my, 10 + craftW + 6, by, maxW, floating ? 18 : 20, "Max (Shift)", false, () -> click(craft, true));
 		}
 		canvas.end(g);
 	}

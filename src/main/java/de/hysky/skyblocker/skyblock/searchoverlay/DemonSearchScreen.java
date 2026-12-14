@@ -83,7 +83,7 @@ public class DemonSearchScreen extends Screen {
 		String text = SearchOverManager.search;
 		int tx = 16 + ui.width("⌕ ");
 		g.text(ui, Component.literal("⌕"), 16, fy + 6, Glass.TEXT_DIM, true);
-		if (allSelected && !text.isEmpty()) g.fill(tx - 1, fy + 4, tx + ui.width(text) + 1, fy + 15, Glass.argb(0.45f, 0x5DCAA5));
+		if (allSelected && !text.isEmpty()) g.fill(tx - 1, fy + 4, tx + ui.width(text) + 1, fy + 15, Glass.argb(0.45f, Glass.accentRgb()));
 		String shown = text.isEmpty() ? "Type to search – Enter to start" : text + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		g.text(ui, Component.literal(DemonCanvas.fit(ui, shown, W - 40 - tx)), tx, fy + 6, text.isEmpty() ? Glass.TEXT_DIM : Glass.TEXT, true);
 		int y = fy + 26;
@@ -93,8 +93,8 @@ public class DemonSearchScreen extends Screen {
 			String pet = "Max Pet Level " + (SearchOverManager.maxPetLevel ? "✔" : "✕");
 			int pw = ui.width(pet) + 16;
 			boolean ph = DemonCanvas.over(mx, my, 10, y, 10 + pw, y + 16);
-			g.fill(10, y, 10 + pw, y + 16, Glass.argb(ph ? 0.24f : 0.15f, SearchOverManager.maxPetLevel ? 0x5DCAA5 : 0xE24B4A));
-			g.text(ui, Component.literal(pet), 18, y + 4, SearchOverManager.maxPetLevel ? 0xFF9FE1CB : 0xFFF7C1C1, true);
+			g.fill(10, y, 10 + pw, y + 16, Glass.argb(ph ? 0.24f : 0.15f, SearchOverManager.maxPetLevel ? Glass.accentRgb() : 0xE24B4A));
+			g.text(ui, Component.literal(pet), 18, y + 4, SearchOverManager.maxPetLevel ? Glass.accentLight() : 0xFFF7C1C1, true);
 			canvas.hit(10, y, 10 + pw, y + 16, () -> SearchOverManager.maxPetLevel = !SearchOverManager.maxPetLevel);
 			String stars = "★ Stars: " + (SearchOverManager.dungeonStars == 0 ? "all" : SearchOverManager.dungeonStars);
 			int sw = ui.width(stars) + 16;

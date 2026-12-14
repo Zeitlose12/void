@@ -113,7 +113,7 @@ public final class VoidHud {
 		g.text(font, Component.literal("Background"), x0 + 8, by + 2, Glass.TEXT, false);
 		int tx0 = x1 - 8 - TRACK_W;
 		g.fill(tx0, by + 5, tx0 + TRACK_W, by + 7, Glass.argb(0.18f, 0xFFFFFF));
-		g.fill(tx0, by + 5, tx0 + Math.round(TRACK_W * d.hudBackground), by + 7, Glass.ACCENT);
+		g.fill(tx0, by + 5, tx0 + Math.round(TRACK_W * d.hudBackground), by + 7, Glass.accent());
 		int knob = tx0 + Math.round(TRACK_W * d.hudBackground);
 		g.fill(knob - 2, by + 2, knob + 2, by + 10, 0xFFFFFFFF);
 		g.text(font, Component.literal(Math.round(d.hudBackground * 100) + "%"), tx0 - 26, by + 2, Glass.TEXT_DIM, false);
@@ -129,13 +129,13 @@ public final class VoidHud {
 		g.fill(x0 + 8, ly, x1 - 8, ly + 18, Glass.argb(0.08f, 0xFFFFFF));
 		int ax0 = tab ? x0 + 8 + lhalf : x0 + 9;
 		int ax1 = tab ? x1 - 9 : x0 + 8 + lhalf;
-		int col = tab ? TAB_COLOR : HUD_COLOR;
+		int col = tab ? Glass.tabColor() : Glass.accentRgb();
 		g.fill(ax0, ly + 1, ax1, ly + 17, Glass.argb(0.35f, col));
 		Glass.rim(g, ax0, ly + 1, ax1, ly + 17, 0.5f);
-		g.centeredText(font, Component.literal("HUD").withStyle(tab ? ChatFormatting.RESET : ChatFormatting.BOLD), x0 + 8 + lhalf / 2, ly + 5, tab ? 0xFF9FE1CB : Glass.TEXT);
+		g.centeredText(font, Component.literal("HUD").withStyle(tab ? ChatFormatting.RESET : ChatFormatting.BOLD), x0 + 8 + lhalf / 2, ly + 5, tab ? Glass.accentLight() : Glass.TEXT);
 		g.centeredText(font, Component.literal("Tab list").withStyle(tab ? ChatFormatting.BOLD : ChatFormatting.RESET), x0 + 8 + lhalf + lhalf / 2, ly + 5, tab ? Glass.TEXT : 0xFFC9B0FF);
 		boolean oh = mx >= x0 + 8 && mx < x1 - 8 && my >= ly + 21 && my < ly + 33;
-		g.text(font, Component.literal("More options ›"), x0 + 8, ly + 23, oh ? Glass.ACCENT : Glass.TEXT_DIM, false);
+		g.text(font, Component.literal("More options ›"), x0 + 8, ly + 23, oh ? Glass.accent() : Glass.TEXT_DIM, false);
 
 		int listTop = listTop(oy);
 		if (selected != null) {
@@ -156,7 +156,7 @@ public final class VoidHud {
 		for (Row row : rows) {
 			int ry = row.y;
 			if (row.widget == null) {
-				int c = row.tabGroup ? TAB_COLOR : HUD_COLOR;
+				int c = row.tabGroup ? Glass.tabColor() : Glass.accentRgb();
 				boolean active = row.tabGroup == tab;
 				boolean hh = mx >= x0 + 4 && mx < x1 - 4 && my >= ry && my < ry + row.h;
 				if (hh && !active) g.fill(x0 + 4, ry, x1 - 4, ry + row.h, Glass.argb(0.06f, 0xFFFFFF));
@@ -170,7 +170,7 @@ public final class VoidHud {
 			boolean dim = row.tabGroup != tab;
 			boolean h = mx >= x0 + 4 && mx < x1 - 4 && my >= ry && my < ry + 14;
 			if (h) g.fill(x0 + 4, ry, x1 - 4, ry + 14, Glass.argb(0.08f, 0xFFFFFF));
-			if (selected == w) g.fill(x0 + 4, ry + 2, x0 + 6, ry + 12, Glass.argb(1f, row.tabGroup ? TAB_COLOR : HUD_COLOR));
+			if (selected == w) g.fill(x0 + 4, ry + 2, x0 + 6, ry + 12, Glass.argb(1f, row.tabGroup ? Glass.tabColor() : Glass.accentRgb()));
 			String name = w.getInformation().displayName().getString();
 			while (name.length() > 3 && font.width(name) > PANEL_W - 44) name = name.substring(0, name.length() - 2) + "…";
 			g.text(font, Component.literal(name), x0 + 9, ry + 3, dim ? 0xFF8A8F9C : Glass.TEXT, false);
@@ -178,9 +178,6 @@ public final class VoidHud {
 		}
 		if (moreBelow) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
 	}
-
-	private static final int HUD_COLOR = 0x5DCAA5;
-	private static final int TAB_COLOR = 0xB78CFF;
 	private static boolean moreBelow;
 
 	private static int listTop(int oy) {

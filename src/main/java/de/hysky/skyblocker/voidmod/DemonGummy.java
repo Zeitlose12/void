@@ -50,7 +50,7 @@ public final class DemonGummy {
 	/** "Smoldering Polarization I 59:12" / "... 1:00:00" in the tab list. */
 	private static final Pattern TAB = Pattern.compile("Smoldering Polarization.*?(?:(\\d+):)?(\\d{1,2}):(\\d{2})");
 
-	private enum Kind { NONE, MISSING, EXPIRING, EXPIRED }
+	enum Kind { NONE, MISSING, EXPIRING, EXPIRED }
 
 	private static final class Data {
 		long remaining;
@@ -180,11 +180,23 @@ public final class DemonGummy {
 	private static void show(Kind kind, boolean sound) {
 		toast = kind;
 		toastStart = System.currentTimeMillis();
-		Minecraft mc = Minecraft.getInstance();
-		if (sound && VoidSettings.get().gummySound && mc.player != null) {
-			mc.player.playSound(kind == Kind.EXPIRING ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.NOTE_BLOCK_BASS.value(), 1f,
-					kind == Kind.EXPIRING ? 1.4f : 0.7f);
+		if (sound && VoidSettings.get().gummySound) {
+			// a warning sound twice, so you notice it even mid-fight
+			playWarn(kind);
+			Scheduler.INSTANCE.schedule(() -> playWarn(kind), 6);
 		}
+	}
+
+	private static void playWarn(Kind kind) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		mc.player.playSound(kind == Kind.EXPIRING ? SoundEvents.NOTE_BLOCK_PLING.value() : SoundEvents.NOTE_BLOCK_BASS.value(), 1f,
+				kind == Kind.EXPIRING ? 1.4f : 0.7f);
+	}
+
+	/** The ▶ Test button in /demon → Slayers. */
+	public static void test() {
+		show(Kind.MISSING, true);
 	}
 
 	private static ItemStack icon() {
@@ -197,11 +209,12 @@ public final class DemonGummy {
 
 	private static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
 		if (toast == Kind.NONE) return;
+		VoidSettings.Data d = VoidSettings.get();
 		long t = System.currentTimeMillis() - toastStart;
+		long shown = Math.round(Math.max(2f, Math.min(15f, d.gummySeconds)) * 1000);
 		long life = switch (toast) {
-			case MISSING -> 5000;
 			case EXPIRING -> Math.max(0, remaining()) + 400;
-			default -> 3000;
+			default -> shown;
 		};
 		if (t > life) {
 			toast = Kind.NONE;
@@ -209,43 +222,86 @@ public final class DemonGummy {
 		}
 		float alpha = Math.min(1f, Math.min(t / 150f, (life - t) / 250f));
 		if (alpha <= 0.02f) return;
+		// a short red flash at the screen edges for "no gummy" / "expired"
+		if (d.gummyEdge && toast != Kind.EXPIRING && t < 1300) {
+			float pulse = (float) Math.abs(Math.sin(t / 1300.0 * Math.PI * 2)) * (1f - t / 1300f);
+			edge(g, pulse);
+		}
+		draw(g, toast, alpha, t, false);
+	}
+
+	/** Red glow along the screen edges (fades inwards). */
+	private static void edge(GuiGraphicsExtractor g, float strength) {
+		if (strength <= 0.01f) return;
+		int sw = g.guiWidth();
+		int sh = g.guiHeight();
+		for (int i = 0; i < 12; i++) {
+			int c = Glass.argb(0.32f * strength * (1f - i / 12f), 0x9A0000);
+			int th = 3;
+			g.fill(0, i * th, sw, i * th + th, c);
+			g.fill(0, sh - i * th - th, sw, sh - i * th, c);
+			g.fill(i * th, (i + 1) * th, i * th + th, sh - (i + 1) * th, c);
+			g.fill(sw - i * th - th, (i + 1) * th, sw - i * th, sh - (i + 1) * th, c);
+		}
+	}
+
+	/** Size of the warning before scaling (for the move screen). */
+	static int[] size(Kind kind) {
 		Font font = Minecraft.getInstance().font;
-		String title;
-		String line;
-		int accent;
-		switch (toast) {
-			case MISSING -> {
-				title = "No Gummy active!";
-				line = "Eat a Re-heated Gummy Polar Bear";
-				accent = 0xFF5A5A;
-			}
-			case EXPIRING -> {
-				title = "Gummy expires in " + Math.max(0, (remaining() + 999) / 1000) + " s";
-				line = "Re-heated Gummy Polar Bear";
-				accent = 0xFAC775;
-			}
-			default -> {
-				title = "Gummy expired!";
-				line = "Eat a new Re-heated Gummy Polar Bear";
-				accent = 0xFF5A5A;
-			}
-		}
-		Component tc = Component.literal(title).withStyle(ChatFormatting.BOLD);
-		int w = Math.max(font.width(tc), font.width(line)) + 44;
-		int x0 = (g.guiWidth() - w) / 2;
-		int y0 = 34 - (int) ((1f - alpha) * 8);
-		int x1 = x0 + w;
-		int y1 = y0 + 34;
-		Glass.panel(g, x0, y0, x1, y1, alpha);
-		g.fill(x0 + 1, y0 + 2, x0 + 3, y1 - 2, Glass.argb(alpha, accent));
-		g.item(icon(), x0 + 9, y0 + 9);
-		g.text(font, tc, x0 + 32, y0 + 7, Glass.argb(alpha, accent), true);
-		g.text(font, Component.literal(line), x0 + 32, y0 + 19, Glass.argb(alpha * 0.85f, 0xF2F4F8), true);
-		if (toast == Kind.EXPIRING) {
+		String[] text = texts(kind);
+		int tw = (int) Math.ceil(font.width(Component.literal(text[0]).withStyle(ChatFormatting.BOLD)) * 1.3f);
+		int w = Math.max(tw, Math.max(font.width(text[1]), font.width(text[2]))) + 58;
+		return new int[]{w, 48};
+	}
+
+	private static String[] texts(Kind kind) {
+		return switch (kind) {
+			case EXPIRING -> new String[]{"GUMMY EXPIRES IN " + Math.max(0, (remaining() + 999) / 1000) + " S", "Re-heated Gummy Polar Bear", "Eat a new one now"};
+			case EXPIRED -> new String[]{"GUMMY EXPIRED!", "Eat a new Re-heated Gummy Polar Bear", "Your slayer bosses take longer"};
+			default -> new String[]{"NO GUMMY ACTIVE!", "Eat a Re-heated Gummy Polar Bear", "Slayer quest started"};
+		};
+	}
+
+	/** The warning itself: big, with the real item, a pulsing coloured frame; placed where you moved it. */
+	static void draw(GuiGraphicsExtractor g, Kind kind, float alpha, long t, boolean preview) {
+		VoidSettings.Data d = VoidSettings.get();
+		Font font = Minecraft.getInstance().font;
+		String[] text = texts(kind);
+		int accent = kind == Kind.EXPIRING ? 0xFAC775 : 0xFF5A5A;
+		int[] size = size(kind);
+		int w = size[0];
+		int h = size[1];
+		float scale = Math.max(0.6f, Math.min(2.5f, d.gummyScale));
+		float cx = d.gummyX * g.guiWidth();
+		float top = d.gummyY * g.guiHeight() - (preview ? 0 : (1f - alpha) * 8);
+		g.pose().pushMatrix();
+		g.pose().translate(cx - w * scale / 2f, top);
+		g.pose().scale(scale, scale);
+		float glow = 0.55f + 0.45f * (float) Math.abs(Math.sin(t / 260.0));
+		Glass.round(g, -3, -3, w + 3, h + 3, Glass.argb(alpha * 0.22f * glow, accent));
+		Glass.panel(g, 0, 0, w, h, alpha);
+		Glass.round(g, 0, 0, w, h, Glass.argb(alpha * 0.35f, 0x101218));
+		Glass.rimColor(g, 0, 0, w, h, alpha * glow, accent);
+		g.fill(1, 6, 4, h - 6, Glass.argb(alpha, accent));
+		// the real item, twice as big
+		g.pose().pushMatrix();
+		g.pose().translate(12, 8);
+		g.pose().scale(2f, 2f);
+		g.item(icon(), 0, 0);
+		g.pose().popMatrix();
+		g.pose().pushMatrix();
+		g.pose().translate(50, 6);
+		g.pose().scale(1.3f, 1.3f);
+		g.text(font, Component.literal(text[0]).withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(alpha, accent), true);
+		g.pose().popMatrix();
+		g.text(font, Component.literal(text[1]), 50, 21, Glass.argb(alpha * 0.95f, 0xF2F4F8), true);
+		g.text(font, Component.literal(text[2]), 50, 32, Glass.argb(alpha * 0.7f, 0xF2F4F8), true);
+		if (kind == Kind.EXPIRING && !preview) {
 			float p = Math.max(0f, Math.min(1f, remaining() / 10_000f));
-			g.fill(x0 + 32, y1 - 4, x1 - 8, y1 - 3, Glass.argb(alpha * 0.15f, 0xFFFFFF));
-			g.fill(x0 + 32, y1 - 4, x0 + 32 + (int) ((x1 - 40 - x0) * p), y1 - 3, Glass.argb(alpha, accent));
+			g.fill(50, h - 5, w - 8, h - 4, Glass.argb(alpha * 0.15f, 0xFFFFFF));
+			g.fill(50, h - 5, 50 + (int) ((w - 58) * p), h - 4, Glass.argb(alpha, accent));
 		}
+		g.pose().popMatrix();
 	}
 
 	private static void load() {

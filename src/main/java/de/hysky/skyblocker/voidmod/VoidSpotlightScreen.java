@@ -260,7 +260,7 @@ public class VoidSpotlightScreen extends Screen {
 			boolean bh = hover(mouseX, mouseY, x0 + 12, by, x1() - 12, by + 20);
 			Glass.tile(g, x0 + 12, by, x1() - 12, by + 20, 1f, true);
 			Glass.rim(g, x0 + 12, by, x1() - 12, by + 20, bh ? 0.9f : 0.5f);
-			g.centeredText(this.font, Component.literal("+ Open Quick Supercraft"), (x0 + x1()) / 2, by + 6, Glass.ACCENT);
+			g.centeredText(this.font, Component.literal("+ Open Quick Supercraft"), (x0 + x1()) / 2, by + 6, Glass.accent());
 			final String id = item.getSkyblockApiId();
 			final String name = s.getHoverName().getString();
 			hits.add(new Hit(x0 + 12, by, x1() - 12, by + 20, () -> DemonSupercraft.open(id, name)));
@@ -271,7 +271,7 @@ public class VoidSpotlightScreen extends Screen {
 		int w = this.font.width(label);
 		boolean h = hover(mx, my, x - 3, y - 2, x + w + 3, y + 15);
 		g.text(this.font, Component.literal(label), x, y + 3, on || h ? Glass.TEXT : Glass.TEXT_DIM, true);
-		if (on) g.fill(x - 2, y + 13, x + w + 2, y + 15, Glass.ACCENT);
+		if (on) g.fill(x - 2, y + 13, x + w + 2, y + 15, Glass.accent());
 		hits.add(new Hit(x - 3, y - 2, x + w + 3, y + 15, action));
 		return x + w;
 	}

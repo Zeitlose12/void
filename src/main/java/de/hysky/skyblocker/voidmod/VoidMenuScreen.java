@@ -37,20 +37,22 @@ import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.Utils;
 
 /**
- * Demon's menu (/demon). Left: categories, and at the bottom HUD editor, drop cards and settings.
+ * Demon's menu (/demon), in style A (one glass window with a sidebar) or C (floating panels), see {@link DemonFrame}.
+ * Left: categories, and at the bottom HUD editor, RNG Drops, Discord and settings.
  * Middle: one glass card per feature with its main switch - only the switch toggles. Click a card and all
  * its options show on the right, with a colour picker for colours. It edits the same config as
  * Skyblocker's classic menu (Settings → "Classic menu").
  */
 public class VoidMenuScreen extends Screen {
-	private static final int W = 540;
-	private static final int H = 310;
-	private static final int SIDE = 122;
-	private static final int HEADER = 28;
-	private static final int MAIN_L = SIDE + 10;
-	private static final int MAIN_R = W - 14;
-	private static final int DETAIL_R = W - 10;
+	private static final int W = DemonFrame.W;
+	private static final int H = DemonFrame.H;
 	private static final int ROW = 15;
+	/** Content area of the current style (A: window with sidebar, C: floating panels), set every frame. */
+	private int mainL = DemonFrame.left();
+	private int mainR = DemonFrame.right() - 4;
+	private int detailR = DemonFrame.right();
+	private int contentTop = DemonFrame.top();
+	private int contentBottom = DemonFrame.bottom();
 	private static final int SETTINGS = -1;
 	private static final int DISCORD = -2;
 	private static final int GLFW_ESCAPE = 256;
@@ -230,17 +232,13 @@ public class VoidMenuScreen extends Screen {
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
 		canvas.begin(g);
-		Glass.panel(g, 0, 0, W, H, 1f);
-		// header like Light: title, where you are, search
-		g.fill(1, 1, W - 1, HEADER, Glass.argb(0.05f, 0xFFFFFF));
-		Glass.line(g, 1, HEADER, W - 1, HEADER + 1);
-		g.fill(1, HEADER + 1, SIDE, H - 1, Glass.argb(0.03f, 0xFFFFFF));
-		Glass.line(g, SIDE, HEADER + 1, SIDE + 1, H - 1);
-		Component title = DemonFont.bold("Demon", DemonFont.pixels(canvas));
-		g.text(this.ui, title, 10, 10, Glass.ACCENT, true);
-		g.text(this.ui, Component.literal("· " + pageName()), 14 + this.ui.width(title), 10, Glass.TEXT_DIM, true);
+		mainL = DemonFrame.left();
+		mainR = DemonFrame.right() - 4;
+		detailR = DemonFrame.right();
+		contentTop = DemonFrame.top();
+		contentBottom = DemonFrame.bottom();
+		DemonFrame.draw(g, this.ui, canvas, mx, my, pageName(), subtitle(), sidebarItems(), activeKey(), this::onClose);
 		search(g, mx, my);
-		sidebar(g, mx, my);
 		if (page == SETTINGS && query.isEmpty()) {
 			settings(g, mx, my);
 		} else if (page == DISCORD && query.isEmpty()) {
@@ -252,53 +250,63 @@ public class VoidMenuScreen extends Screen {
 		canvas.end(g);
 	}
 
-	private void sidebar(GuiGraphicsExtractor g, int mx, int my) {
-		int y = HEADER + 8;
+	private static final net.minecraft.world.item.ItemStack HUD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ITEM_FRAME);
+	private static final net.minecraft.world.item.ItemStack DROPS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+	private static final net.minecraft.world.item.ItemStack DISCORD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG);
+	private static final net.minecraft.world.item.ItemStack SETTINGS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPARATOR);
+
+	/** The sidebar: categories, then Edit HUD, RNG Drops, Discord and Settings at the bottom. */
+	private List<DemonFrame.Item> sidebarItems() {
+		List<DemonFrame.Item> items = new ArrayList<>();
 		for (int i = 0; i < categories.size(); i++) {
 			final int index = i;
 			String catName = categories.get(i).name().getString();
-			navItem(g, mx, my, y, catName, page == i && query.isEmpty(), DemonIcons.forName(catName), () -> openPage(index));
-			y += 16;
+			items.add(new DemonFrame.Item("c" + i, catName, DemonIcons.forName(catName), false, () -> openPage(index)));
 		}
-		int by = H - 66;
-		navItem(g, mx, my, by, "▦ Edit HUD", false, () -> {
+		items.add(new DemonFrame.Item("hud", "Edit HUD", HUD_ICON, true, () -> {
 			// edit the island you are on (Hub when you are not in SkyBlock)
 			Location here = Utils.getLocation();
 			Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
 			this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
-		});
-		navItem(g, mx, my, by + 15, "✦ Drop cards", false, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this)));
-		navItem(g, mx, my, by + 30, "◎ Discord", page == DISCORD && query.isEmpty(), () -> openPage(DISCORD));
-		navItem(g, mx, my, by + 45, "⚙ Settings", page == SETTINGS && query.isEmpty(), () -> openPage(SETTINGS));
+		}));
+		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent))));
+		items.add(new DemonFrame.Item("discord", "Discord", DISCORD_ICON, true, () -> openPage(DISCORD)));
+		items.add(new DemonFrame.Item("settings", "Settings", SETTINGS_ICON, true, () -> openPage(SETTINGS)));
+		return items;
 	}
 
-	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, Runnable action) {
-		navItem(g, mx, my, y, label, active, null, action);
+	private String activeKey() {
+		if (!query.isEmpty()) return "";
+		if (page == SETTINGS) return "settings";
+		if (page == DISCORD) return "discord";
+		return "c" + page;
 	}
 
-	private void navItem(GuiGraphicsExtractor g, int mx, int my, int y, String label, boolean active, net.minecraft.world.item.@Nullable ItemStack icon, Runnable action) {
-		boolean hover = DemonCanvas.over(mx, my, 6, y, SIDE - 6, y + 14);
-		if (active) {
-			g.fill(6, y, SIDE - 6, y + 14, Glass.argb(0.14f, 0x5DCAA5));
-			g.fill(6, y, 7, y + 14, Glass.ACCENT);
-		} else if (hover) {
-			g.fill(6, y, SIDE - 6, y + 14, Glass.argb(0.06f, 0xFFFFFF));
-		}
-		int textX = 12;
-		if (icon != null) {
-			g.pose().pushMatrix();
-			g.pose().translate(11, y + 2);
-			g.pose().scale(0.625f, 0.625f);
-			g.item(icon, 0, 0);
-			g.pose().popMatrix();
-			textX = 25;
-		}
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, label, SIDE - 12 - textX)), textX, y + 3, active ? 0xFF9FE1CB : hover ? Glass.TEXT : Glass.TEXT_DIM, true);
-		canvas.hit(6, y, SIDE - 6, y + 14, action);
+	/** Shown under the page name in style C. */
+	private String subtitle() {
+		if (!query.isEmpty()) return "Search in all features";
+		if (page == SETTINGS) return "Demon itself: look, title screen, layout";
+		if (page == DISCORD) return "Your \"Playing Demon\" status";
+		return "Skyblocker features · click a line for its options";
+	}
+
+	/** Opens a page from another Demon window (RNG Drops' sidebar). */
+	public VoidMenuScreen page(String key) {
+		if (key.equals("settings")) openPage(SETTINGS);
+		else if (key.equals("discord")) openPage(DISCORD);
+		else if (key.startsWith("c")) {
+			try {
+				openPage(Integer.parseInt(key.substring(1)));
+			} catch (NumberFormatException _) {
+				// stay on the first page
+			}
+		} else if (key.equals("search")) searchFocused = true;
+		return this;
 	}
 
 	private void openPage(int index) {
 		page = index;
+		settingsScroll = 0;
 		query = "";
 		searchFocused = false;
 		resetScroll();
@@ -308,19 +316,17 @@ public class VoidMenuScreen extends Screen {
 	/** Demon's Re-heated Gummy card at the top of the Slayers page. */
 	private int gummyCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
 		VoidSettings.Data d = VoidSettings.get();
-		int h = 118;
+		int h = 22 + 8 * 18 + 22;
 		int gold = 0xFAC775;
-		g.fill(x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
-		g.fill(x, y, r, y + 1, Glass.argb(0.55f, gold));
-		g.fill(x, y + h - 1, r, y + h, Glass.argb(0.55f, gold));
-		g.fill(x, y, x + 1, y + h, Glass.argb(0.55f, gold));
-		g.fill(r - 1, y, r, y + h, Glass.argb(0.55f, gold));
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, gold);
 		g.text(this.ui, Component.literal("Re-heated Gummy").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, gold), true);
 		g.text(this.ui, Component.literal("Demon"), r - 8 - this.ui.width("Demon"), y + 7, Glass.TEXT_DIM, true);
 		Object[][] rows = {
 				{"Warn when a slayer quest starts without Gummy", d.gummyStart, (Runnable) () -> d.gummyStart = !d.gummyStart},
 				{"Warn 10 s before it runs out + when expired", d.gummyExpiry, (Runnable) () -> d.gummyExpiry = !d.gummyExpiry},
 				{"Sound", d.gummySound, (Runnable) () -> d.gummySound = !d.gummySound},
+				{"Red screen edge flash", d.gummyEdge, (Runnable) () -> d.gummyEdge = !d.gummyEdge},
 				{"Only for Blaze slayer", d.gummyBlazeOnly, (Runnable) () -> d.gummyBlazeOnly = !d.gummyBlazeOnly}};
 		for (int i = 0; i < rows.length; i++) {
 			int ry = y + 22 + i * 18;
@@ -336,13 +342,37 @@ public class VoidMenuScreen extends Screen {
 				VoidSettings.save();
 			});
 		}
-		int ly = y + 22 + rows.length * 18;
+		// how long and how big the warning is, where it sits, and a test
+		int ny = y + 22 + rows.length * 18;
+		if (ny + 14 > top && ny < bottom) {
+			g.text(this.ui, Component.literal("Warning shows for"), x + 10, ny + 4, Glass.TEXT, true);
+			number(g, mx, my, String.format(Locale.ROOT, "%.0f s", d.gummySeconds), r - 8, ny,
+					() -> gummySet(() -> d.gummySeconds = Math.max(2f, d.gummySeconds - 1f)),
+					() -> gummySet(() -> d.gummySeconds = Math.min(15f, d.gummySeconds + 1f)));
+		}
+		ny += 18;
+		if (ny + 14 > top && ny < bottom) {
+			g.text(this.ui, Component.literal("Warning size"), x + 10, ny + 4, Glass.TEXT, true);
+			number(g, mx, my, Math.round(d.gummyScale * 100) + " %", r - 8, ny,
+					() -> gummySet(() -> d.gummyScale = Math.max(0.6f, Math.round((d.gummyScale - 0.1f) * 10) / 10f)),
+					() -> gummySet(() -> d.gummyScale = Math.min(2.5f, Math.round((d.gummyScale + 0.1f) * 10) / 10f)));
+		}
+		ny += 18;
+		if (ny + 14 > top && ny < bottom) {
+			g.text(this.ui, Component.literal("Position"), x + 10, ny + 4, Glass.TEXT, true);
+			int testW = this.ui.width("Test ▶") + 14;
+			canvas.button(g, this.ui, mx, my, r - 8 - testW, ny + 1, testW, ROW - 2, "Test ▶", false, DemonGummy::test);
+			int moveW = this.ui.width("Move ›") + 14;
+			canvas.button(g, this.ui, mx, my, r - 8 - testW - 4 - moveW, ny + 1, moveW, ROW - 2, "Move ›", true,
+					() -> this.minecraft.gui.setScreen(new DemonGummyMoveScreen(this)));
+		}
+		int ly = ny + 20;
 		if (ly + 12 > top && ly < bottom) {
 			String label = "Gummy Timer widget: ";
 			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
 			int lx = x + 10 + this.ui.width(label);
 			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
-			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? 0xFF9FE1CB : Glass.ACCENT, true);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
 			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
 				Location here = Utils.getLocation();
 				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
@@ -357,6 +387,11 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
+	private static void gummySet(Runnable change) {
+		change.run();
+		VoidSettings.save();
+	}
+
 	private String pageName() {
 		if (!query.isEmpty()) return "Search";
 		if (page == SETTINGS) return "Settings";
@@ -366,18 +401,21 @@ public class VoidMenuScreen extends Screen {
 
 	/** The search field in the header. */
 	private void search(GuiGraphicsExtractor g, int mx, int my) {
-		int x0 = W - 156;
-		int x1 = W - 8;
-		boolean sh = DemonCanvas.over(mx, my, x0, 6, x1, 22);
-		g.fill(x0, 6, x1, 22, Glass.argb(searchFocused ? 0.14f : sh ? 0.10f : 0.07f, 0xFFFFFF));
-		if (searchFocused) Glass.rim(g, x0, 6, x1, 22, 0.5f);
+		int[] box = DemonFrame.searchBox();
+		int x0 = box[0];
+		int x1 = box[2];
+		int y0 = box[1];
+		int y1 = box[3];
+		boolean sh = DemonCanvas.over(mx, my, x0, y0, x1, y1);
+		Glass.round(g, x0, y0, x1, y1, Glass.argb(searchFocused ? 0.14f : sh ? 0.10f : 0.07f, 0xFFFFFF));
+		if (searchFocused) Glass.rimColor(g, x0, y0, x1, y1, 0.7f, Glass.accentRgb());
 		String shown = query.isEmpty() && !searchFocused ? "⌕ Search features" : "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		if (allSelected) {
 			int sx = x0 + 6 + this.ui.width("⌕ ");
-			g.fill(sx - 1, 8, sx + this.ui.width(query) + 1, 19, Glass.argb(0.45f, 0x5DCAA5));
+			g.fill(sx - 1, y0 + 2, sx + this.ui.width(query) + 1, y1 - 2, Glass.argb(0.45f, Glass.accentRgb()));
 		}
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, shown, x1 - x0 - 10)), x0 + 6, 10, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
-		canvas.hit(x0, 6, x1, 22, () -> searchFocused = true);
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, shown, x1 - x0 - 10)), x0 + 6, y0 + 3, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
+		canvas.hit(x0, y0, x1, y1, () -> searchFocused = true);
 	}
 
 	/** The open feature (only one at a time, like Light). */
@@ -386,15 +424,15 @@ public class VoidMenuScreen extends Screen {
 	private float scrollTarget;
 	private float scrollPos;
 	private long lastFrame;
-	private int rowLeft = MAIN_L;
-	private int rowRight = MAIN_R;
+	private int rowLeft = DemonFrame.left();
+	private int rowRight = DemonFrame.right();
 
 	/** Light style: every feature is one line; click it to open its description and options underneath. */
 	private void main(GuiGraphicsExtractor g, int mx, int my) {
-		int top = HEADER + 6;
-		int bottom = H - 6;
-		int x = MAIN_L;
-		int r = MAIN_R;
+		int top = contentTop - 2;
+		int bottom = contentBottom + 2;
+		int x = mainL;
+		int r = mainR;
 		// glide towards the scroll target
 		long now = System.currentTimeMillis();
 		float dt = lastFrame == 0 ? 0.016f : Math.min(0.1f, (now - lastFrame) / 1000f);
@@ -404,7 +442,7 @@ public class VoidMenuScreen extends Screen {
 		mainScroll = Math.round(scrollPos);
 
 		List<Card> cards = visibleCards();
-		canvas.scissor(g, x - 2, top, W - 4, bottom);
+		canvas.scissor(g, x - 2, top, detailR + 2, bottom);
 		int y = top - mainScroll;
 		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Slayer")) {
 			y = gummyCard(g, mx, my, x, r, y, top, bottom);
@@ -480,7 +518,7 @@ public class VoidMenuScreen extends Screen {
 		int height = 6 + lines.size() * 10 + (lines.isEmpty() ? 0 : 4) + card.options.size() * ROW + 4;
 		if (y + height > top && y < bottom) {
 			g.fill(x + 4, y, r, y + height, Glass.argb(0.05f, 0xFFFFFF));
-			g.fill(x + 4, y, x + 5, y + height, Glass.argb(0.6f, 0x5DCAA5));
+			g.fill(x + 4, y, x + 5, y + height, Glass.argb(0.6f, Glass.accentRgb()));
 		}
 		for (String line : lines) {
 			if (textY + 9 > top && textY < bottom) g.text(this.ui, Component.literal(line), innerL, textY, 0xFF8A8F9C, true);
@@ -507,7 +545,7 @@ public class VoidMenuScreen extends Screen {
 	private void heading(GuiGraphicsExtractor g, String text, int x, int r, int y) {
 		int tw = this.ui.width(text);
 		int mid = (x + r) / 2;
-		g.text(this.ui, Component.literal(text), mid - tw / 2, y + 3, Glass.ACCENT, true);
+		g.text(this.ui, Component.literal(text), mid - tw / 2, y + 3, Glass.accent(), true);
 		fadeLine(g, x, mid - tw / 2 - 8, y + 7, false);
 		fadeLine(g, mid + tw / 2 + 8, r, y + 7, true);
 	}
@@ -519,14 +557,14 @@ public class VoidMenuScreen extends Screen {
 			int a0 = x0 + (x1 - x0) * i / steps;
 			int a1 = x0 + (x1 - x0) * (i + 1) / steps;
 			float f = (i + 0.5f) / steps;
-			g.fill(a0, y, a1, y + 1, Glass.argb(0.8f * (toRight ? 1 - f : f), 0x5DCAA5));
+			g.fill(a0, y, a1, y + 1, Glass.argb(0.8f * (toRight ? 1 - f : f), Glass.accentRgb()));
 		}
 	}
 
 	private void scrollbar(GuiGraphicsExtractor g, int top, int bottom) {
 		int view = bottom - top;
 		if (mainHeight <= view) return;
-		int x = W - 9;
+		int x = mainR + 3;
 		g.fill(x, top, x + 2, bottom, Glass.argb(0.25f, 0x000000));
 		int thumb = Math.max(16, view * view / mainHeight);
 		int ty = top + (int) ((view - thumb) * (scrollPos / Math.max(1, mainHeight - view)));
@@ -548,8 +586,8 @@ public class VoidMenuScreen extends Screen {
 
 	@SuppressWarnings("unchecked")
 	private void row(GuiGraphicsExtractor g, int mx, int my, Option<?> o, int y) {
-		int top = Math.max(y, 6);
-		int bottom = Math.min(y + ROW, H - 6);
+		int top = Math.max(y, contentTop - 2);
+		int bottom = Math.min(y + ROW, contentBottom + 2);
 		int right = rowRight;
 		Controller<?> controller = controllerOf(o);
 		int controlW;
@@ -598,7 +636,7 @@ public class VoidMenuScreen extends Screen {
 			String label = "Classic ›";
 			controlW = this.ui.width(label) + 2;
 			boolean h = DemonCanvas.over(mx, my, right - controlW, y, right, y + ROW);
-			g.text(this.ui, Component.literal(label), right - controlW, y + 3, h ? Glass.ACCENT : Glass.TEXT_DIM, true);
+			g.text(this.ui, Component.literal(label), right - controlW, y + 3, h ? Glass.accent() : Glass.TEXT_DIM, true);
 			canvas.hit(right - controlW, top, right, bottom, () -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this, o.name().getString())));
 		}
 		String name = DemonCanvas.fit(this.ui, o.name().getString(), rowRight - rowLeft - controlW - 6);
@@ -659,9 +697,9 @@ public class VoidMenuScreen extends Screen {
 
 	private void discord(GuiGraphicsExtractor g, int mx, int my) {
 		VoidSettings.Data d = VoidSettings.get();
-		int l = MAIN_L;
-		int r = DETAIL_R;
-		int y = HEADER + 8;
+		int l = mainL;
+		int r = detailR;
+		int y = contentTop;
 		y = switchRow(g, mx, my, l, r, y, "Show Discord status (\"Playing Demon\")", d.discordEnabled, () -> d.discordEnabled = !d.discordEnabled);
 		y = fieldRow(g, mx, my, l, r, y, "Application ID", "id", d.discordAppId, "Number from the Discord Developer Portal");
 		y = switchRow(g, mx, my, l, r, y, "Show island (with image)", d.discordIsland, () -> d.discordIsland = !d.discordIsland);
@@ -718,13 +756,100 @@ public class VoidMenuScreen extends Screen {
 		return true;
 	}
 
+	/** Scroll position of the Settings page and how tall it was last frame. */
+	private int settingsScroll;
+	private int settingsHeight;
+
 	private void settings(GuiGraphicsExtractor g, int mx, int my) {
+		int view = contentBottom - contentTop + 4;
+		settingsScroll = Math.max(0, Math.min(settingsScroll, Math.max(0, settingsHeight - view)));
+		canvas.scissor(g, mainL - 2, contentTop - 2, detailR + 2, contentBottom + 2);
+		int end = settingsBody(g, mx, my, contentTop - settingsScroll);
+		canvas.unscissor(g);
+		settingsHeight = end + settingsScroll - contentTop + 6;
+		if (settingsHeight > view) {
+			int x = detailR + 3;
+			g.fill(x, contentTop, x + 2, contentBottom, Glass.argb(0.25f, 0x000000));
+			int thumb = Math.max(16, view * view / settingsHeight);
+			int ty = contentTop + (int) ((view - thumb) * (settingsScroll / (float) Math.max(1, settingsHeight - view)));
+			g.fill(x, ty, x + 2, ty + thumb, Glass.argb(0.4f, 0xFFFFFF));
+		}
+	}
+
+	private static final String[][] STYLES = {{"GLASS", "Glass Sidebar"}, {"FLOATING", "Floating Panels"}};
+	private static final String[][] SHOP_STYLES = {{"MENU", "Like menu"}, {"GLASS", "Glass Sidebar"}, {"FLOATING", "Floating Panels"}};
+
+	/** A row of choices like [Glass Sidebar | Floating Panels]; returns the new y. */
+	private int choiceRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, String[][] options, String current,
+			java.util.function.Consumer<String> pick) {
+		g.text(this.ui, Component.literal(label), l + 6, y + 4, Glass.TEXT, true);
+		int w = 0;
+		for (String[] o : options) w += this.ui.width(o[1]) + 14;
+		int x = r - 6 - w;
+		Glass.round(g, x - 1, y, r - 5, y + 15, Glass.argb(0.07f, 0xFFFFFF));
+		for (String[] o : options) {
+			int ow = this.ui.width(o[1]) + 14;
+			boolean on = o[0].equals(current);
+			boolean h = DemonCanvas.over(mx, my, x, y, x + ow, y + 15);
+			if (on) {
+				Glass.round(g, x, y + 1, x + ow, y + 14, Glass.argb(0.30f, Glass.accentRgb()));
+				Glass.rimColor(g, x, y + 1, x + ow, y + 14, 0.8f, Glass.accentRgb());
+			} else if (h) {
+				Glass.round(g, x, y + 1, x + ow, y + 14, Glass.argb(0.08f, 0xFFFFFF));
+			}
+			g.text(this.ui, Component.literal(o[1]), x + 7, y + 4, on ? Glass.TEXT : Glass.TEXT_DIM, true);
+			String key = o[0];
+			canvas.hit(x, y, x + ow, y + 15, () -> {
+				pick.accept(key);
+				VoidSettings.save();
+			});
+			x += ow;
+		}
+		return y + ROW + 3;
+	}
+
+	private int settingsBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
 		VoidSettings.Data d = VoidSettings.get();
-		int l = MAIN_L;
-		int r = DETAIL_R;
+		int l = mainL;
+		int r = detailR - 6;
+
+		// look: menu style, Bazaar & AH style, accent colour, glass strength
+		int y = startY;
+		g.text(this.ui, Component.literal("Look"), l, y, Glass.TEXT_DIM, true);
+		y += 12;
+		y = choiceRow(g, mx, my, l, r, y, "Menu style", STYLES, d.menuStyle, v -> d.menuStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
+		g.text(this.ui, Component.literal("Accent colour"), l + 6, y + 4, Glass.TEXT, true);
+		int ax = r - 6 - Glass.ACCENTS.length * 18;
+		for (String a : Glass.ACCENTS) {
+			int c = Glass.accentRgb(a);
+			boolean on = a.equals(d.accent);
+			Glass.round(g, ax + 2, y + 2, ax + 14, y + 14, 0xFF000000 | c);
+			if (on) Glass.rim(g, ax, y, ax + 16, y + 16, 0.9f);
+			canvas.hit(ax, y, ax + 16, y + 16, () -> {
+				d.accent = a;
+				VoidSettings.save();
+			});
+			ax += 18;
+		}
+		y += ROW + 3;
+		g.text(this.ui, Component.literal("Glass strength"), l + 6, y + 4, Glass.TEXT, true);
+		String pct = Math.round(d.glassStrength * 100) + " %";
+		int nw = Math.max(34, this.ui.width(pct) + 10);
+		int nx = r - 6 - nw - 26;
+		canvas.button(g, this.ui, mx, my, nx, y + 1, 12, ROW - 2, "−", false, () -> {
+			d.glassStrength = Math.max(0f, Math.round((d.glassStrength - 0.05f) * 100) / 100f);
+			VoidSettings.save();
+		});
+		Glass.tile(g, nx + 13, y + 1, nx + 13 + nw, y + ROW - 1, 1f, false);
+		g.centeredText(this.ui, Component.literal(pct), nx + 13 + nw / 2, y + 4, Glass.TEXT);
+		canvas.button(g, this.ui, mx, my, nx + 14 + nw, y + 1, 12, ROW - 2, "+", false, () -> {
+			d.glassStrength = Math.min(1f, Math.round((d.glassStrength + 0.05f) * 100) / 100f);
+			VoidSettings.save();
+		});
+		y += ROW + 8;
 
 		// title screen
-		int y = HEADER + 6;
 		g.text(this.ui, Component.literal("Title screen"), l, y, Glass.TEXT_DIM, true);
 		y += 12;
 		Glass.tile(g, l, y, r, y + 44, 1f, false);
@@ -787,6 +912,7 @@ public class VoidMenuScreen extends Screen {
 		y += 8;
 		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
+		return y + 18;
 	}
 
 	private int switchRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, boolean on, Runnable toggle) {
@@ -848,8 +974,12 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		int mx = canvas.x(mouseX);
-		if (mx >= MAIN_L) {
-			int max = Math.max(0, mainHeight - (H - HEADER - 12));
+		if (mx >= mainL && page == SETTINGS && query.isEmpty()) {
+			settingsScroll = Math.max(0, settingsScroll - (int) (scrollY * 20));
+			return true;
+		}
+		if (mx >= mainL) {
+			int max = Math.max(0, mainHeight - (contentBottom - contentTop + 4));
 			scrollTarget = Math.max(0, Math.min(max, scrollTarget - (float) scrollY * 24f));
 			return true;
 		}

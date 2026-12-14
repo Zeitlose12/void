@@ -230,7 +230,7 @@ public class WidgetsConfigurationScreen extends Screen {
 			for (PositionedWidget shown : layer.builder().getRendered()) {
 				ScreenRectangle rect = shown.widget.getRectangle().transformAxisAligned(scaleMatrix);
 				boolean fromTab = de.hysky.skyblocker.voidmod.VoidHud.fromTabList(shown.widget);
-				int c = fromTab ? 0xFFB78CFF : 0xFF5DCAA5;
+				int c = 0xFF000000 | (fromTab ? de.hysky.skyblocker.voidmod.Glass.tabColor() : de.hysky.skyblocker.voidmod.Glass.accentRgb());
 				GuiHelper.border(context, rect.left() - 1, rect.top() - 1, rect.width() + 2, rect.height() + 2, (c & 0x00FFFFFF) | 0xB0000000);
 				String tag = fromTab ? "TAB" : "HUD";
 				int tw = this.font.width(tag) + 6;

@@ -310,7 +310,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		} else if (l.browser()) {
 			nw = 480;
 			// always room for a full page (8 rows of 3) plus search and filters: same size on every page, no jumping
-			int need = HEADER + 6 + 40 + 8 * (TILE_H + 3) + 24 + 30;
+			int need = HEADER + 6 + 40 + 8 * (TILE_H + 3) + 24 + 34;
 			if (invInBrowser) {
 				// Bazaar: room for 7 rows of categories, the buttons, then your inventory (same size on every page)
 				need = BAZAAR_CONTENT + 6 + BAR_H + 8 + INV_H + 8;
@@ -318,18 +318,18 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			nh = invInBrowser ? Math.min(need, this.height - 16) : Math.max(300, Math.min(need, this.height - 16));
 		} else if (item) {
 			nw = 360;
-			nh = 220;
+			nh = 224;
 		} else if (l.content.size() <= 3 || ahHub() && l.content.size() <= 4) {
 			nw = l.content.size() <= 3 ? 290 : 370;
-			nh = 150;
+			nh = 154;
 		} else if (l.content.size() <= 8) {
 			// sub-categories and amounts: compact two-column rows, window just as tall as needed
 			int rowsN = (l.content.size() + 1) / 2;
 			nw = 360;
-			nh = HEADER + 8 + rowsN * (compactTileH(l) + 6) + 32 + (l.prev >= 0 || l.next >= 0 ? 20 : 0);
+			nh = HEADER + 8 + rowsN * (compactTileH(l) + 6) + 36 + (l.prev >= 0 || l.next >= 0 ? 20 : 0);
 		} else {
 			nw = 420;
-			nh = 260;
+			nh = 264;
 		}
 		if (nw != winW || nh != winH) {
 			winW = nw;
@@ -340,7 +340,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
 		canvas.begin(g);
-		Glass.panel(g, 0, 0, winW, winH, 1f);
+		floating = Glass.floatingShops();
+		chrome(g, l, grid, invInBrowser);
 		header(g, mx, my, l);
 		if (!showingLast && !anyItem()) {
 			// Hypixel hasn't sent the items yet: just the empty window, no "nothing found" flash
@@ -355,11 +356,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			else choices(g, mx, my, l);
 			if (l.browser() && kind.equals("Bazaar")) {
 				// buttons between the categories and your inventory, centred
-				Glass.line(g, 1, BAZAAR_CONTENT + 2, winW - 1, BAZAAR_CONTENT + 3);
+				if (!floating) Glass.line(g, 1, BAZAAR_CONTENT + 2, winW - 1, BAZAAR_CONTENT + 3);
 				bottomBar(g, mx, my, l, BAZAAR_CONTENT + 6, true);
 			} else {
-				Glass.line(g, 1, winH - 26, winW - 1, winH - 25);
-				bottomBar(g, mx, my, l, winH - 22, false);
+				if (!floating) Glass.line(g, 1, winH - BAR_SPACE, winW - 1, winH - BAR_SPACE + 1);
+				bottomBar(g, mx, my, l, winH - BAR_H - 4, false);
 			}
 		}
 		canvas.end(g);
@@ -398,10 +399,45 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	private static final int CELL = 22;
-	private static final int BAR_H = 18;
+	private static final int BAR_H = 22;
+	/** Room the bottom button bar takes (line, gap, buttons, margin). */
+	private static final int BAR_SPACE = BAR_H + 8;
+	/** Style C: every part of the window is its own floating panel. */
+	private boolean floating;
 	/** Bottom of the Bazaar's category area: 7 rows of tiles plus the page buttons. */
 	private static final int BAZAAR_CONTENT = HEADER + 8 + 7 * (TILE_H + 3) + 24;
 	private static final int INV_H = 14 + 3 * CELL + 4 + CELL;
+
+	/**
+	 * The window's glass. Style A: one window. Style C: header, categories, items, buttons and inventory each in
+	 * their own floating panel (same places, so every click stays exactly where it was).
+	 */
+	private void chrome(GuiGraphicsExtractor g, Layout l, boolean grid, boolean bazaarBrowser) {
+		if (!floating) {
+			Glass.panel(g, 0, 0, winW, winH, 1f);
+			return;
+		}
+		Glass.floating(g, 0, 0, winW, HEADER, 1f);
+		if (grid) {
+			int y0 = HEADER + 10;
+			int split = y0 + rows() * CELL + 4;
+			Glass.floating(g, 0, HEADER + 4, winW, split, 1f);
+			Glass.floating(g, 0, split + 3, winW, winH, 1f);
+		} else if (l.browser() && bazaarBrowser) {
+			Glass.floating(g, 0, HEADER + 4, SIDE - 2, BAZAAR_CONTENT, 1f);
+			Glass.floating(g, SIDE + 2, HEADER + 4, winW, BAZAAR_CONTENT, 1f);
+			Glass.floating(g, 0, BAZAAR_CONTENT + 3, winW, BAZAAR_CONTENT + 6 + BAR_H + 3, 1f);
+			int ix = (winW - 9 * CELL) / 2 + 1;
+			Glass.floating(g, ix - 8, BAZAAR_CONTENT + 6 + BAR_H + 6, ix + 9 * CELL + 6, winH, 1f);
+		} else if (l.browser()) {
+			Glass.floating(g, 0, HEADER + 4, SIDE - 2, winH - BAR_SPACE, 1f);
+			Glass.floating(g, SIDE + 2, HEADER + 4, winW, winH - BAR_SPACE, 1f);
+			Glass.floating(g, 0, winH - BAR_SPACE + 3, winW, winH, 1f);
+		} else {
+			Glass.floating(g, 0, HEADER + 4, winW, winH - BAR_SPACE, 1f);
+			Glass.floating(g, 0, winH - BAR_SPACE + 3, winW, winH, 1f);
+		}
+	}
 
 	/** Bazaar item, amount and price menus and creating an auction: Hypixel's layout, in glass, with your inventory. */
 	private boolean gridMenu() {
@@ -436,7 +472,17 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private void slot(GuiGraphicsExtractor g, int mx, int my, int slot, ItemStack st, int x, int y, boolean menuItem) {
 		boolean hover = DemonCanvas.over(mx, my, x, y, x + CELL - 2, y + CELL - 2);
 		boolean armed = armedSlot == slot;
-		g.fill(x, y, x + CELL - 2, y + CELL - 2, armed ? Glass.argb(0.45f, 0xE24B4A) : Glass.argb(hover ? 0.16f : (menuItem ? 0.09f : 0.05f), 0xFFFFFF));
+		int order = menuItem ? orderState(st) : 0;
+		if (armed) {
+			Glass.round(g, x, y, x + CELL - 2, y + CELL - 2, Glass.argb(0.45f, 0xE24B4A));
+		} else if (order > 0) {
+			// your Bazaar orders: green = completely filled, orange = partly filled
+			int c = order == 2 ? 0x55FF55 : 0xFFAA00;
+			Glass.round(g, x, y, x + CELL - 2, y + CELL - 2, Glass.argb(hover ? 0.55f : 0.40f, c));
+			Glass.rimColor(g, x, y, x + CELL - 2, y + CELL - 2, 0.9f, c);
+		} else {
+			Glass.round(g, x, y, x + CELL - 2, y + CELL - 2, Glass.argb(hover ? 0.16f : (menuItem ? 0.09f : 0.05f), 0xFFFFFF));
+		}
 		if (!st.isEmpty()) {
 			g.item(st, x + 2, y + 2);
 			g.itemDecorations(this.font, st, x + 2, y + 2);
@@ -446,14 +492,42 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		else canvas.hit(x, y, x + CELL - 2, y + CELL - 2, () -> click(slot, pendingButton));
 	}
 
+	private static final java.util.regex.Pattern FILLED = java.util.regex.Pattern.compile("Filled: \\S+ \\(?([\\d.]+)%\\)?!?");
+	private static final java.util.Map<ItemStack, Integer> ORDER_CACHE = new java.util.IdentityHashMap<>();
+
+	/** Your Bazaar orders: 2 = completely filled, 1 = partly filled, 0 = nothing yet / not an order. */
+	private int orderState(ItemStack st) {
+		if (st.isEmpty()) return 0;
+		String t = this.title.getString();
+		if (!t.endsWith("Bazaar Orders")) return 0;
+		Integer cached = ORDER_CACHE.get(st);
+		if (cached != null) return cached;
+		if (ORDER_CACHE.size() > 256) ORDER_CACHE.clear();
+		int state = 0;
+		java.util.regex.Matcher m = de.hysky.skyblocker.utils.ItemUtils.getLoreLineIfMatch(st, FILLED);
+		if (m != null) {
+			double pct = 0;
+			try {
+				pct = Double.parseDouble(m.group(1));
+			} catch (NumberFormatException _) {
+				// unknown: no colour
+			}
+			state = pct >= 100 ? 2 : pct > 0 ? 1 : 0;
+		}
+		ORDER_CACHE.put(st, state);
+		return state;
+	}
+
 	private float px() {
 		return DemonFont.pixels(canvas);
 	}
 
 	/** "Bazaar" / "Auction House" in the accent colour, then where you are; ✕ and Klassisch on the right. */
 	private void header(GuiGraphicsExtractor g, int mx, int my, Layout l) {
-		g.fill(1, 1, winW - 1, HEADER, Glass.argb(0.05f, 0xFFFFFF));
-		Glass.line(g, 1, HEADER, winW - 1, HEADER + 1);
+		if (!floating) {
+			Glass.round(g, 1, 1, winW - 1, HEADER, Glass.argb(0.05f, 0xFFFFFF));
+			g.fill(1, HEADER, winW - 1, HEADER + 1, Glass.argb(0.45f, Glass.accentRgb()));
+		}
 		String raw = this.title.getString();
 		String low = raw.toLowerCase(Locale.ENGLISH);
 		String head;
@@ -471,7 +545,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 		sub = sub.replace("➜", "›");
 		Component h = DemonFont.bold(head, px());
-		g.text(ui, h, 10, 10, Glass.ACCENT, true);
+		g.text(ui, h, 10, 10, Glass.accent(), true);
 		int close = winW - 24;
 		canvas.button(g, ui, mx, my, close, 6, 16, 16, "✕", false, this::onClose);
 		int classicW = ui.width("⇄ Classic") + 12;
@@ -484,7 +558,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			if (sw > 50) {
 				int sx = right - sw;
 				boolean sh = DemonCanvas.over(mx, my, sx, 6, right, 22);
-				g.fill(sx, 6, right, 22, Glass.argb(sh ? 0.12f : 0.07f, 0xFFFFFF));
+				Glass.round(g, sx, 6, right, 22, Glass.argb(sh ? 0.12f : 0.07f, 0xFFFFFF));
 				g.text(ui, Component.literal("⌕ Search"), sx + 6, 10, Glass.TEXT_DIM, true);
 				int slot = l.search;
 				canvas.hit(sx, 6, right, 22, () -> click(slot, 0));
@@ -497,7 +571,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	// ---- browser layout -------------------------------------------------------------------------------
 
 	private void browser(GuiGraphicsExtractor g, int mx, int my, Layout l) {
-		int bottomEdge = winH - 26;
+		int bottomEdge = winH - BAR_SPACE;
 		int gridEdge = bottomEdge;
 		if (kind.equals("Bazaar")) {
 			// categories on top, then the buttons, then your inventory centred under everything
@@ -505,8 +579,10 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			gridEdge = bottomEdge;
 			inventory(g, mx, my, (winW - 9 * CELL) / 2 + 1, BAZAAR_CONTENT + 6 + BAR_H + 6);
 		}
-		g.fill(1, HEADER + 1, SIDE, bottomEdge, Glass.argb(0.03f, 0xFFFFFF));
-		Glass.line(g, SIDE, HEADER + 1, SIDE + 1, bottomEdge);
+		if (!floating) {
+			g.fill(1, HEADER + 1, SIDE, bottomEdge, Glass.argb(0.03f, 0xFFFFFF));
+			Glass.line(g, SIDE, HEADER + 1, SIDE + 1, bottomEdge);
+		}
 
 		// categories stay put: while Hypixel fills the new menu, the last list is shown
 		long now = System.currentTimeMillis();
@@ -538,7 +614,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		// Auction House: search above the items
 		if (l.search >= 0 && !kind.equals("Bazaar")) {
 			boolean h = DemonCanvas.over(mx, my, x0, top, x1, top + 16);
-			g.fill(x0, top, x1, top + 16, Glass.argb(h ? 0.12f : 0.07f, 0xFFFFFF));
+			Glass.round(g, x0, top, x1, top + 16, Glass.argb(h ? 0.12f : 0.07f, 0xFFFFFF));
 			String q = searchQuery();
 			g.text(ui, Component.literal(DemonCanvas.fit(ui, q.isEmpty() ? "⌕ Search" : "⌕ " + q, x1 - x0 - 12)), x0 + 6, top + 4, q.isEmpty() ? Glass.TEXT_DIM : 0xFFC8CCD4, true);
 			int slot = l.search;
@@ -553,7 +629,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				int w = Math.min(x1 - cx, ui.width(label) + 12);
 				if (w < 30) break;
 				boolean h = DemonCanvas.over(mx, my, cx, top, cx + w, top + 14);
-				g.fill(cx, top, cx + w, top + 14, Glass.argb(h ? 0.16f : 0.10f, 0xFFFFFF));
+				Glass.round(g, cx, top, cx + w, top + 14, Glass.argb(h ? 0.16f : 0.10f, 0xFFFFFF));
 				g.text(ui, Component.literal(DemonCanvas.fit(ui, label, w - 10)), cx + 6, top + 3, 0xFFE0E3EA, true);
 				if (h) hovered = item(s);
 				int slot = s;
@@ -580,9 +656,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int rowH = 22;
 		boolean h = DemonCanvas.over(mx, my, 5, y, SIDE - 5, y + rowH);
 		if (active) {
-			g.fill(5, y, SIDE - 5, y + rowH, Glass.argb(0.16f, 0x5DCAA5));
-			g.fill(5, y, 6, y + rowH, Glass.ACCENT);
-		} else if (h) g.fill(5, y, SIDE - 5, y + rowH, Glass.argb(0.07f, 0xFFFFFF));
+			Glass.round(g, 5, y, SIDE - 5, y + rowH, Glass.argb(0.16f, Glass.accentRgb()));
+			g.fill(5, y + 4, 7, y + rowH - 4, Glass.accent());
+		} else if (h) Glass.round(g, 5, y, SIDE - 5, y + rowH, Glass.argb(0.07f, 0xFFFFFF));
 		g.item(st, 9, y + 3);
 		String label = st.getHoverName().getString();
 		g.text(ui, Component.literal(DemonCanvas.fit(ui, label, SIDE - 36)), 29, y + 7, active ? Glass.TEXT : 0xFFC8CCD4, true);
@@ -641,7 +717,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private void itemTile(GuiGraphicsExtractor g, int mx, int my, int slot, int x, int y, int w, int h, boolean clickable) {
 		ItemStack st = item(slot);
 		boolean hover = clickable && DemonCanvas.over(mx, my, x, y, x + w, y + h);
-		g.fill(x, y, x + w, y + h, Glass.argb(hover ? 0.11f : 0.06f, 0xFFFFFF));
+		Glass.round(g, x, y, x + w, y + h, Glass.argb(hover ? 0.11f : 0.06f, 0xFFFFFF));
 		g.item(st, x + 3, y + (h - 16) / 2);
 		g.itemDecorations(this.font, st, x + 3, y + (h - 16) / 2);
 		String price = priceLine(st);
@@ -663,7 +739,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		} else if (l.next >= 0) {
 			// first page: the back button stays visible but greyed, so nothing jumps around
 			int bx = cx - tw / 2 - 8 - pw;
-			g.fill(bx, y, bx + pw, y + 15, Glass.argb(0.04f, 0xFFFFFF));
+			Glass.round(g, bx, y, bx + pw, y + 15, Glass.argb(0.04f, 0xFFFFFF));
 			g.text(ui, Component.literal("‹"), bx + 6, y + 4, 0xFF5A5E68, true);
 		}
 		if (l.next >= 0) {
@@ -701,7 +777,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int bx = 8;
 		if (centred) {
 			int total = -4;
-			for (int s : l.actions) total += ui.width(barLabel(item(s), s)) + 28 + 4;
+			for (int s : l.actions) total += ui.width(barLabel(item(s), s)) + 30 + 4;
 			bx = Math.max(8, (winW - total) / 2);
 		}
 		for (int s : l.actions) {
@@ -710,12 +786,13 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			boolean armed = armedSlot == s;
 			boolean locked = n.startsWith("sell sacks") && lightLocksSacks();
 			String label = barLabel(st, s);
-			int w = ui.width(label) + 28;
+			int w = ui.width(label) + 30;
 			if (bx + w > winW - 8) break;
 			boolean h = DemonCanvas.over(mx, my, bx, y, bx + w, y + BAR_H);
-			g.fill(bx, y, bx + w, y + BAR_H, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
-			g.item(st, bx + 3, y + 1);
-			g.text(ui, Component.literal(label), bx + 22, y + 5, armed ? 0xFFF7C1C1 : locked ? 0xFFFF8080 : Glass.TEXT, true);
+			Glass.round(g, bx, y, bx + w, y + BAR_H, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(h ? 0.14f : 0.07f, 0xFFFFFF));
+			if (h && !armed) Glass.rim(g, bx, y, bx + w, y + BAR_H, 0.18f);
+			g.item(st, bx + 4, y + (BAR_H - 16) / 2);
+			g.text(ui, Component.literal(label), bx + 23, y + (BAR_H - 8) / 2 + 1, armed ? 0xFFF7C1C1 : locked ? 0xFFFF8080 : Glass.TEXT, true);
 			if (h) hovered = st;
 			int slot = s;
 			canvas.hit(bx, y, bx + w, y + BAR_H, () -> press(slot));
@@ -774,9 +851,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			top += 26;
 		}
 		String[] titles = {"Buy instantly", "Sell instantly", "Create buy order", "Create sell offer"};
-		int[] tints = {0x5DCAA5, 0xFAC775, 0x5DCAA5, 0xFAC775};
+		int[] tints = {Glass.accentRgb(), 0xFAC775, Glass.accentRgb(), 0xFAC775};
 		int tw = (winW - 24) / 2;
-		int th = Math.min(46, (winH - 30 - top - 6) / 2);
+		int th = Math.min(46, (winH - BAR_SPACE - 4 - top - 6) / 2);
 		for (int i = 0; i < 4; i++) {
 			int slot = order[i];
 			if (slot < 0) continue;
@@ -785,9 +862,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			int y = top + (i / 2) * (th + 6);
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + tw, y + th);
 			boolean armed = armedSlot == slot;
-			g.fill(x, y, x + tw, y + th, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(hover ? 0.20f : 0.12f, tints[i]));
+			Glass.round(g, x, y, x + tw, y + th, armed ? Glass.argb(0.38f, 0xE24B4A) : Glass.argb(hover ? 0.20f : 0.12f, tints[i]));
 			g.item(st, x + 5, y + 5);
-			int titleColor = (tints[i] == 0x5DCAA5) ? 0xFF55FF55 : 0xFFFFFF55;
+			int titleColor = (tints[i] == Glass.accentRgb()) ? 0xFF55FF55 : 0xFFFFFF55;
 			g.text(ui, Component.literal(armed ? "Click again to sell" : titles[i]), x + 25, y + 6, armed ? 0xFFF7C1C1 : titleColor, true);
 			int ly = y + 18;
 			for (Component line : infoLines(st, 3)) {
@@ -811,7 +888,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int x0 = 8;
 		int x1 = winW - 8;
 		int top = HEADER + 8;
-		int bottom = winH - 30;
+		int bottom = winH - BAR_SPACE - 4;
 		boolean pages = l.prev >= 0 || l.next >= 0;
 		if (pages) bottom -= 20;
 		if (l.content.isEmpty()) {
@@ -840,9 +917,9 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			int y = top + (i / cols) * (tileH + 6);
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + w, y + tileH);
 			boolean armed = armedSlot == slot;
-			int tint = n.contains("buy") || n.contains("confirm") ? 0x5DCAA5 : n.contains("sell") ? 0xFAC775 : n.contains("cancel") ? 0xE24B4A : 0xFFFFFF;
-			if (armed) g.fill(x, y, x + w, y + tileH, Glass.argb(0.38f, 0xE24B4A));
-			else g.fill(x, y, x + w, y + tileH, Glass.argb(tint == 0xFFFFFF ? (hover ? 0.11f : 0.06f) : (hover ? 0.20f : 0.12f), tint));
+			int tint = n.contains("buy") || n.contains("confirm") ? Glass.accentRgb() : n.contains("sell") ? 0xFAC775 : n.contains("cancel") ? 0xE24B4A : 0xFFFFFF;
+			if (armed) Glass.round(g, x, y, x + w, y + tileH, Glass.argb(0.38f, 0xE24B4A));
+			else Glass.round(g, x, y, x + w, y + tileH, Glass.argb(tint == 0xFFFFFF ? (hover ? 0.11f : 0.06f) : (hover ? 0.20f : 0.12f), tint));
 			if (column) {
 				// start page: icon in the middle, name and first info line under it
 				g.pose().pushMatrix();

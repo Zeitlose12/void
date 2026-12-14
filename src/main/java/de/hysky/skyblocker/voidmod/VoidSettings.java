@@ -20,6 +20,14 @@ public final class VoidSettings {
 	private static @Nullable Data data;
 
 	public static final class Data {
+		/** Look of the /demon menu: "GLASS" (one window with a sidebar) or "FLOATING" (separate floating panels). */
+		public String menuStyle = "GLASS";
+		/** Look of Bazaar, Auction House and Supercraft: "MENU" (like the menu), "GLASS" or "FLOATING". */
+		public String shopStyle = "MENU";
+		/** Accent colour: TEAL, VIOLET, RED, GOLD or SILVER. */
+		public String accent = "TEAL";
+		/** How solid the glass is: 0 = very see-through, 1 = solid (0.36 = the old look). */
+		public float glassStrength = 0.36f;
 		/** Auction House and Bazaar: true = Void's own layout, false = Skyblocker's layout (in glass). */
 		public boolean voidLayout = true;
 		/** Title screen: your name, level, networth, skin and a Hypixel button. */
@@ -62,6 +70,14 @@ public final class VoidSettings {
 		public boolean gummyExpiry = true;
 		public boolean gummySound = true;
 		public boolean gummyBlazeOnly = false;
+		/** Red flash at the screen edges with the warning. */
+		public boolean gummyEdge = true;
+		/** How long the warning stays (seconds) and how big it is (1 = normal). */
+		public float gummySeconds = 6f;
+		public float gummyScale = 1f;
+		/** Where the warning sits: centre x and top y as a part of the screen (0..1). */
+		public float gummyX = 0.5f;
+		public float gummyY = 0.06f;
 		/** Whose account the "last values" below belong to (a shared config shows nothing of someone else). */
 		public String lastAccount = "";
 		/** Accounts (UUIDs) that already got their item protection / slot locks from Skyblocker - once each. */

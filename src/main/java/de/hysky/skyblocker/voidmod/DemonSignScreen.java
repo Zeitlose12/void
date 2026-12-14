@@ -87,7 +87,7 @@ public class DemonSignScreen extends Screen {
 		int fy = 32;
 		g.fill(10, fy, W - 10, fy + 22, Glass.argb(0.12f, 0xFFFFFF));
 		Glass.rim(g, 10, fy, W - 10, fy + 22, 0.5f);
-		if (allSelected && !text.isEmpty()) g.fill(15, fy + 5, 17 + ui.width(text), fy + 16, Glass.argb(0.45f, 0x5DCAA5));
+		if (allSelected && !text.isEmpty()) g.fill(15, fy + 5, 17 + ui.width(text), fy + 16, Glass.argb(0.45f, Glass.accentRgb()));
 		String shown = text + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		g.text(ui, Component.literal(shown), 16, fy + 7, Glass.TEXT, true);
 		g.text(ui, Component.literal("e.g. 64, 1k or 2.5m"), 12, fy + 28, Glass.TEXT_DIM, true);

@@ -63,7 +63,7 @@ public final class VoidGlassScreens {
 		int x0 = selected ? x - 2 : x;
 		Glass.panel(g, x0, y + 1, x0 + w - 4, y + h - 1, 1f);
 		if (selected || hover) Glass.tile(g, x0 + 2, y + 3, x0 + w - 6, y + h - 3, 1f, selected);
-		if (selected) g.fill(x0 + 1, y + 5, x0 + 3, y + h - 5, Glass.ACCENT);
+		if (selected) g.fill(x0 + 1, y + 5, x0 + 3, y + h - 5, Glass.accent());
 		g.item(icon, x0 + 8, y + 5);
 	}
 }

@@ -27,15 +27,19 @@ import de.hysky.skyblocker.utils.FlexibleItemStack;
  * design, ▶ for a test card and ✕ to remove it.
  */
 public class VoidDropsScreen extends Screen {
-	private static final int W = 460;
-	private static final int H = 420;
+	/** Size of the page inside the menu frame (set from the frame every frame). */
+	private int cw = 480;
+	private int ch = 380;
+	/** Where the page sits inside the frame (window coordinates). */
+	private int pageX;
+	private int pageY;
 	private static final int ROW = 24;
 	private static final int GLFW_ESCAPE = 256;
 	private static final int GLFW_BACKSPACE = 259;
 	/** Every item once, with the name you search for (for books: the enchantment). Built on first use. */
 	private static @Nullable List<Entry> index;
 	private final @Nullable Screen parent;
-	private final DemonCanvas canvas = new DemonCanvas(W, H);
+	private final DemonCanvas canvas = new DemonCanvas(DemonFrame.W, DemonFrame.H);
 	/** Demon's clean font, sized for this window. */
 	private Font ui = net.minecraft.client.Minecraft.getInstance().font;
 	private boolean failed;
@@ -57,7 +61,7 @@ public class VoidDropsScreen extends Screen {
 	private record Entry(String id, ItemStack stack, String name, String search, boolean book) {}
 
 	public VoidDropsScreen(@Nullable Screen parent) {
-		super(Component.literal("Demon · Drop cards"));
+		super(Component.literal("Demon · RNG Drops"));
 		this.parent = parent;
 	}
 
@@ -124,6 +128,39 @@ public class VoidDropsScreen extends Screen {
 		return s;
 	}
 
+	/** The menu's sidebar, so RNG Drops feels like a page of /demon. */
+	private List<DemonFrame.Item> frameItems() {
+		List<DemonFrame.Item> items = new ArrayList<>();
+		List<net.azureaaron.dandelion.api.ConfigCategory> cats = new ArrayList<>();
+		for (net.azureaaron.dandelion.api.ConfigCategory c : de.hysky.skyblocker.config.SkyblockerConfigManager.voidCategories()) {
+			String name = c.name().getString().toLowerCase(Locale.ROOT);
+			if (name.equals("misc") || name.equals("miscellaneous")) continue;
+			cats.add(c);
+		}
+		for (int i = 0; i < cats.size(); i++) {
+			String key = "c" + i;
+			String name = cats.get(i).name().getString();
+			items.add(new DemonFrame.Item(key, name, DemonIcons.forName(name), false, () -> openMenu(key)));
+		}
+		items.add(new DemonFrame.Item("hud", "Edit HUD", new ItemStack(net.minecraft.world.item.Items.ITEM_FRAME), true, () -> openMenu("hud")));
+		items.add(new DemonFrame.Item("rng", "RNG Drops", new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK), true, () -> { }));
+		items.add(new DemonFrame.Item("discord", "Discord", new ItemStack(net.minecraft.world.item.Items.NAME_TAG), true, () -> openMenu("discord")));
+		items.add(new DemonFrame.Item("settings", "Settings", new ItemStack(net.minecraft.world.item.Items.COMPARATOR), true, () -> openMenu("settings")));
+		return items;
+	}
+
+	private void openMenu(String key) {
+		VoidMenuScreen menu = new VoidMenuScreen(this.parent);
+		if (key.equals("hud")) {
+			de.hysky.skyblocker.utils.Location here = de.hysky.skyblocker.utils.Utils.getLocation();
+			de.hysky.skyblocker.utils.Location loc = de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager.ALLOWED_LOCATIONS.contains(here)
+					? here : de.hysky.skyblocker.utils.Location.HUB;
+			this.minecraft.gui.setScreen(new de.hysky.skyblocker.skyblock.tabhud.config.WidgetsConfigurationScreen(loc, this));
+			return;
+		}
+		this.minecraft.gui.setScreen(menu.page(key));
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(g, mouseX, mouseY, delta);
@@ -138,33 +175,43 @@ public class VoidDropsScreen extends Screen {
 
 	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		tooltip = null;
-		int mx = canvas.x(mouseX);
-		int my = canvas.y(mouseY);
+		int fmx = canvas.x(mouseX);
+		int fmy = canvas.y(mouseY);
 		VoidDrops.Data d = VoidDrops.get();
 		canvas.begin(g);
-		Glass.panel(g, 0, 0, W, H, 1f);
-		g.text(this.ui, DemonFont.bold("✦ Drop cards", DemonFont.pixels(canvas)), 12, 12, Glass.TEXT, true);
-		canvas.button(g, this.ui, mx, my, W - 24, 8, 16, 16, "✕", false, this::onClose);
+		// the menu's frame around this page (style A or C), with the menu's sidebar
+		DemonFrame.draw(g, this.ui, canvas, fmx, fmy, "RNG Drops", "Cards & animations for your rare drops", frameItems(), "rng", this::onClose);
+		int[] sb = DemonFrame.searchBox();
+		boolean shh = DemonCanvas.over(fmx, fmy, sb[0], sb[1], sb[2], sb[3]);
+		Glass.round(g, sb[0], sb[1], sb[2], sb[3], Glass.argb(shh ? 0.10f : 0.07f, 0xFFFFFF));
+		g.text(this.ui, Component.literal("⌕ Search features"), sb[0] + 6, sb[1] + 3, Glass.TEXT_DIM, true);
+		canvas.hit(sb[0], sb[1], sb[2], sb[3], () -> this.minecraft.gui.setScreen(new VoidMenuScreen(this.parent).page("search")));
+		// the page itself: its own coordinates, 12 px margin like before
+		pageX = DemonFrame.left() - 12;
+		pageY = DemonFrame.top() - 32;
+		cw = DemonFrame.right() - DemonFrame.left() + 24;
+		ch = DemonFrame.bottom() - pageY;
+		canvas.pushOffset(g, pageX, pageY);
+		int mx = fmx - pageX;
+		int my = fmy - pageY;
 
-		// switches and time
+		// switches, sound volume and how long a card stays - all in one row
 		int y = 32;
 		int x = 12;
 		x = chip(g, mx, my, x, y, "RNG", d.rng, null, () -> d.rng = !d.rng, null) + 6;
 		x = chip(g, mx, my, x, y, "Dye", d.dye, null, () -> d.dye = !d.dye, null) + 6;
-		chip(g, mx, my, x, y, "Trophy", d.trophy, null, () -> d.trophy = !d.trophy, null);
-		// sound volume and how long a card stays, in one row under the switches
-		y = 58;
+		x = chip(g, mx, my, x, y, "Trophy", d.trophy, null, () -> d.trophy = !d.trophy, null);
 		String time = String.format(Locale.ROOT, "%.1f s", d.seconds);
-		int tx = W - 12;
+		int tx = cw - 12;
 		tx = canvas.button(g, this.ui, mx, my, tx - 16, y, 16, 16, "+", false, () -> d.seconds = Math.min(10f, d.seconds + 0.5f)) - 16;
 		Glass.tile(g, tx - 40, y, tx - 2, y + 16, 1f, false);
 		g.centeredText(this.ui, Component.literal(time), tx - 21, y + 4, Glass.TEXT);
 		canvas.button(g, this.ui, mx, my, tx - 58, y, 16, 16, "−", false, () -> d.seconds = Math.max(2f, d.seconds - 0.5f));
-		g.text(this.ui, Component.literal("Duration"), tx - 58 - 6 - this.ui.width("Duration"), y + 4, Glass.TEXT_DIM, true);
+		g.text(this.ui, Component.literal("Time"), tx - 58 - 6 - this.ui.width("Time"), y + 4, Glass.TEXT_DIM, true);
 
 		String vol = Math.round(d.volume * 100) + " %";
-		g.text(this.ui, Component.literal("Volume"), 12, y + 4, Glass.TEXT_DIM, true);
-		int vx = 18 + this.ui.width("Volume");
+		int vx = x + 14 + this.ui.width("Vol");
+		g.text(this.ui, Component.literal("Vol"), x + 10, y + 4, Glass.TEXT_DIM, true);
 		canvas.button(g, this.ui, mx, my, vx, y, 16, 16, "−", false, () -> {
 			d.volume = Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
 			VoidDrops.save();
@@ -177,29 +224,29 @@ public class VoidDropsScreen extends Screen {
 		});
 
 		// look per kind of drop: its own animation or the classic card, each with a test button (3 per row)
-		y = 82;
+		y = 56;
 		g.text(this.ui, Component.literal("Looks"), 12, y + 4, Glass.TEXT_DIM, true);
 		looks(g, mx, my, d, y);
 
 		// search
-		y = 142;
-		boolean sh = DemonCanvas.over(mx, my, 12, y, W - 12, y + 18);
-		Glass.tile(g, 12, y, W - 12, y + 18, 1f, sh || searchFocused);
-		if (searchFocused) Glass.rim(g, 12, y, W - 12, y + 18, 0.6f);
+		y = 116;
+		boolean sh = DemonCanvas.over(mx, my, 12, y, cw - 12, y + 18);
+		Glass.tile(g, 12, y, cw - 12, y + 18, 1f, sh || searchFocused);
+		if (searchFocused) Glass.rim(g, 12, y, cw - 12, y + 18, 0.6f);
 		String hint = query.isEmpty() && !searchFocused ? "⌕ Add drop – search item or enchant (e.g. Mirror)"
 				: "⌕ " + query + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		if (allSelected) {
 			int sx = 18 + this.ui.width("⌕ ");
-			g.fill(sx - 1, y + 3, sx + this.ui.width(query) + 1, y + 14, Glass.argb(0.45f, 0x5DCAA5));
+			g.fill(sx - 1, y + 3, sx + this.ui.width(query) + 1, y + 14, Glass.argb(0.45f, Glass.accentRgb()));
 		}
 		g.text(this.ui, Component.literal(hint), 18, y + 5, query.isEmpty() && !searchFocused ? Glass.TEXT_DIM : Glass.TEXT, true);
-		canvas.hit(12, y, W - 12, y + 18, () -> searchFocused = true);
+		canvas.hit(12, y, cw - 12, y + 18, () -> searchFocused = true);
 
 		boolean wasTidied = tidied;
 		tidy(d);
 		if (!wasTidied && tidied && !query.isBlank()) runSearch();
-		int top = 166;
-		int bottom = H - 10;
+		int top = 140;
+		int bottom = ch - 2;
 		if (query.trim().length() >= 2) {
 			results(g, mx, my, top, bottom);
 		} else {
@@ -207,10 +254,10 @@ public class VoidDropsScreen extends Screen {
 			list(g, mx, my, d, top + 22, bottom);
 		}
 		// on top of everything: the category list, the tab menu and the name box
-		if (menuFor != null && query.trim().length() < 2) categoryMenu(g, mx, my, d);
-		else menuFor = null;
+		if (menuPick != null) categoryMenu(g, mx, my, d);
 		if (tabMenu != null) tabMenu(g, mx, my, d);
 		if (nameBox) nameBox(g, mx, my, d);
+		canvas.popOffset(g, pageX, pageY);
 		canvas.end(g);
 		if (tooltip != null) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
 		DropCard.draw(g);
@@ -307,7 +354,7 @@ public class VoidDropsScreen extends Screen {
 		while (true) {
 			int w = 20;
 			for (String[] t : tabs) w += this.ui.width(numbers ? t[1] + " " + t[2] : t[1]) + pad + 4;
-			if (w <= W - 20 || (!numbers && pad <= 6)) break;
+			if (w <= cw - 20 || (!numbers && pad <= 6)) break;
 			if (pad > 8) pad -= 2;
 			else if (numbers) {
 				numbers = false;
@@ -319,9 +366,9 @@ public class VoidDropsScreen extends Screen {
 			boolean on = t[0].equals(tab);
 			String label = numbers ? t[1] + " " + t[2] : t[1];
 			int w = this.ui.width(label) + pad;
-			if (x + w > W - 32) break;
+			if (x + w > cw - 32) break;
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + w, y + 16);
-			g.fill(x, y, x + w, y + 16, Glass.argb(on ? 0.30f : hover ? 0.14f : 0.07f, on ? 0x5DCAA5 : 0xFFFFFF));
+			g.fill(x, y, x + w, y + 16, Glass.argb(on ? 0.30f : hover ? 0.14f : 0.07f, on ? Glass.accentRgb() : 0xFFFFFF));
 			if (on) Glass.rim(g, x, y, x + w, y + 16, 0.6f);
 			g.text(this.ui, Component.literal(t[1]), x + pad / 2, y + 4, on ? Glass.TEXT : Glass.TEXT_DIM, true);
 			if (numbers) g.text(this.ui, Component.literal(t[2]), x + pad / 2 + this.ui.width(t[1] + " "), y + 4, 0xFF8A8F9C, true);
@@ -338,7 +385,7 @@ public class VoidDropsScreen extends Screen {
 		}
 		// + : a new category of your own
 		boolean ph = DemonCanvas.over(mx, my, x, y, x + 16, y + 16);
-		g.fill(x, y, x + 16, y + 16, Glass.argb(ph ? 0.40f : 0.25f, 0x5DCAA5));
+		g.fill(x, y, x + 16, y + 16, Glass.argb(ph ? 0.40f : 0.25f, Glass.accentRgb()));
 		Glass.rim(g, x, y, x + 16, y + 16, 0.5f);
 		g.centeredText(this.ui, Component.literal("+"), x + 8, y + 4, Glass.TEXT);
 		canvas.hit(x, y, x + 16, y + 16, () -> openNameBox(null, null));
@@ -376,7 +423,7 @@ public class VoidDropsScreen extends Screen {
 			if (o instanceof String header) {
 				if (ry + 14 > bottom) break;
 				g.text(this.ui, Component.literal(header), 14, ry + 3, Glass.TEXT, true);
-				g.fill(20 + this.ui.width(header), ry + 7, W - 12, ry + 8, Glass.argb(0.12f, 0xFFFFFF));
+				g.fill(20 + this.ui.width(header), ry + 7, cw - 12, ry + 8, Glass.argb(0.12f, 0xFFFFFF));
 				ry += 15;
 				continue;
 			}
@@ -385,36 +432,54 @@ public class VoidDropsScreen extends Screen {
 			ry += ROW;
 		}
 		if (d.drops.isEmpty()) {
-			g.centeredText(this.ui, Component.literal("No drops yet – search above and add one."), W / 2, top + 20, Glass.TEXT_DIM);
+			g.centeredText(this.ui, Component.literal("No drops yet – search above and add one."), cw / 2, top + 20, Glass.TEXT_DIM);
 		}
 	}
 
 	private void dropRow(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Entry e, int ry) {
-		boolean hover = DemonCanvas.over(mx, my, 12, ry, W - 12, ry + ROW - 3);
-		Glass.tile(g, 12, ry, W - 12, ry + ROW - 3, 1f, hover);
+		boolean hover = DemonCanvas.over(mx, my, 12, ry, cw - 12, ry + ROW - 3);
+		boolean on = e.enabled;
+		Glass.tile(g, 12, ry, cw - 12, ry + ROW - 3, on ? 1f : 0.5f, hover);
+		// on / off: an off drop stays in the list but shows no card
+		Glass.toggle(g, 17, ry + 6, on, 1f);
+		canvas.hit(14, ry + 2, 38, ry + ROW - 5, () -> {
+			e.enabled = !e.enabled;
+			VoidDrops.save();
+		});
 		ItemStack s = stack(e.id);
-		g.item(s, 17, ry + 2);
+		g.item(s, 42, ry + 2);
 		String enchant = DropCard.enchantName(e.id, s);
 		String name = enchant != null ? enchant : s.isEmpty() ? DropCard.prettyId(e.id) : DropCard.displayName(s);
-		if (hover && !s.isEmpty()) tooltip = s;
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, W - 280)), 40, ry + 7, Glass.TEXT, true);
+		if (hover && !s.isEmpty() && mx > 40) tooltip = s;
+		String shownName = DemonCanvas.fit(this.ui, name, cw - 320);
+		g.text(this.ui, Component.literal(shownName), 64, ry + 7, on ? Glass.TEXT : 0xFF7D818B, true);
+		if (!on) g.text(this.ui, Component.literal("· off"), 68 + this.ui.width(shownName), ry + 7, 0xFF5A5E68, true);
 		long now = System.currentTimeMillis();
 		// category: click opens a small list to pick from
 		String cat = catLabel(VoidDrops.get(), e.category);
-		int catX = W - 226;
+		int catX = cw - 226;
 		boolean open = menuFor == e;
 		boolean cHover = DemonCanvas.over(mx, my, catX, ry + 3, catX + 70, ry + 18);
 		float pulse = cat == null ? 0.25f + 0.2f * (float) Math.abs(Math.sin(now / 300.0)) : open || cHover ? 0.22f : 0.10f;
-		g.fill(catX, ry + 3, catX + 70, ry + 18, Glass.argb(pulse, cat == null ? 0x5DCAA5 : 0xFFFFFF));
+		g.fill(catX, ry + 3, catX + 70, ry + 18, Glass.argb(pulse, cat == null ? Glass.accentRgb() : 0xFFFFFF));
 		if (open) Glass.rim(g, catX, ry + 3, catX + 70, ry + 18, 0.7f);
 		g.centeredText(this.ui, Component.literal(DemonCanvas.fit(this.ui, cat == null ? "Pick" : cat, 56) + " ▾"), catX + 35, ry + 7, Glass.TEXT);
 		canvas.hit(catX, ry + 3, catX + 70, ry + 18, () -> {
-			menuFor = open ? null : e;
+			if (open) {
+				closeMenu();
+				return;
+			}
+			menuFor = e;
+			menuCurrent = e.category;
+			menuPick = k -> {
+				e.category = k;
+				VoidDrops.save();
+			};
 			menuX = catX;
 			menuY = ry + 19;
 		});
 		DropDesign design = e.design();
-		int chipX = W - 150;
+		int chipX = cw - 150;
 		boolean ch = DemonCanvas.over(mx, my, chipX, ry + 3, chipX + 80, ry + 18);
 		g.fill(chipX, ry + 3, chipX + 80, ry + 18, Glass.argb(ch ? 0.5f : 0.32f, design.color(now, 0)));
 		g.centeredText(this.ui, Component.literal(design.label + " ›"), chipX + 40, ry + 7, Glass.TEXT);
@@ -422,8 +487,8 @@ public class VoidDropsScreen extends Screen {
 			e.design = e.design().nextForDrop().name();
 			VoidDrops.save();
 		});
-		canvas.button(g, this.ui, mx, my, W - 64, ry + 3, 22, 15, "▶", false, () -> DropCard.show(s, e.design(), null));
-		canvas.button(g, this.ui, mx, my, W - 38, ry + 3, 22, 15, "✕", false, () -> VoidDrops.remove(e));
+		canvas.button(g, this.ui, mx, my, cw - 64, ry + 3, 22, 15, "▶", false, () -> DropCard.show(s, e.design(), null));
+		canvas.button(g, this.ui, mx, my, cw - 38, ry + 3, 22, 15, "✕", false, () -> VoidDrops.remove(e));
 	}
 
 	/** The Trophy and Dyes tabs: every trophy fish / frog or dye with its own switch and a test button. */
@@ -435,28 +500,28 @@ public class VoidDropsScreen extends Screen {
 		int visible = (bottom - top) / ROW;
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, ids.size() - visible)));
 		if (ids.isEmpty()) {
-			g.centeredText(this.ui, Component.literal("Item list is still loading…"), W / 2, top + 20, Glass.TEXT_DIM);
+			g.centeredText(this.ui, Component.literal("Item list is still loading…"), cw / 2, top + 20, Glass.TEXT_DIM);
 			return;
 		}
 		for (int i = scroll; i < ids.size() && i < scroll + visible; i++) {
 			String id = ids.get(i);
 			int ry = top + (i - scroll) * ROW;
-			boolean hover = DemonCanvas.over(mx, my, 12, ry, W - 12, ry + ROW - 3);
-			Glass.tile(g, 12, ry, W - 12, ry + ROW - 3, 1f, hover);
+			boolean hover = DemonCanvas.over(mx, my, 12, ry, cw - 12, ry + ROW - 3);
+			Glass.tile(g, 12, ry, cw - 12, ry + ROW - 3, 1f, hover);
 			ItemStack s = stack(id);
 			g.item(s, 17, ry + 2);
 			if (hover && !s.isEmpty()) tooltip = s;
 			String name = s.isEmpty() ? DropCard.prettyId(id) : DropCard.displayName(s);
-			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, W - 160)), 40, ry + 7, Glass.TEXT, true);
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, cw - 160)), 40, ry + 7, Glass.TEXT, true);
 			boolean on = dyeTab ? VoidDrops.dyeOn(id) : VoidDrops.trophyOn(id);
-			Glass.toggle(g, W - 92, ry + 5, on, 1f);
-			canvas.hit(W - 96, ry + 2, W - 68, ry + 19, () -> {
+			Glass.toggle(g, cw - 92, ry + 5, on, 1f);
+			canvas.hit(cw - 96, ry + 2, cw - 68, ry + 19, () -> {
 				java.util.Set<String> off = dyeTab ? d.offDyes : d.offTrophy;
 				if (on) off.add(id);
 				else off.removeIf(x -> x.equalsIgnoreCase(id));
 				VoidDrops.save();
 			});
-			canvas.button(g, this.ui, mx, my, W - 38, ry + 3, 22, 15, "▶", false,
+			canvas.button(g, this.ui, mx, my, cw - 38, ry + 3, 22, 15, "▶", false,
 					() -> DropCard.show(s, dyeTab ? DropDesign.DYE : DropDesign.TROPHY, dyeTab ? null : "◆ DIAMOND"));
 		}
 	}
@@ -464,6 +529,11 @@ public class VoidDropsScreen extends Screen {
 	// ---- category list, tab menu and name box ----
 
 	private VoidDrops.@Nullable Entry menuFor;
+	/** What the open category list sets, and which category is ticked in it. */
+	private java.util.function.@Nullable Consumer<String> menuPick;
+	private @Nullable String menuCurrent;
+	/** Search results: the category each one gets when added (suggested, can be changed first). */
+	private final Map<String, String> resultCats = new HashMap<>();
 	private int menuX;
 	private int menuY;
 	private @Nullable String tabMenu;
@@ -474,57 +544,64 @@ public class VoidDropsScreen extends Screen {
 	/** Rename this category ("C:" + name), or null for a new one. */
 	private @Nullable String nameRename;
 	/** Put this drop into the new category once it exists. */
-	private VoidDrops.@Nullable Entry nameFor;
+	private java.util.function.@Nullable Consumer<String> namePick;
 
-	private void openNameBox(@Nullable String rename, VoidDrops.@Nullable Entry forEntry) {
+	private void closeMenu() {
+		menuFor = null;
+		menuCurrentResult = null;
+		menuPick = null;
+		menuCurrent = null;
+	}
+
+	private void openNameBox(@Nullable String rename, java.util.function.@Nullable Consumer<String> forPick) {
 		nameBox = true;
 		nameRename = rename;
-		nameFor = forEntry;
+		namePick = forPick;
 		nameText = rename == null ? "" : rename.substring(2);
-		menuFor = null;
+		closeMenu();
 		tabMenu = null;
 		searchFocused = false;
 	}
 
 	/** A click anywhere else closes an open list. */
 	private void closer(Runnable close) {
-		canvas.hit(0, 0, W, H, close);
+		canvas.hit(-pageX, -pageY, DemonFrame.W, DemonFrame.H, close);
 	}
 
 	private void categoryMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
-		VoidDrops.Entry e = menuFor;
-		if (e == null) return;
+		java.util.function.Consumer<String> pick = menuPick;
+		if (pick == null) return;
+		String current = menuCurrent;
 		List<String[]> cats = cats(d);
 		int w = 112;
 		int h = 6 + cats.size() * 13 + 18;
-		int x = Math.min(menuX, W - w - 6);
-		int y = menuY + h > H - 4 ? Math.max(4, menuY - 22 - h) : menuY;
-		closer(() -> menuFor = null);
-		g.fill(x + 2, y + 2, x + w + 2, y + h + 2, Glass.argb(0.35f, 0x000000));
-		g.fill(x, y, x + w, y + h, Glass.argb(0.97f, 0x232836));
+		int x = Math.min(menuX, cw - w - 6);
+		int y = menuY + h > ch - 4 ? Math.max(4, menuY - 22 - h) : menuY;
+		closer(this::closeMenu);
+		Glass.round(g, x + 2, y + 2, x + w + 2, y + h + 2, Glass.argb(0.35f, 0x000000));
+		Glass.round(g, x, y, x + w, y + h, Glass.argb(0.97f, 0x232836));
 		Glass.rim(g, x, y, x + w, y + h, 0.25f);
 		canvas.hit(x, y, x + w, y + h, () -> { });
 		for (int i = 0; i < cats.size(); i++) {
 			String[] c = cats.get(i);
 			int oy = y + 3 + i * 13;
-			boolean sel = c[0].equals(e.category);
+			boolean sel = c[0].equals(current);
 			boolean hov = DemonCanvas.over(mx, my, x + 2, oy, x + w - 2, oy + 12);
-			if (sel || hov) g.fill(x + 2, oy, x + w - 2, oy + 12, Glass.argb(sel ? 0.25f : 0.10f, sel ? 0x5DCAA5 : 0xFFFFFF));
+			if (sel || hov) g.fill(x + 2, oy, x + w - 2, oy + 12, Glass.argb(sel ? 0.25f : 0.10f, sel ? Glass.accentRgb() : 0xFFFFFF));
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, c[1], w - 40)), x + 8, oy + 2, Glass.TEXT, true);
 			if (c[0].startsWith("C:")) g.text(this.ui, Component.literal("own"), x + w - 10 - this.ui.width("own") - (sel ? 10 : 0), oy + 2, 0xFF6E7380, true);
-			if (sel) g.text(this.ui, Component.literal("✔"), x + w - 12, oy + 2, Glass.ACCENT, true);
+			if (sel) g.text(this.ui, Component.literal("✔"), x + w - 12, oy + 2, Glass.accent(), true);
 			String key = c[0];
 			canvas.hit(x + 2, oy, x + w - 2, oy + 12, () -> {
-				e.category = key;
-				menuFor = null;
-				VoidDrops.save();
+				pick.accept(key);
+				closeMenu();
 			});
 		}
 		int ny = y + 3 + cats.size() * 13 + 2;
 		g.fill(x + 4, ny - 1, x + w - 4, ny, Glass.argb(0.15f, 0xFFFFFF));
 		boolean nh = DemonCanvas.over(mx, my, x + 2, ny + 1, x + w - 2, ny + 14);
-		g.text(this.ui, Component.literal("+ New category…"), x + 8, ny + 4, nh ? 0xFF9FE1CB : Glass.ACCENT, true);
-		canvas.hit(x + 2, ny + 1, x + w - 2, ny + 14, () -> openNameBox(null, e));
+		g.text(this.ui, Component.literal("+ New category…"), x + 8, ny + 4, nh ? Glass.accentLight() : Glass.accent(), true);
+		canvas.hit(x + 2, ny + 1, x + w - 2, ny + 14, () -> openNameBox(null, pick));
 	}
 
 	private void tabMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
@@ -534,7 +611,7 @@ public class VoidDropsScreen extends Screen {
 			return;
 		}
 		int w = 90;
-		int x = Math.min(tabMenuX, W - w - 6);
+		int x = Math.min(tabMenuX, cw - w - 6);
 		int y = tabMenuY;
 		closer(() -> tabMenu = null);
 		g.fill(x, y, x + w, y + 32, Glass.argb(0.97f, 0x232836));
@@ -560,10 +637,10 @@ public class VoidDropsScreen extends Screen {
 	private void nameBox(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
 		int w = 200;
 		int h = 64;
-		int x = (W - w) / 2;
+		int x = (cw - w) / 2;
 		int y = 170;
 		closer(() -> { });
-		g.fill(0, 0, W, H, Glass.argb(0.35f, 0x000000));
+		g.fill(0, 0, cw, ch, Glass.argb(0.35f, 0x000000));
 		Glass.panel(g, x, y, x + w, y + h, 1f);
 		g.text(this.ui, Component.literal(nameRename == null ? "New category" : "Rename category").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.TEXT, true);
 		Glass.tile(g, x + 8, y + 21, x + w - 8, y + 37, 1f, true);
@@ -590,35 +667,44 @@ public class VoidDropsScreen extends Screen {
 		} else {
 			if (taken) return;
 			d.customCategories.add(name);
-			if (nameFor != null) nameFor.category = "C:" + name;
+			if (namePick != null) namePick.accept("C:" + name);
 		}
 		nameBox = false;
-		nameFor = null;
+		namePick = null;
 		VoidDrops.save();
 	}
 
 	private void results(GuiGraphicsExtractor g, int mx, int my, int top, int bottom) {
 		if (results.isEmpty()) {
-			g.centeredText(this.ui, Component.literal("Nothing found"), W / 2, top + 16, Glass.TEXT_DIM);
+			g.centeredText(this.ui, Component.literal("Nothing found"), cw / 2, top + 16, Glass.TEXT_DIM);
 			return;
 		}
-		int visible = (bottom - top) / ROW;
+		g.text(this.ui, Component.literal(results.size() + (results.size() == 1 ? " result" : " results") + " · Enter adds the first one · Esc = back"),
+				12, top, Glass.TEXT_DIM, true);
+		top += 12;
+		VoidDrops.Data d = VoidDrops.get();
+		int rowH = ROW + 3;
+		int visible = (bottom - top) / rowH;
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, results.size() - visible)));
 		for (int i = scroll; i < results.size() && i < scroll + visible; i++) {
 			Entry e = results.get(i);
-			int ry = top + (i - scroll) * ROW;
-			boolean hover = DemonCanvas.over(mx, my, 12, ry, W - 12, ry + ROW - 3);
-			Glass.tile(g, 12, ry, W - 12, ry + ROW - 3, 1f, hover);
-			g.item(e.stack, 17, ry + 2);
-			if (hover) tooltip = e.stack;
-			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, e.name, W - 190)), 40, ry + 7, Glass.TEXT, true);
-			if (e.book) g.text(this.ui, Component.literal("Enchant"), W - 150, ry + 7, Glass.TEXT_DIM, true);
+			int ry = top + (i - scroll) * rowH;
+			boolean hover = DemonCanvas.over(mx, my, 12, ry, cw - 12, ry + rowH - 3);
+			Glass.tile(g, 12, ry, cw - 12, ry + rowH - 3, 1f, hover || i == 0);
+			if (i == 0) Glass.rimColor(g, 12, ry, cw - 12, ry + rowH - 3, 0.45f, Glass.accentRgb());
+			g.item(e.stack, 17, ry + 3);
+			if (hover && mx < cw - 200) tooltip = e.stack;
 			boolean dye = DropCategory.isDye(e.id, e.stack);
 			boolean trophy = DropCategory.isTrophy(e.id);
-			boolean added = VoidDrops.get().drops.stream().anyMatch(x -> x.id.equals(e.id));
+			boolean added = d.drops.stream().anyMatch(x -> x.id.equals(e.id));
+			// the name in its rarity colour, what it is underneath
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, e.name, cw - 260)), 40, ry + 3, 0xFF000000 | nameColor(e.stack), true);
+			String kind = e.book ? "Enchant" : dye ? "Dye" : trophy ? "Trophy fish / frog" : "Item";
+			if (added) kind += " · already added";
+			g.text(this.ui, Component.literal(kind), 40, ry + 13, Glass.TEXT_DIM, true);
 			if (dye || trophy) {
 				// dyes and trophy fish have their own tab with a switch for each
-				canvas.button(g, this.ui, mx, my, W - 110, ry + 3, 94, 15, dye ? "Dyes tab ›" : "Trophy tab ›", true, () -> {
+				canvas.button(g, this.ui, mx, my, cw - 112, ry + 5, 94, 15, dye ? "Dyes tab ›" : "Trophy tab ›", true, () -> {
 					java.util.Set<String> off = dye ? VoidDrops.get().offDyes : VoidDrops.get().offTrophy;
 					off.removeIf(x -> x.equalsIgnoreCase(e.id));
 					VoidDrops.save();
@@ -628,18 +714,59 @@ public class VoidDropsScreen extends Screen {
 					runSearch();
 				});
 			} else if (added) {
-				g.text(this.ui, Component.literal("✔ added"), W - 64, ry + 7, Glass.ACCENT, true);
+				g.text(this.ui, Component.literal("✔ added"), cw - 70, ry + 8, Glass.accent(), true);
 			} else {
-				canvas.button(g, this.ui, mx, my, W - 90, ry + 3, 74, 15, "+ Add", true, () -> {
-					DropCategory c = DropCategory.detect(e.id, e.stack);
-					VoidDrops.add(e.id, c == null ? "" : c.name());
-					tab = "ALL";
-					query = "";
-					searchFocused = false;
-					runSearch();
+				// suggested category, changeable before adding
+				String key = resultCats.computeIfAbsent(e.id, id -> {
+					DropCategory c = DropCategory.detect(id, e.stack);
+					return c == null ? "" : c.name();
 				});
+				String label = catLabel(d, key);
+				int cx = cw - 184;
+				boolean open = menuPick != null && e.id.equals(menuCurrentResult);
+				boolean chh = DemonCanvas.over(mx, my, cx, ry + 5, cx + 70, ry + 20);
+				Glass.round(g, cx, ry + 5, cx + 70, ry + 20, Glass.argb(label == null ? 0.25f : open || chh ? 0.20f : 0.10f, label == null ? Glass.accentRgb() : 0xFFFFFF));
+				g.centeredText(this.ui, Component.literal(DemonCanvas.fit(this.ui, label == null ? "Pick" : label, 56) + " ▾"), cx + 35, ry + 9, Glass.TEXT);
+				canvas.hit(cx, ry + 5, cx + 70, ry + 20, () -> {
+					menuFor = null;
+					menuCurrentResult = e.id;
+					menuCurrent = key;
+					menuPick = k -> resultCats.put(e.id, k);
+					menuX = cx;
+					menuY = ry + 21;
+				});
+				canvas.button(g, this.ui, mx, my, cw - 106, ry + 5, 88, 15, "+ Add", true, () -> addResult(e));
 			}
 		}
+	}
+
+	/** Which search result's category list is open. */
+	private @Nullable String menuCurrentResult;
+
+	/** Adds a search result with its (suggested or picked) category. */
+	private void addResult(Entry e) {
+		if (DropCategory.isDye(e.id, e.stack) || DropCategory.isTrophy(e.id)) return;
+		if (VoidDrops.get().drops.stream().anyMatch(x -> x.id.equals(e.id))) return;
+		String key = resultCats.get(e.id);
+		if (key == null) {
+			DropCategory c = DropCategory.detect(e.id, e.stack);
+			key = c == null ? "" : c.name();
+		}
+		VoidDrops.add(e.id, key);
+		tab = "ALL";
+		query = "";
+		searchFocused = false;
+		closeMenu();
+		runSearch();
+	}
+
+	/** The rarity colour of an item's name (the first coloured part of it). */
+	private static int nameColor(ItemStack stack) {
+		for (Component part : stack.getHoverName().toFlatList()) {
+			net.minecraft.network.chat.TextColor c = part.getStyle().getColor();
+			if (c != null) return c.getValue();
+		}
+		return 0xFFFFFF;
 	}
 
 	private static String flip(String style) {
@@ -671,7 +798,7 @@ public class VoidDropsScreen extends Screen {
 				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
 						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")}};
 		int x0 = 18 + this.ui.width("Looks") + 6;
-		int cell = (W - 12 - x0) / 3;
+		int cell = (cw - 12 - x0) / 3;
 		for (int i = 0; i < looks.length; i++) {
 			Object[] l = looks[i];
 			int bx = x0 + (i % 3) * cell;
@@ -724,15 +851,15 @@ public class VoidDropsScreen extends Screen {
 		if (super.mouseClicked(event, doubled)) return true;
 		if (event.button() == 1 && !nameBox) {
 			// right-click on one of your own tabs: rename / delete
-			int x = canvas.x(event.x());
-			int y = canvas.y(event.y());
+			int x = canvas.x(event.x()) - pageX;
+			int y = canvas.y(event.y()) - pageY;
 			for (int i = 0; i < ownTabRects.size(); i++) {
 				int[] r = ownTabRects.get(i);
 				if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) {
 					tabMenu = ownTabKeys.get(i);
 					tabMenuX = r[0];
 					tabMenuY = r[3] + 2;
-					menuFor = null;
+					closeMenu();
 					return true;
 				}
 			}
@@ -747,7 +874,7 @@ public class VoidDropsScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		menuFor = null;
+		closeMenu();
 		tabMenu = null;
 		scroll += scrollY < 0 ? 1 : -1;
 		if (scroll < 0) scroll = 0;
@@ -778,9 +905,14 @@ public class VoidDropsScreen extends Screen {
 			else if (event.key() == 257 || event.key() == 335) confirmName(VoidDrops.get());
 			return true;
 		}
-		if (event.key() == GLFW_ESCAPE && (menuFor != null || tabMenu != null)) {
-			menuFor = null;
+		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null)) {
+			closeMenu();
 			tabMenu = null;
+			return true;
+		}
+		if (event.isConfirmation() && query.trim().length() >= 2 && !results.isEmpty()) {
+			// Enter adds the first result
+			addResult(results.get(0));
 			return true;
 		}
 		if (event.key() == GLFW_ESCAPE && (searchFocused || !query.isEmpty())) {

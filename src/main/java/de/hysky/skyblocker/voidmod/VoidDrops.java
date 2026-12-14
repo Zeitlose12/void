@@ -35,6 +35,8 @@ public final class VoidDrops {
 		public String design = DropDesign.RNG.name();
 		/** Category name ({@link DropCategory}); "" = you still have to pick one, null = not looked at yet. */
 		public @Nullable String category;
+		/** Off = stays in the list, but no card or animation when it drops. */
+		public boolean enabled = true;
 
 		public Entry() {}
 

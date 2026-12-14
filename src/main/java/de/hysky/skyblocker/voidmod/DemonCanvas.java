@@ -67,6 +67,10 @@ public final class DemonCanvas {
 
 	public void begin(GuiGraphicsExtractor g) {
 		hits.clear();
+		clips.clear();
+		offX = 0;
+		offY = 0;
+		offDepth = 0;
 		Matrix3x2fStack pose = g.pose();
 		pose.pushMatrix();
 		begun = true;
@@ -83,15 +87,41 @@ public final class DemonCanvas {
 		begun = false;
 	}
 
+	/** A part of the window drawn in its own coordinates (e.g. a page inside the menu frame). */
+	private int offX;
+	private int offY;
+	private int offDepth;
+
+	public void pushOffset(GuiGraphicsExtractor g, int dx, int dy) {
+		g.pose().pushMatrix();
+		g.pose().translate(dx, dy);
+		offDepth++;
+		offX += dx;
+		offY += dy;
+	}
+
+	public void popOffset(GuiGraphicsExtractor g, int dx, int dy) {
+		if (offDepth <= 0) return;
+		g.pose().popMatrix();
+		offDepth--;
+		offX -= dx;
+		offY -= dy;
+	}
+
+	/** Visible areas (scissors): click targets are cut to them, so nothing hidden can be clicked. */
+	private final java.util.ArrayDeque<int[]> clips = new java.util.ArrayDeque<>();
+
 	public void scissor(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
 		g.enableScissor(x0, y0, x1, y1);
 		scissors++;
+		clips.push(new int[]{x0 + offX, y0 + offY, x1 + offX, y1 + offY});
 	}
 
 	public void unscissor(GuiGraphicsExtractor g) {
 		if (scissors <= 0) return;
 		g.disableScissor();
 		scissors--;
+		if (!clips.isEmpty()) clips.pop();
 	}
 
 	/**
@@ -104,6 +134,13 @@ public final class DemonCanvas {
 			return true;
 		} catch (RuntimeException e) {
 			while (scissors > 0) unscissor(g);
+			clips.clear();
+			while (offDepth > 0) {
+				g.pose().popMatrix();
+				offDepth--;
+			}
+			offX = 0;
+			offY = 0;
 			end(g);
 			if (!loggedFailure) com.mojang.logging.LogUtils.getLogger().warn("[Demon] A Demon window hit an error and was closed instead of crashing", e);
 			loggedFailure = true;
@@ -126,6 +163,18 @@ public final class DemonCanvas {
 	}
 
 	public void hit(int ax, int ay, int bx, int by, Runnable action) {
+		ax += offX;
+		ay += offY;
+		bx += offX;
+		by += offY;
+		int[] c = clips.peek();
+		if (c != null) {
+			ax = Math.max(ax, c[0]);
+			ay = Math.max(ay, c[1]);
+			bx = Math.min(bx, c[2]);
+			by = Math.min(by, c[3]);
+			if (bx <= ax || by <= ay) return;
+		}
 		hits.add(new Hit(ax, ay, bx, by, action));
 	}
 
@@ -184,7 +233,7 @@ public final class DemonCanvas {
 		boolean hover = over(mx, my, x, y, x + w, y + h);
 		Glass.tile(g, x, y, x + w, y + h, 1f, hover || accent);
 		if (accent) Glass.rim(g, x, y, x + w, y + h, 0.6f);
-		g.centeredText(font, Component.literal(fit(font, label, w - 6)), x + w / 2, y + (h - 8) / 2, accent ? Glass.ACCENT : Glass.TEXT);
+		g.centeredText(font, Component.literal(fit(font, label, w - 6)), x + w / 2, y + (h - 8) / 2, accent ? Glass.accent() : Glass.TEXT);
 		hit(x, y, x + w, y + h, action);
 		return x + w;
 	}
