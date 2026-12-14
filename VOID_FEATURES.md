@@ -11,6 +11,7 @@ Grundsteuer's pick from Skyblocker (2026-12-11). Everything **not wanted** is hi
 - **Other areas:** hunting (box, mob highlights), barn solvers (Trevor, Hiker)
 - **Slayer:** bossbar, spawn alerts, kill time, Enderman, vampire, blaze attunement, mute mob sounds, Maddox call button (a clickable message only you see – Void sends nothing)
 - **Other:** quick nav, event notifications, cat
+- **Back since Demon 57:** essence cost in tooltips, Jerry timer, Dwarven Mines (commission waypoints and highlight, Fetchur/Puzzler, carpets), client side block breaking animation, the Rift (without Blobbercyst glow), the End (mute Enderman sounds, protector location, Zealot kills – without the Ender Node helper)
 - **Dungeons (back since Demon 56):** map, secret waypoints and sync, score, splits, chest profit / Croesus, spirit leap overlay, door highlight, terminal HUD, Goldor waypoints, party finder … – with your old Skyblocker dungeon settings taken over once
 
 ## ❌ Not wanted

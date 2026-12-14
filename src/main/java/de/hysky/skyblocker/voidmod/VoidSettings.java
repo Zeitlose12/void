@@ -72,6 +72,8 @@ public final class VoidSettings {
 		public boolean gummyBlazeOnly = false;
 		/** Red flash at the screen edges with the warning. */
 		public boolean gummyEdge = true;
+		/** Demon 57: the features that came back got their default once. */
+		public boolean featuresBack57 = false;
 		/** Status bars: "DEMON" (glass) or "SKYBLOCKER" (Skyblocker's own sprites). */
 		public String barStyle = "DEMON";
 		/** Slayer RNG Meter on the HUD (the widget still has to be placed once in Edit HUD). */

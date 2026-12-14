@@ -9,4 +9,6 @@
 - Credits: thanks to SkyHanni for the RNG Meter idea
 - **Dungeons are back** (without solvers, glow through walls and auto messages) – your old Skyblocker dungeon settings are taken over once
 
+- Back: essence cost, Jerry timer, Dwarven Mines commissions/Fetchur/Puzzler/carpets, block breaking animation, Rift, End (mute Endermen, protector, Zealot kills)
+
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

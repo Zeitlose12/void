@@ -21,7 +21,6 @@ public final class VoidHidden {
 			"skyblocker.config.general.enableTips",
 			"skyblocker.config.general.updateNotifications",
 			"skyblocker.config.general.acceptReparty",
-			"skyblocker.config.general.itemTooltip.showEssenceCost",
 			"skyblocker.config.uiAndVisuals.teleportOverlay",
 			"skyblocker.config.uiAndVisuals.storageOverlay",
 			"skyblocker.config.uiAndVisuals.radialMenu",
@@ -32,19 +31,16 @@ public final class VoidHidden {
 			"skyblocker.config.helpers.experiments",
 			"skyblocker.config.helpers.chocolateFactory",
 			"skyblocker.config.helpers.mythologicalRitual",
-			"skyblocker.config.helpers.jerry",
 			"skyblocker.config.helpers.enableCopyUnderbidPrice",
 			"skyblocker.config.helpers.fairySouls",
 			"skyblocker.config.helpers.buildersWand",
 			"skyblocker.config.helpers.greatSpook",
-			"skyblocker.config.mining.dwarvenMines",
-			"skyblocker.config.mining.commissionWaypoints",
-			"skyblocker.config.mining.commissionHighlight",
-			"skyblocker.config.mining.blockBreakPrediction",
 			"skyblocker.config.mining.glacite.autoShareCorpses",
-			"skyblocker.config.otherLocations.rift",
-			"skyblocker.config.otherLocations.end",
 			"skyblocker.config.otherLocations.spidersDen",
+			"skyblocker.config.otherLocations.end.enableEnderNodeHelper",
+			"skyblocker.config.otherLocations.end.enderNodeWaypointType",
+			// glow through walls stays off (same rule as in Dungeons)
+			"skyblocker.config.otherLocations.rift.blobbercystGlow",
 			"skyblocker.config.slayer.slayerHud",
 			"skyblocker.config.misc.richPresence",
 			// Dungeons are back, but without the grey-zone parts: solvers, glow/boxes through walls,
@@ -60,6 +56,20 @@ public final class VoidHidden {
 			"skyblocker.config.dungeons.mimicMessage",
 			"skyblocker.config.dungeons.princeMessage",
 			"skyblocker.config.dungeons.bloodCampHelper");
+
+	/**
+	 * Demon 57: features that are back. They were switched off while hidden, so they get Skyblocker's default once
+	 * (and the Jerry timer is switched on, Grundsteuer wants it).
+	 */
+	private static final List<String> BACK_IN_57 = List.of(
+			"skyblocker.config.general.itemTooltip.showEssenceCost",
+			"skyblocker.config.helpers.jerry",
+			"skyblocker.config.mining.dwarvenMines",
+			"skyblocker.config.mining.commissionWaypoints",
+			"skyblocker.config.mining.commissionHighlight",
+			"skyblocker.config.mining.blockBreakPrediction",
+			"skyblocker.config.otherLocations.rift",
+			"skyblocker.config.otherLocations.end");
 
 	private VoidHidden() {}
 
@@ -79,6 +89,39 @@ public final class VoidHidden {
 	@Init
 	public static void init() {
 		ClientLifecycleEvents.CLIENT_STARTED.register(_ -> switchOff());
+	}
+
+	@SuppressWarnings("unchecked")
+	private static boolean backIn57() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (d.featuresBack57) return false;
+		boolean changed = false;
+		for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
+			for (OptionGroup group : category.groups()) {
+				String groupKey = key(group.name());
+				for (Option<?> option : group.options()) {
+					String k = key(option.name());
+					if (hidden(option.name()) || !(startsWithAny(k) || startsWithAny(groupKey))) continue;
+					if (option.type() != Boolean.class && !option.type().isEnum()) continue;
+					Option<Object> o = (Option<Object>) option;
+					Object value = k.equals("skyblocker.config.helpers.jerry.enableJerryTimer") ? Boolean.TRUE : o.binding().defaultValue();
+					if (!java.util.Objects.equals(o.binding().get(), value)) {
+						o.binding().set(value);
+						changed = true;
+					}
+				}
+			}
+		}
+		d.featuresBack57 = true;
+		VoidSettings.save();
+		return changed;
+	}
+
+	private static boolean startsWithAny(String key) {
+		for (String k : BACK_IN_57) {
+			if (key.startsWith(k)) return true;
+		}
+		return false;
 	}
 
 	private static void switchOff() {
@@ -111,6 +154,7 @@ public final class VoidHidden {
 					}
 				}
 			}
+			changed |= backIn57();
 			if (changed) SkyblockerConfigManager.voidSave();
 		} catch (Exception e) {
 			com.mojang.logging.LogUtils.getLogger().warn("[Demon] Could not switch off hidden features", e);
