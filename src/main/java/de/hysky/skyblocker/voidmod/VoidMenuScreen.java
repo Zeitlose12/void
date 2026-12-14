@@ -430,6 +430,17 @@ public class VoidMenuScreen extends Screen {
 			g.text(this.ui, Component.literal(more), r - 8 - this.ui.width(more), y + 7, hover ? Glass.accentLight() : Glass.accent(), true);
 			canvas.hit(x, Math.max(y, top), r, Math.min(y + h, bottom), () -> openPage(METER));
 		}
+		y += h + 6;
+		// the slayer boss bar can be moved and resized
+		if (y + h > top && y < bottom) {
+			boolean hover = DemonCanvas.over(mx, my, x, Math.max(y, top), r, Math.min(y + h, bottom));
+			Glass.round(g, x, y, r, y + h, Glass.argb(hover ? 0.10f : 0.06f, 0xFFFFFF));
+			Glass.rimColor(g, x, y, r, y + h, 0.55f, 0xFF5A5A);
+			g.text(this.ui, Component.literal("Boss bar").withStyle(ChatFormatting.BOLD), x + 8, y + 7, 0xFFFF5A5A, true);
+			String more = "Move ›";
+			g.text(this.ui, Component.literal(more), r - 8 - this.ui.width(more), y + 7, hover ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(x, Math.max(y, top), r, Math.min(y + h, bottom), () -> this.minecraft.gui.setScreen(new DemonBossBarMoveScreen(this)));
+		}
 		return y + h + 8;
 	}
 

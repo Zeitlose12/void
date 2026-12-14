@@ -10,5 +10,7 @@
 - **Dungeons are back** (without solvers, glow through walls and auto messages) – your old Skyblocker dungeon settings are taken over once
 
 - Back (with your old Skyblocker settings, taken over once): essence cost, Jerry timer, Dwarven Mines commissions/Fetchur/Puzzler/carpets, block breaking animation, Rift, End (mute Endermen, protector, Zealot kills)
+- Slayer boss bar can be moved and resized (`/demon` → Slayers → Boss bar · Move)
+- RNG Meter "Always" for Catacombs also works for a floor you only looked at in the RNG Meter menu
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

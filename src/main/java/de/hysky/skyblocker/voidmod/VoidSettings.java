@@ -72,6 +72,10 @@ public final class VoidSettings {
 		public boolean gummyBlazeOnly = false;
 		/** Red flash at the screen edges with the warning. */
 		public boolean gummyEdge = true;
+		/** Slayer boss bar: centre (fraction of the screen width), top (fraction of the height) and size. */
+		public float bossX = 0.5f;
+		public float bossY = 0.01f;
+		public float bossScale = 1f;
 		/** Demon 57: the features that came back got their default once. */
 		public boolean featuresBack57 = false;
 		/** Status bars: "DEMON" (glass) or "SKYBLOCKER" (Skyblocker's own sprites). */

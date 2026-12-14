@@ -227,6 +227,11 @@ public final class DemonRngMeter {
 
 	private static void update(String key, @Nullable String selected, long @Nullable [] progress) {
 		Meter m = meter(key);
+		// a floor's meter you looked at counts as "your floor" for Always (also without having played it with Demon)
+		if (!isSlayer(key) && !key.equals(NUCLEUS) && !key.equals(CORPSE) && (data.lastFloor == null || data.lastFloor.isEmpty()
+				|| !floorOn(VoidSettings.get(), data.lastFloor))) {
+			data.lastFloor = key;
+		}
 		boolean changed = false;
 		if (selected != null && !selected.equals(m.item)) {
 			m.item = selected;
@@ -337,11 +342,21 @@ public final class DemonRngMeter {
 		boolean slayerOk = d.rngMeter && data.shownType != null && !data.shownType.isEmpty();
 		boolean recent = now - activeAt < Math.max(30, d.rngLinger) * 1000L;
 		Shown slayer = slayerOk && (recent || d.rngAlways) ? lastSlayer() : null;
-		boolean dungeonOk = d.rngDungeon && d.rngDungeonAlways && data.lastFloor != null && !data.lastFloor.isEmpty() && floorOn(d, data.lastFloor);
-		Shown dungeon = dungeonOk ? build(data.lastFloor, 0) : null;
+		String alwaysFloor = alwaysFloor(d);
+		Shown dungeon = d.rngDungeon && d.rngDungeonAlways && alwaysFloor != null ? build(alwaysFloor, 0) : null;
 		if (slayer != null && recent) return slayer;
 		if (dungeon != null && (dungeonLast || slayer == null)) return dungeon;
 		return slayer;
+	}
+
+	/** For "Always": the last floor you played or looked at, else a selected floor Demon knows a meter for. */
+	private static @Nullable String alwaysFloor(VoidSettings.Data d) {
+		if (data.lastFloor != null && !data.lastFloor.isEmpty() && floorOn(d, data.lastFloor)) return data.lastFloor;
+		for (String f : FLOORS) {
+			Meter m = data.meters.get(f);
+			if (floorOn(d, f) && m != null && !m.item.equals("?")) return f;
+		}
+		return null;
 	}
 
 	private static @Nullable Shown lastSlayer() {
