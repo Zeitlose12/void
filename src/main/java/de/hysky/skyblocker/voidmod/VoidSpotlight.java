@@ -51,7 +51,7 @@ public final class VoidSpotlight {
 	}
 
 	private static boolean controlDown(Minecraft mc) {
-		return InputConstants.isKeyDown(mc.getWindow(), InputConstants.KEY_LCONTROL) || InputConstants.isKeyDown(mc.getWindow(), InputConstants.KEY_RCONTROL);
+		return InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
 	}
 
 	private static void open(Minecraft mc) {
