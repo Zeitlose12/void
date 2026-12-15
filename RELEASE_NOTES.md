@@ -31,5 +31,6 @@
 - **Demon 74:** **Networth** on the title screen card (worked out in game from worker v3 data: items, storage, bags, sacks, pets, coins)
 - **Demon 75:** Hypixel API policy: no more automatic 10-minute updates and no ETA tracker (the policy forbids polling and session tracking via the API) – stats come on game start (at most hourly) or with *Grab from API*
 - **Demon 76:** new **Calculator** design (result on top, inputs as tiles, choices to click through); **Tracking & Magic Find read from /stats** (like SBO, Apache-2.0) – Golden Fleece / Mythological Tracker as switches, only on burrows; richer **chat line** after your drop (lucky/unlucky, 3rd drop, last one X ago); **Dyes HUD widget** with luck and data age; **Dyes** section in `/demon` → Settings
+- **Demon 77:** Dyes fixes: full sidebar (Edit HUD, Discord), **real dye pictures** (cards, detail, widget), **API** marks on stats that Grab fills, **dye buff** filled in (Miracle Chance, Bucket of Dye, Four-leaf Clover, Paint Palette), Wild Strawberry / Brass from the **Visitor's Logbook**, Nyanza from **Commission Milestones**, Bingo Blue from the **Bingo** menu; **networth** now counts pets (also in storage) properly
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

@@ -81,10 +81,17 @@ public class DemonDyesScreen extends Screen {
 			String key = "c" + i;
 			items.add(new DemonFrame.Item(key, names.get(i), DemonIcons.forName(names.get(i)), false, () -> openMenu(key)));
 		}
+		items.add(new DemonFrame.Item("hud", "Edit HUD", new ItemStack(Items.ITEM_FRAME), true, () -> {
+			de.hysky.skyblocker.utils.Location here = de.hysky.skyblocker.utils.Utils.getLocation();
+			de.hysky.skyblocker.utils.Location loc = de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager.ALLOWED_LOCATIONS.contains(here)
+					? here : de.hysky.skyblocker.utils.Location.HUB;
+			this.minecraft.gui.setScreen(new de.hysky.skyblocker.skyblock.tabhud.config.WidgetsConfigurationScreen(loc, this));
+		}));
 		items.add(new DemonFrame.Item("meter", "RNG Meter", VoidMenuScreen.METER_ICON, true, () -> openMenu("meter")));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", new ItemStack(Items.ENCHANTED_BOOK), true,
 				() -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent).still())));
 		items.add(new DemonFrame.Item("dyes", "Dyes", VoidMenuScreen.DYES_ICON, true, this::backToList));
+		items.add(new DemonFrame.Item("discord", "Discord", new ItemStack(Items.NAME_TAG), true, () -> openMenu("discord")));
 		items.add(new DemonFrame.Item("settings", "Settings", new ItemStack(Items.COMPARATOR), true, () -> openMenu("settings")));
 		frameItems = items;
 		return items;
@@ -192,7 +199,7 @@ public class DemonDyesScreen extends Screen {
 		cardRects.clear();
 		cardDyes.clear();
 		int cardW = (cw - 24 - gap * (COLS - 1)) / COLS;
-		int cardH = 44;
+		int cardH = 46;
 		int rows = (dyes.size() + COLS - 1) / COLS;
 		int visibleRows = Math.max(1, (ch - top - 4) / (cardH + gap));
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, rows - visibleRows)));
@@ -205,9 +212,9 @@ public class DemonDyesScreen extends Screen {
 			int cy = top + row * (cardH + gap);
 			boolean hover = DemonCanvas.over(mx, my, x, cy, x + cardW, cy + cardH);
 			Glass.tile(g, x, cy, x + cardW, cy + cardH, 1f, hover);
-			Glass.round(g, x + 5, cy + 5, x + cardW - 5, cy + 13, 0xFF000000 | d.color());
-			Glass.rim(g, x + 5, cy + 5, x + cardW - 5, cy + 13, 0.25f);
-			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, d.name(), cardW - 10)), x + 5, cy + 17, Glass.TEXT, true);
+			g.item(DemonDyes.icon(d).getStackOrThrow(), x + 4, cy + 4);
+			g.fill(x + 24, cy + 6, x + cardW - 5, cy + 8, 0xFF000000 | d.color());
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, d.name(), cardW - 10)), x + 5, cy + 22, Glass.TEXT, true);
 			String state;
 			int stateColor;
 			if (s.dropped > 0) {
@@ -220,19 +227,19 @@ public class DemonDyesScreen extends Screen {
 				state = "soon";
 				stateColor = 0xFF6E7380;
 			}
-			g.text(this.ui, Component.literal(state), x + 5, cy + 28, stateColor, false);
+			g.text(this.ui, Component.literal(state), x + 5, cy + 31, stateColor, false);
 			if (d.tracked()) {
 				int bw = cardW - 10;
-				g.fill(x + 5, cy + 38, x + 5 + bw, cy + 40, Glass.argb(0.12f, 0xFFFFFF));
-				g.fill(x + 5, cy + 38, x + 5 + (int) Math.round(bw * Math.min(1, s.progress)), cy + 40, 0xFF000000 | d.color());
+				g.fill(x + 5, cy + 41, x + 5 + bw, cy + 43, Glass.argb(0.12f, 0xFFFFFF));
+				g.fill(x + 5, cy + 41, x + 5 + (int) Math.round(bw * Math.min(1, s.progress)), cy + 43, 0xFF000000 | d.color());
 			}
-			if (s.pinned) g.text(this.ui, Component.literal("HUD"), x + cardW - 5 - this.ui.width("HUD"), cy + 17, Glass.accent(), false);
-			if (s.rotation > 1) g.text(this.ui, Component.literal(s.rotation + "x"), x + cardW - 5 - this.ui.width(s.rotation + "x"), cy + 28, 0xFFFAC775, false);
+			if (s.pinned) g.text(this.ui, Component.literal("HUD"), x + cardW - 5 - this.ui.width("HUD"), cy + 12, Glass.accent(), false);
+			if (s.rotation > 1) g.text(this.ui, Component.literal(s.rotation + "x"), x + cardW - 5 - this.ui.width(s.rotation + "x"), cy + 31, 0xFFFAC775, false);
 			canvas.hit(x, cy, x + cardW, cy + cardH, () -> openDye(d));
 			cardRects.add(new int[] {x, cy, x + cardW, cy + cardH});
 			cardDyes.add(d);
 		}
-		String hint = "Right click = show in the HUD widget" + (rows > visibleRows ? " · scroll " + (scroll + 1) + "/" + (rows - visibleRows + 1) : "");
+		String hint = "Right click = HUD widget (turn on \"Dyes\" in Edit HUD once)" + (rows > visibleRows ? " · scroll " + (scroll + 1) + "/" + (rows - visibleRows + 1) : "");
 		g.text(this.ui, Component.literal(hint), cw - 12 - this.ui.width(hint), y + 24, 0xFF6E7380, false);
 	}
 
@@ -241,7 +248,7 @@ public class DemonDyesScreen extends Screen {
 		DemonDyes.Saved s = DemonDyes.saved(d);
 		int y = 30;
 		canvas.button(g, this.ui, mx, my, 12, y, 54, 16, "‹ All", false, this::backToList);
-		Glass.round(g, 72, y + 2, 84, y + 14, 0xFF000000 | d.color());
+		g.item(DemonDyes.icon(d).getStackOrThrow(), 70, y);
 		g.text(this.ui, Component.literal(d.name() + " Dye").withStyle(ChatFormatting.BOLD), 90, y + 4, Glass.TEXT, true);
 		int tx = cw - 12;
 		tx = tab(g, mx, my, tx, y, "Guide", tabMode == 2, () -> tabMode = 2);
@@ -279,8 +286,10 @@ public class DemonDyesScreen extends Screen {
 			if (f.legacy() && !showLegacy) continue;
 			shown.add(f);
 		}
-		int top = 74;
+		g.text(this.ui, Component.literal("API = filled by Grab from API · the rest you only type in if you know it"), 14, y + 20, 0xFF6E7380, false);
+		int top = 86;
 		int bottom = ch - 62;
+		java.util.Set<String> api = DemonDyes.apiFields(d);
 		int visible = Math.max(1, (bottom - top) / ROW);
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, shown.size() - visible)));
 		int boxW = 120;
@@ -289,7 +298,12 @@ public class DemonDyesScreen extends Screen {
 			int ry = top + (i - scroll) * ROW;
 			String name = f.name();
 			boolean focused = name.equals(focus);
-			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, cw - 40 - boxW)), 16, ry + 4, Glass.TEXT_DIM, true);
+			boolean fromApi = api.contains(name);
+			if (fromApi) {
+				Glass.round(g, 14, ry + 2, 34, ry + 13, Glass.argb(0.22f, 0x5DCAA5));
+				g.text(this.ui, Component.literal("API"), 16, ry + 4, 0xFF5DCAA5, false);
+			}
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, name, cw - 64 - boxW)), fromApi ? 40 : 16, ry + 4, Glass.TEXT_DIM, true);
 			int bx = cw - 12 - boxW;
 			boolean hover = DemonCanvas.over(mx, my, bx, ry, cw - 12, ry + ROW - 3);
 			Glass.tile(g, bx, ry, cw - 12, ry + ROW - 3, 1f, hover || focused);

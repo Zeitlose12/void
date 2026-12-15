@@ -48,7 +48,7 @@ public class DyesWidget extends ElementBasedWidget {
 			MutableComponent name = Component.literal(d.name()).withColor(d.color());
 			if (s.rotation > 1) name.append(Component.literal(" " + s.rotation + "x").withStyle(ChatFormatting.GOLD));
 			float percent = (float) Math.min(100, s.progress * 100);
-			addElement(Elements.progressComponent(ICON, name, Component.literal(DemonDyes.percent(s.progress)), percent, 0xFF000000 | d.color()));
+			addElement(Elements.progressComponent(DemonDyes.icon(d), name, Component.literal(DemonDyes.percent(s.progress)), percent, 0xFF000000 | d.color()));
 		}
 		if (any) {
 			double luck = DemonDyes.luck();

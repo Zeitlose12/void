@@ -144,6 +144,8 @@ public final class DemonDyes {
 			s.progress = p;
 		}
 		player().values.put("apiAt", (double) System.currentTimeMillis());
+		// Miracle Chance attribute for the dye buff
+		player().values.put("Miracle Chance", (double) attributeLevel(true, (int) api.num("attributes", "stacks", "miracle_chance")));
 		save();
 		return changed;
 	}
@@ -160,6 +162,63 @@ public final class DemonDyes {
 		long h = min / 60;
 		if (h < 48) return h + "h " + (min % 60) + "m";
 		return (h / 24) + "d " + (h % 24) + "h";
+	}
+
+	// ---- look and helpers --------------------------------------------------------------------------------
+
+	private static final Map<String, de.hysky.skyblocker.utils.FlexibleItemStack> ICONS = new HashMap<>();
+
+	/** The dye's real item picture (its skull texture), or a dye item if there is none. */
+	public static de.hysky.skyblocker.utils.FlexibleItemStack icon(Dye d) {
+		return ICONS.computeIfAbsent(d.id(), _ -> {
+			String tex = DemonDyeTextures.TEXTURES.get(d.id());
+			try {
+				if (tex != null) return de.hysky.skyblocker.utils.ItemUtils.createSkull(tex);
+			} catch (RuntimeException _) {
+				// fall back below
+			}
+			return new de.hysky.skyblocker.utils.FlexibleItemStack(net.minecraft.world.item.Items.DYE.magenta());
+		});
+	}
+
+	private static final Map<String, java.util.Set<String>> API_FIELDS = new HashMap<>();
+
+	/** The stats "Grab from API" fills for this dye (the rest you type in). */
+	public static java.util.Set<String> apiFields(Dye d) {
+		return API_FIELDS.computeIfAbsent(d.id(), _ -> {
+			Map<String, Double> probe = new HashMap<>();
+			try {
+				d.loader().load(new Api(new JsonObject()), probe);
+			} catch (RuntimeException _) {
+				// nothing from the API
+			}
+			return probe.keySet();
+		});
+	}
+
+	/** Sets one stat of a dye (from a menu Demon read) and works out its progress again. */
+	public static void setStat(String dyeId, String field, double value) {
+		for (Dye d : all()) {
+			if (!d.id().equals(dyeId)) continue;
+			Saved s = saved(d);
+			s.values.put(field, value);
+			s.progress = progress(d, s.values);
+			save();
+			return;
+		}
+	}
+
+	/** Dye buff % like DyeAddons: Miracle Chance attribute, Bucket of Dye, Four-leaf Clover, Paint Palette. */
+	public static double dyeBuff(Dye d) {
+		Map<String, Double> me = player().values;
+		double buff = 0;
+		if (!d.id().equals("DARK_PURPLE")) buff += me.getOrDefault("Paint Palette", 0d);
+		if (!List.of("SANGRIA", "CELADON", "DARK_PURPLE").contains(d.id())) {
+			buff += me.getOrDefault("Miracle Chance", 0d) / 10.0;
+			buff += me.getOrDefault("Bucket of Dye", 0d);
+			buff += me.getOrDefault("Four-leaf Clover", 0d) * 4;
+		}
+		return buff;
 	}
 
 	// ---- your stats from /stats ------------------------------------------------------------------------
@@ -196,7 +255,7 @@ public final class DemonDyes {
 					new CalcInput("Party size", null, "1 = solo"),
 					new CalcInput("Sharing", SHARING, "loot share"),
 					new CalcInput("Vincent buff", VINCENT, "dye rotation"),
-					new CalcInput("Dye buff %", null, "e.g. 5"));
+					new CalcInput("Dye buff %", null, "accessories"));
 		}
 		List<CalcInput> out = new ArrayList<>();
 		List<String> sources = calcSources(d);
@@ -204,7 +263,7 @@ public final class DemonDyes {
 		out.add(new CalcInput("Per hour", null, "your speed"));
 		if (usesMagicFind(d)) out.add(new CalcInput(d.fields().stream().anyMatch(f -> f.key().equals("Overbloom")) ? "Overbloom" : "Magic Find", null, "from /stats"));
 		out.add(new CalcInput("Vincent buff", VINCENT, "dye rotation"));
-		out.add(new CalcInput("Dye buff %", null, "e.g. 5"));
+		out.add(new CalcInput("Dye buff %", null, "accessories"));
 		return out;
 	}
 
@@ -225,6 +284,10 @@ public final class DemonDyes {
 			case "Tracking" -> {
 				double t = me.values.getOrDefault("Tracking", 0d);
 				return t > 0 ? show(t, false) : "";
+			}
+			case "Dye buff %" -> {
+				double b = dyeBuff(d);
+				return b > 0 ? show(b, false) : "";
 			}
 			case "Vincent buff" -> {
 				int r = saved(d).rotation;
@@ -578,7 +641,7 @@ public final class DemonDyes {
 	}
 
 	/** Attribute shard stacks to level (DyeAddons' AttributeLevelParser, uncommon and legendary). */
-	private static int attributeLevel(boolean legendary, int stack) {
+	static int attributeLevel(boolean legendary, int stack) {
 		int[] uncommon = {0, 2, 5, 9, 14, 20, 27, 35, 47, 63, 64};
 		int[] leg = {0, 1, 2, 4, 6, 8, 11, 14, 18, 23, 24};
 		int[] max = legendary ? leg : uncommon;

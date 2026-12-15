@@ -2,7 +2,6 @@ package de.hysky.skyblocker.voidmod;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,6 +63,16 @@ public final class DemonDyeLive {
 				});
 				return;
 			}
+			String extra = title.contains("Visitor's Logbook") ? "visitors" : title.contains("Commission Milestones") ? "commissions"
+					: title.startsWith("Bingo") ? "bingo" : title.contains("Accessory Bag") ? "accessories" : null;
+			if (extra != null) {
+				int[] t = {0};
+				ScreenEvents.afterTick(screen).register(_ -> {
+					if (t[0]++ > 40 || t[0] % 5 != 0) return;
+					readExtra(container, extra);
+				});
+				return;
+			}
 			boolean guide = title.contains("Dye Guide");
 			boolean rotation = !guide && title.contains("Dyes");
 			if (!guide && !rotation) return;
@@ -84,7 +93,14 @@ public final class DemonDyeLive {
 
 	// ---- chat ----------------------------------------------------------------------------------------------
 
+	private static final String PALETTE = "You mix the 7 colors present on the palette into each other and behold the result.";
+
 	private static void chat(String text) {
+		if (text.startsWith(PALETTE)) {
+			DemonDyes.player().values.put("Paint Palette", 1d);
+			DemonDyes.save();
+			return;
+		}
 		Matcher a = ARCHFIEND.matcher(text);
 		if (a.matches()) {
 			archfiend = a.group(1).equals("DOUBLED") ? 2 : 0;
@@ -171,6 +187,74 @@ public final class DemonDyeLive {
 		}
 	}
 
+	// ---- other menus: visitor logbook, commissions, bingo, accessories ---------------------------------------
+
+	private static final Pattern VISITS = Pattern.compile("Times Visited:.*?(\\d[\\d,]*)");
+	private static final Pattern VISITOR_RARITY = Pattern.compile("(UNCOMMON|RARE|LEGENDARY|MYTHIC|SPECIAL)");
+	private static final Pattern COMMISSIONS = Pattern.compile("(\\d[\\d,]*)/[\\d,]+");
+	private static final Pattern BINGO_POINTS = Pattern.compile("Bingo Points:.*?(\\d[\\d,]*)");
+
+	private static String lore(ItemStack stack) {
+		StringBuilder b = new StringBuilder();
+		for (Component line : ItemUtils.getLore(stack)) b.append(ChatFormatting.stripFormatting(line.getString())).append(' ');
+		return b.toString();
+	}
+
+	private static void readExtra(AbstractContainerScreen<?> screen, String what) {
+		Map<String, Double> me = DemonDyes.player().values;
+		boolean any = false;
+		for (Slot slot : screen.getMenu().slots) {
+			ItemStack stack = slot.getItem();
+			if (stack.isEmpty() || slot.container instanceof net.minecraft.world.entity.player.Inventory) continue;
+			String name = ChatFormatting.stripFormatting(stack.getHoverName().getString()).trim();
+			String lore = lore(stack);
+			switch (what) {
+				case "visitors" -> {
+					Matcher v = VISITS.matcher(lore);
+					Matcher r = VISITOR_RARITY.matcher(lore);
+					if (v.find() && r.find()) {
+						me.put("visit|" + r.group(1) + "|" + name, DemonDyes.parse(v.group(1)));
+						any = true;
+					}
+				}
+				case "commissions" -> {
+					Matcher c = COMMISSIONS.matcher(lore);
+					if (name.contains("Milestone I Rewards") && c.find()) {
+						DemonDyes.setStat("NYANZA", "Mining Commissions Completed", DemonDyes.parse(c.group(1)));
+					}
+				}
+				case "bingo" -> {
+					Matcher b = BINGO_POINTS.matcher(lore);
+					if (name.equals("Bingo Shop") && b.find()) DemonDyes.setStat("BINGO_BLUE", "Bingo Points", DemonDyes.parse(b.group(1)));
+				}
+				default -> {
+					if ((name.contains("Bucket of Dye") || name.contains("Four-leaf Clover")) && stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)) {
+						me.put(name.contains("Bucket") ? "Bucket of Dye" : "Four-leaf Clover", 1d);
+						any = true;
+					}
+				}
+			}
+		}
+		if (!any) return;
+		if (what.equals("visitors")) {
+			// all logbook pages you opened so far, summed per rarity
+			double[] sums = new double[5];
+			String[] rar = {"UNCOMMON", "RARE", "LEGENDARY", "MYTHIC", "SPECIAL"};
+			double vincent = 0;
+			for (Map.Entry<String, Double> e : me.entrySet()) {
+				if (!e.getKey().startsWith("visit|")) continue;
+				String[] parts = e.getKey().split("\\|", 3);
+				int i = java.util.Arrays.asList(rar).indexOf(parts[1]);
+				if (i >= 0) sums[i] += e.getValue();
+				if (parts[2].equals("Vincent")) vincent = e.getValue();
+			}
+			String[] fields = {"Uncommon Visitor Visits", "Rare Visitor Visits", "Legendary Visitor Visits", "Mythic Visitor Visits", "Special Visitor Visits"};
+			for (int i = 0; i < 5; i++) DemonDyes.setStat("BRASS", fields[i], sums[i]);
+			DemonDyes.setStat("WILD_STRAWBERRY", "Vincent Visitor Visits", vincent);
+		}
+		DemonDyes.save();
+	}
+
 	// ---- Vincent's menus -----------------------------------------------------------------------------------
 
 	private static void readMenu(AbstractContainerScreen<?> screen, boolean guide) {
@@ -236,7 +320,23 @@ public final class DemonDyeLive {
 	// ---- networth ------------------------------------------------------------------------------------------
 
 	private static final String[] SINGLE = {"inv_contents", "inv_armor", "equipment_contents", "wardrobe_contents", "ender_chest_contents", "personal_vault_contents"};
-	private static final String[] PET_TIERS = {"COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"};
+	/** Items from the API's base64 NBT, pets kept as pets (the profile viewer turns them into icons without a price). */
+	private static List<ItemStack> decode(JsonObject blob) {
+		List<ItemStack> out = new ArrayList<>();
+		try {
+			net.minecraft.nbt.ListTag list = net.minecraft.nbt.NbtIo.readCompressed(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(blob.get("data").getAsString())),
+					net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getListOrEmpty("i");
+			for (int i = 0; i < list.size(); i++) {
+				net.minecraft.nbt.CompoundTag nbt = list.getCompoundOrEmpty(i);
+				if (nbt.getIntOr("id", 0) == 0) continue;
+				ItemStack st = de.hysky.skyblocker.utils.datafixer.LegacyItemStackFixer.fixLegacyStack(nbt, ItemStack.CODEC, ItemStack.EMPTY, ItemStack::set);
+				if (!st.isEmpty()) out.add(st);
+			}
+		} catch (Exception _) {
+			// unreadable data: skipped
+		}
+		return out;
+	}
 
 	/**
 	 * Your networth: every item in your inventories, storage, wardrobe, bags and sacks with Demon's prices, your pets,
@@ -257,12 +357,9 @@ public final class DemonDyeLive {
 						if (e.getValue().isJsonObject() && e.getValue().getAsJsonObject().has("data")) blobs.add(e.getValue().getAsJsonObject());
 					}
 				}
-				de.hysky.skyblocker.skyblock.profileviewer.inventory.itemLoaders.ItemLoader loader = new de.hysky.skyblocker.skyblock.profileviewer.inventory.itemLoaders.ItemLoader();
 				for (JsonObject blob : blobs) {
 					if (!blob.has("data")) continue;
-					List<ItemStack> items = loader.loadItems(blob);
-					if (items == null) continue;
-					for (ItemStack st : items) {
+					for (ItemStack st : decode(blob)) {
 						if (st.isEmpty()) continue;
 						try {
 							total += Math.max(0, de.hysky.skyblocker.utils.networth.NetworthCalculator.getItemNetworth(st, st.getCount()).price());
@@ -284,13 +381,17 @@ public final class DemonDyeLive {
 			if (pets != null && pets.isJsonArray()) {
 				for (JsonElement p : pets.getAsJsonArray()) {
 					if (!p.isJsonObject()) continue;
-					JsonObject pet = p.getAsJsonObject();
-					String type = pet.has("type") ? pet.get("type").getAsString() : "";
-					String tier = pet.has("tier") ? pet.get("tier").getAsString().toUpperCase(Locale.ROOT) : "";
-					int t = java.util.Arrays.asList(PET_TIERS).indexOf(tier);
-					if (type.isEmpty() || t < 0) continue;
-					var price = ItemUtils.getItemPrice(type + ";" + t);
-					if (price.isPresent()) total += price.getAsDouble();
+					// a pet item like Hypixel makes it: id PET and its info as JSON, so the networth library prices level, held item and skin
+					net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
+					data.putString("id", "PET");
+					data.putString("petInfo", p.toString());
+					ItemStack pet = new ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD);
+					pet.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
+					try {
+						total += Math.max(0, de.hysky.skyblocker.utils.networth.NetworthCalculator.getItemNetworth(pet, 1).price());
+					} catch (RuntimeException _) {
+						// a pet without a price
+					}
 				}
 			}
 			DemonStats.setNetworth(total);
