@@ -108,7 +108,7 @@ Demon started as a fork of Skyblocker. The new look and all Demon features were 
 - **DyeAddons** by **Anlg** – dye data and formulas (Apache-2.0)
 - **SBO** – the idea of reading Tracking from /stats (Apache-2.0)
 - **SkyHanni** – the idea for the RNG Meter
-- Full credits in game: **`/demon credits`**
+- Full credits in game: `/demon` → **Settings → About**
 
 ## 📄 License
 
