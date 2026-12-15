@@ -1085,6 +1085,9 @@ public class VoidMenuScreen extends Screen {
 			y = arrowRow(g, mx, my, l, r, y, "Card style", styles[si][0] + " · " + styles[si][1], dir -> {
 				d.statsStyle = styles[Math.floorMod(si + dir, styles.length)][0];
 			});
+			y = arrowRow(g, mx, my, l, r, y, "Card size", Math.round(d.statsScale * 100) + " %", dir -> {
+				d.statsScale = Math.max(1f, Math.min(2f, Math.round((d.statsScale + dir * 0.25f) * 100) / 100f));
+			});
 			for (int i = 0; i < 5; i++) {
 				final int line = i;
 				String[][] opts = DemonStats.OPTIONS;

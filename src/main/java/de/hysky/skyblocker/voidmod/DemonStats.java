@@ -41,7 +41,9 @@ public final class DemonStats {
 			{"catacombs", "Catacombs"},
 			{"class", "Dungeon class"},
 			{"purse", "Purse"},
-			{"bank", "Bank"},
+			{"bank_total", "Bank total"},
+			{"bank", "Coop bank"},
+			{"bank_personal", "Personal bank"},
 			{"level", "SkyBlock level"},
 			{"skill_mining", "Mining"},
 			{"skill_combat", "Combat"},
@@ -171,7 +173,14 @@ public final class DemonStats {
 				return new Stat("Purse", DemonValuePanel.coins(num(d, "purse")), -1, true);
 			}
 			case "bank" -> {
-				return d.has("bank") && !d.get("bank").isJsonNull() ? new Stat("Bank", DemonValuePanel.coins(num(d, "bank")), -1, true) : null;
+				return has(d, "bank") ? new Stat("Coop bank", DemonValuePanel.coins(num(d, "bank")), -1, true) : null;
+			}
+			case "bank_personal" -> {
+				return has(d, "personalBank") ? new Stat("Personal bank", DemonValuePanel.coins(num(d, "personalBank")), -1, true) : null;
+			}
+			case "bank_total" -> {
+				if (!has(d, "bank") && !has(d, "personalBank")) return null;
+				return new Stat("Bank", DemonValuePanel.coins(num(d, "bank") + num(d, "personalBank")), -1, true);
 			}
 			case "level" -> {
 				double xp = num(d, "skyblockXp");
@@ -226,6 +235,12 @@ public final class DemonStats {
 
 	/** The lines picked in /demon → Settings that have data. */
 	public static List<Stat> lines() {
+		// Demon 70: the old default line "Bank" (coop only) becomes "Bank total" (coop + personal)
+		List<String> rows = VoidSettings.get().statsRows;
+		if (rows.equals(List.of("mythos", "slayer", "catacombs", "class", "bank"))) {
+			rows.set(4, "bank_total");
+			VoidSettings.save();
+		}
 		JsonObject d = data();
 		List<Stat> out = new ArrayList<>();
 		for (String key : VoidSettings.get().statsRows) {
@@ -233,6 +248,10 @@ public final class DemonStats {
 			if (s != null) out.add(s);
 		}
 		return out;
+	}
+
+	private static boolean has(JsonObject d, String key) {
+		return d.has(key) && !d.get(key).isJsonNull();
 	}
 
 	private static double num(JsonObject d, String key) {

@@ -24,5 +24,6 @@
 - **Demon 68:** storage overlay in **Liquid Glass** (switch in `/demon` → Settings → Skyblocker displays; Skyblocker's look stays the default)
 - **Demon 68:** `/demon` Settings sorted into sections: Demon look, Skyblocker displays, Title screen, Other, Credits
 - **Demon 69:** **stats card** on the title screen (left of the menu): Mythological kills, Slayer XP, Catacombs, class, bank, skills, collections … – 4 looks (List, Tiles, Progress, Highlight), lines and look in `/demon` → Settings → Title screen with live preview. Data from Grundsteuer's own Cloudflare worker (the Hypixel key stays there, never in the mod), refreshed at most every 10 minutes
+- **Demon 70:** stats card: **Coop bank**, **Personal bank** and **Bank total** (needs worker v2), **card size** 100–200 % (default 150 %)
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

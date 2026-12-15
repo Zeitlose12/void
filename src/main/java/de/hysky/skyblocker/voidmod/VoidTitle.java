@@ -250,11 +250,22 @@ public final class VoidTitle {
 			DemonStats.refresh(false);
 			java.util.List<DemonStats.Stat> lines = DemonStats.lines();
 			int menuLeft = 2 * menuCenter - menuRight;
+			float sc = Math.max(1f, Math.min(2f, d.statsScale));
 			int ch = DemonStats.height(d.statsStyle, lines.size());
-			int cx = Math.round(menuLeft / 2f - DemonStats.W / 2f);
-			if (cx + DemonStats.W <= menuLeft - 8 && cx >= 4) {
-				int cy = Math.max(4, Math.min(screen.height - ch - 4, joinY + 20 - ch / 2));
-				DemonStats.draw(g, font, cx, cy, d.statsStyle, name, lines);
+			// shrink if the space left of the menu is too small for the chosen size
+			sc = Math.min(sc, (menuLeft - 16) / (float) DemonStats.W);
+			sc = Math.min(sc, (screen.height - 8) / (float) ch);
+			if (sc >= 0.75f) {
+				float cw = DemonStats.W * sc;
+				float h = ch * sc;
+				float cx = menuLeft / 2f - cw / 2f;
+				float cy = Math.max(4, Math.min(screen.height - h - 4, joinY + 20 - h / 2f));
+				var pose = g.pose();
+				pose.pushMatrix();
+				pose.translate(cx, cy);
+				pose.scale(sc, sc);
+				DemonStats.draw(g, font, 0, 0, d.statsStyle, name, lines);
+				pose.popMatrix();
 			}
 		}
 	}

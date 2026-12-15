@@ -91,7 +91,9 @@ public final class VoidSettings {
 		/** Card look: A list, B tiles, C progress, D highlight. */
 		public String statsStyle = "A";
 		/** The lines on the card, in order (keys from DemonStats.OPTIONS; "none" = empty). */
-		public java.util.List<String> statsRows = new java.util.ArrayList<>(java.util.List.of("mythos", "slayer", "catacombs", "class", "bank"));
+		public java.util.List<String> statsRows = new java.util.ArrayList<>(java.util.List.of("mythos", "slayer", "catacombs", "class", "bank_total"));
+		/** Size of the stats card on the title screen (1.0 = 100 %). */
+		public float statsScale = 1.5f;
 		/** Dungeon map and party finder: "DEMON" (glass) or "SKYBLOCKER". */
 		public String mapStyle = "DEMON";
 		public String partyFinderStyle = "DEMON";
