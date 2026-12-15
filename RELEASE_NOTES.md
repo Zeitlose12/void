@@ -23,5 +23,6 @@
 - **Demon 68:** value panel shows **every item** (count, price each, together, "no price" if unknown), total in k/M/B, scrollable and movable (drag the top bar, right click = back) – next to backpacks, Ender Chests and in the storage overlay
 - **Demon 68:** storage overlay in **Liquid Glass** (switch in `/demon` → Settings → Skyblocker displays; Skyblocker's look stays the default)
 - **Demon 68:** `/demon` Settings sorted into sections: Demon look, Skyblocker displays, Title screen, Other, Credits
+- **Demon 69:** **stats card** on the title screen (left of the menu): Mythological kills, Slayer XP, Catacombs, class, bank, skills, collections … – 4 looks (List, Tiles, Progress, Highlight), lines and look in `/demon` → Settings → Title screen with live preview. Data from Grundsteuer's own Cloudflare worker (the Hypixel key stays there, never in the mod), refreshed at most every 10 minutes
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

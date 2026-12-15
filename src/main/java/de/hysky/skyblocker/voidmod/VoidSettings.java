@@ -86,6 +86,12 @@ public final class VoidSettings {
 		public float storageValueY = -1;
 		/** Storage overlay: "SKYBLOCKER" (Skyblocker's look, default) or "DEMON" (Liquid Glass). */
 		public String storageStyle = "SKYBLOCKER";
+		/** Title screen stats card (data from the demon-stats worker). */
+		public boolean statsCard = true;
+		/** Card look: A list, B tiles, C progress, D highlight. */
+		public String statsStyle = "A";
+		/** The lines on the card, in order (keys from DemonStats.OPTIONS; "none" = empty). */
+		public java.util.List<String> statsRows = new java.util.ArrayList<>(java.util.List.of("mythos", "slayer", "catacombs", "class", "bank"));
 		/** Dungeon map and party finder: "DEMON" (glass) or "SKYBLOCKER". */
 		public String mapStyle = "DEMON";
 		public String partyFinderStyle = "DEMON";

@@ -1075,6 +1075,36 @@ public class VoidMenuScreen extends Screen {
 			VoidNameStyle.invalidate();
 		});
 
+		// stats card on the title screen (values from your demon-stats worker)
+		y += 6;
+		y = switchRow(g, mx, my, l, r, y, "Stats card (left of the menu)", d.statsCard, () -> d.statsCard = !d.statsCard);
+		if (d.statsCard) {
+			while (d.statsRows.size() < 5) d.statsRows.add("none");
+			String[][] styles = DemonStats.STYLES;
+			int si = Math.max(0, indexOf(styles, d.statsStyle));
+			y = arrowRow(g, mx, my, l, r, y, "Card style", styles[si][0] + " · " + styles[si][1], dir -> {
+				d.statsStyle = styles[Math.floorMod(si + dir, styles.length)][0];
+			});
+			for (int i = 0; i < 5; i++) {
+				final int line = i;
+				String[][] opts = DemonStats.OPTIONS;
+				int oi = Math.max(0, indexOf(opts, d.statsRows.get(i)));
+				String label = i == 0 && "D".equals(d.statsStyle) ? "Big value" : "Line " + (i + 1);
+				y = arrowRow(g, mx, my, l, r, y, label, opts[oi][1], dir -> d.statsRows.set(line, opts[Math.floorMod(oi + dir, opts.length)][0]));
+			}
+			// live preview, like the name above
+			DemonStats.refresh(false);
+			java.util.List<DemonStats.Stat> lines = DemonStats.lines();
+			int ch = DemonStats.height(d.statsStyle, lines.size());
+			y += 4;
+			Glass.tile(g, l, y, r, y + ch + 12, 1f, false);
+			String who = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
+			DemonStats.draw(g, this.ui, (l + r) / 2 - DemonStats.W / 2, y + 6, d.statsStyle, who, lines);
+			y += ch + 18;
+			canvas.button(g, this.ui, mx, my, l + 6, y, 110, 14, "Refresh now", false, () -> DemonStats.refresh(true));
+			y += 20;
+		}
+
 		// 4. other
 		y = section(g, l, r, y + 10, "Other", "");
 		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Open classic Skyblocker menu", false,
@@ -1106,6 +1136,30 @@ public class VoidMenuScreen extends Screen {
 			g.text(this.ui, Component.literal(hint), r - 6 - this.ui.width(hint), y + 5, Glass.TEXT_DIM, false);
 		}
 		return y + 24;
+	}
+
+	/** A row "label  ‹ value ›"; dir is -1 or +1. Returns the new y. */
+	private int arrowRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, String value,
+			java.util.function.IntConsumer step) {
+		g.text(this.ui, Component.literal(label), l + 6, y + 4, Glass.TEXT, true);
+		int vw = Math.max(110, this.ui.width(value) + 12);
+		int nx = r - 6 - vw - 26;
+		canvas.button(g, this.ui, mx, my, nx, y + 1, 12, ROW - 2, "‹", false, () -> {
+			step.accept(-1);
+			VoidSettings.save();
+		});
+		Glass.tile(g, nx + 13, y + 1, nx + 13 + vw, y + ROW - 1, 1f, false);
+		g.centeredText(this.ui, Component.literal(value), nx + 13 + vw / 2, y + 4, Glass.TEXT);
+		canvas.button(g, this.ui, mx, my, nx + 14 + vw, y + 1, 12, ROW - 2, "›", false, () -> {
+			step.accept(1);
+			VoidSettings.save();
+		});
+		return y + ROW + 2;
+	}
+
+	private static int indexOf(String[][] options, String key) {
+		for (int i = 0; i < options.length; i++) if (options[i][0].equals(key)) return i;
+		return -1;
 	}
 
 	private int switchRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, boolean on, Runnable toggle) {
