@@ -1244,7 +1244,7 @@
     "skyblocker.customItemNames.notOnSkyblock": "Você só pode definir um nome customizado para itens enquanto no SkyBlock!",
     "skyblocker.customItemNames.noItem": "Você não está segurando um item!",
     "skyblocker.customDyeColors.neverHad": "Esse item não tem uma cor de tinta customizada definida, mas pra que não adicionar uma? ;)",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.customArmorTrims.invalidMaterialOrPattern": "Você forneceu ou um material inválido ou um padrão de molde inválido!",
     "skyblocker.customDyeColors.added": "Defina uma cor de tinta customizada para o item atualmente na sua mão!",
     "skyblocker.customDyeColors.unableToSetColor": "Não foi possivel definir uma cor de tinta customizada. Por favor cheque se você está no SkyBlock e está segurando um item.",

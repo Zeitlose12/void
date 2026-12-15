@@ -9,7 +9,7 @@
   "emi.category.skyblocker.skyblock_kat_upgrade": "Kat Upgrade (SkyBlock)",
   "emi.category.skyblocker.skyblock_npc_shop": "NPC Shops (SkyBlock)",
 
-  "key.category.skyblocker.main": "Skyblocker",
+  "key.category.skyblocker.main": "Demon",
   "key.skyblocker.debug.dumpHoveredItem": "Dump Hovered Item",
   "key.skyblocker.debug.dumpNearbyEntities": "Dump Nearby Entities",
   "key.skyblocker.defaultTgl": "Switch tab HUD to default view",
@@ -31,7 +31,7 @@
   "key.skyblocker.slottext": "Slot Text",
   "key.skyblocker.toggleA": "Show tab HUD secondary view",
   "key.skyblocker.valueBreadownPopup": "Open Value Breakdown Popup",
-  "key.skyblocker.voidSearch": "Demon: Item Search (with Ctrl)",
+  "key.skyblocker.voidSearch": "Item Search (hold Ctrl + this key)",
   "key.skyblocker.wikiLookup.independent": "Independent Wiki Lookup",
 
   "skyblocker.accessoryHelper.afterSelling": "%s after selling %s",

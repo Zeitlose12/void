@@ -211,7 +211,7 @@
     "skyblocker.bars.config.showMax": "최대치 보기",
     "skyblocker.bars.config.explanation": "상태 표시줄 설정 화면에 오신 것을 환영합니다!\n\n표시줄을 드래그 앤 드롭하여 앵커(흰색 사각형) 또는 기존 표시줄에 맞추거나 원하는 위치에 배치할 수 있습니다.\n표시줄을 마우스 오른쪽 버튼으로 클릭하면 다양한 속성을 편집할 수 있습니다.\n표시줄 사이에 마우스 커서를 올리면(커서 모양이 바뀝니다), 표시줄 크기를 조절할 수 있습니다.\n\n설정은 나갈 때 자동으로 저장됩니다.",
     "skyblocker.bars.config.explanationTitle": "이게 뭔가요?",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.config.chat.chatRules.screen.ruleName": "규칙 이름",
     "skyblocker.config.chat.chatRules.screen.new": "새로운 채팅 규칙",
     "skyblocker.config.chat.chatRules.screen.ruleScreen.actionBar": "액션 바:",
