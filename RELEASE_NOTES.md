@@ -47,5 +47,6 @@
 - **Demon 90:** Bazaar pages from "Catacombs Misc." (Kismet Feather …) get the Demon look - Skyblocker took any title starting with "Catacombs" for the party finder.
 - **Demon 91:** small Auction House pages (BIN view, confirm …) and Bazaar item pages opened via /bz show every button where Hypixel puts it (like the classic menu, in glass); "Buy Item Right Now" left out on your own auction; Escape on an empty price sign closes right away (no "Sending"); Floating Panels is the default menu style; Start page lists what was left out from Skyblocker.
 - **Demon 92:** the stats worker sign-in writes why it failed to latest.log (needs Demon Stats Worker v8, which also always lets listed players in).
+- **Demon 93:** own Demon icon; mod links (homepage, source, issues) point to Demon's GitHub instead of Skyblocker's; ready for Modrinth.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
