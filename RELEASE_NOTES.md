@@ -40,5 +40,6 @@
 - **Demon 83:** 26.3 fix: mouse buttons by name instead of number (Minecraft 26.3 numbers them differently), so every Demon window takes clicks again and a left click in a Demon chest is never sent as a right click.
 - **Demon 84:** 26.3 fix: typing works again in every Demon text field (search in /demon, Search Features, RNG drops, Dyes, sign input) - Demon screens switch on 26.3's text input; Escape, Backspace, Enter and Tab by name instead of number.
 - **Demon 85:** Bazaar item pages opened straight away (/bz <item>, search) get the Demon look too - Demon remembers you are in the Bazaar.
+- **Demon 86:** no more "Air" flash when you click a category or button in the Bazaar / Auction House - the clicked button stays visible until Hypixel answers (display only).
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

@@ -139,8 +139,16 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private ItemStack item(int slot) {
 		if (showingLast && lastItems != null && slot < lastItems.length) return lastItems[slot];
-		return this.menu.getSlot(slot).getItem();
+		ItemStack real = this.menu.getSlot(slot).getItem();
+		// the button you just clicked: the game empties it until Hypixel answers - keep showing it (display only, never in the menu)
+		if (real.isEmpty() && slot == clickedSlot && System.currentTimeMillis() - clickedAt < 1500) return clickedItem;
+		return real;
 	}
+
+	/** The menu button clicked last, shown until Hypixel's answer arrives (no "Air" flash). Display only. */
+	private int clickedSlot = -1;
+	private long clickedAt;
+	private ItemStack clickedItem = ItemStack.EMPTY;
 
 	/** True while Hypixel hasn't sent this menu's items yet and the previous window's items are shown instead. */
 	private boolean waiting() {
@@ -1128,6 +1136,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		// through the normal slot click, so Skyblocker's item protection and Light's Bazaar lock still apply
 		// a recipe picked in Hypixel's recipe list opens in Demon's recipe window
 		if (kind.equals("Recipe") && slot < rows() * 9) DemonSupercraft.continueNext();
+		if (slot < rows() * 9) {
+			clickedSlot = slot;
+			clickedAt = System.currentTimeMillis();
+			clickedItem = this.menu.getSlot(slot).getItem().copy();
+		}
 		this.slotClicked(this.menu.getSlot(slot), slot, button, ContainerInput.PICKUP);
 		// Hypixel's menu items can't be taken; never show one on the cursor while waiting for the server
 		this.menu.setCarried(ItemStack.EMPTY);
