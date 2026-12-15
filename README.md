@@ -56,6 +56,8 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 - **Item search (Ctrl+K)** – prices, recipes, "used in" and **Quick Supercraft** (Hypixel's recipe menu in the Demon look)
 - **Storage overlay** – all backpacks and Ender Chest pages on one screen, with a **value panel**: every item, count, price each and total
 
+> ℹ️ **Stats card, networth and the dye API data are limited for now:** Demon is waiting for Hypixel to approve its production API key. Until then they only work for a few test accounts – everything else in Demon works for everyone.
+
 **Tracking & info**
 - **Dyes** – all 42 dyes with drop rates, your progress from the API, a calculator (expected time to drop), a HUD widget, the current rotation and your dropped count from chat
 - **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)

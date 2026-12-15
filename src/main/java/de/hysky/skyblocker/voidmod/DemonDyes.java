@@ -1119,7 +1119,7 @@ public final class DemonDyes {
 			try {
 				JsonObject json = JsonParser.parseString(DemonAuth.request(WORKER + id, id)).getAsJsonObject();
 				Minecraft.getInstance().execute(() -> {
-					if (json.has("error")) failed.accept(json.get("error").getAsString());
+					if (json.has("error")) failed.accept(DemonStats.friendly(json.get("error").getAsString()));
 					else done.accept(new Api(json));
 				});
 			} catch (Exception _) {

@@ -84,10 +84,13 @@ public class DemonDyesScreen extends Screen {
 		if (frameItems != null) return frameItems;
 		List<DemonFrame.Item> items = new ArrayList<>();
 		List<String> names = VoidMenuScreen.categoryNames(this.parent);
+		items.add(new DemonFrame.Item("start", "Start", VoidMenuScreen.START_ICON, false, () -> openMenu("start")));
+		items.add(DemonFrame.header("Skyblocker features", false));
 		for (int i = 0; i < names.size(); i++) {
 			String key = "c" + i;
 			items.add(new DemonFrame.Item(key, names.get(i), DemonIcons.forName(names.get(i)), false, () -> openMenu(key)));
 		}
+		items.add(DemonFrame.header("Demon tools", true));
 		items.add(new DemonFrame.Item("hud", "Edit HUD", new ItemStack(Items.ITEM_FRAME), true, () -> {
 			de.hysky.skyblocker.utils.Location here = de.hysky.skyblocker.utils.Utils.getLocation();
 			de.hysky.skyblocker.utils.Location loc = de.hysky.skyblocker.skyblock.tabhud.screenbuilder.WidgetManager.ALLOWED_LOCATIONS.contains(here)
@@ -98,6 +101,7 @@ public class DemonDyesScreen extends Screen {
 		items.add(new DemonFrame.Item("rng", "RNG Drops", new ItemStack(Items.ENCHANTED_BOOK), true,
 				() -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent).still())));
 		items.add(new DemonFrame.Item("dyes", "Dyes", VoidMenuScreen.DYES_ICON, true, this::backToList));
+		items.add(DemonFrame.header("Settings", true));
 		items.add(new DemonFrame.Item("discord", "Discord", new ItemStack(Items.NAME_TAG), true, () -> openMenu("discord")));
 		items.add(new DemonFrame.Item("settings", "Settings", new ItemStack(Items.COMPARATOR), true, () -> openMenu("settings")));
 		frameItems = items;

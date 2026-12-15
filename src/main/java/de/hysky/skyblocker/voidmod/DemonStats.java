@@ -100,6 +100,11 @@ public final class DemonStats {
 		}
 	}
 
+	/** The worker's "not open yet" answers, said plainly. */
+	public static String friendly(String error) {
+		return error.contains("not open") || error.contains("not allowed") ? "Waiting for Hypixel's API key - stats come soon" : error;
+	}
+
 	/** Asks the worker in the background if the data is older than an hour (never blocks the game). */
 	public static void refresh(boolean force) {
 		load();
@@ -114,7 +119,7 @@ public final class DemonStats {
 			try {
 				JsonObject json = JsonParser.parseString(DemonAuth.request(WORKER + id, id)).getAsJsonObject();
 				if (json.has("error")) {
-					error = json.get("error").getAsString();
+					error = friendly(json.get("error").getAsString());
 				} else {
 					json.addProperty("updated", System.currentTimeMillis());
 					Minecraft.getInstance().execute(() -> {

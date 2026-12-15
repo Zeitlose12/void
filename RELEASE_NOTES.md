@@ -43,5 +43,6 @@
 - **Demon 86:** no more "Air" flash when you click a category or button in the Bazaar / Auction House - the clicked button stays visible until Hypixel answers (display only).
 - **Demon 87:** stats worker sign-in with your Minecraft key (like Skyblocker: no password, no login token) - prepares Demon stats for other players; new README with a full list of what Demon reads and where it connects.
 - **Demon 88:** RNG Meter "bosses left" fixed - the XP per boss is only learned from two exact chat numbers, never from the rounded menu value ("2.1M"); wrongly learned values are reset once.
+- **Demon 89:** menu cleaned up (same look): sidebar in groups (Start · Skyblocker features · Demon tools · Settings), new Start page for people new to mods, Settings split into tabs (Look · Title screen · Keybinds · About) with a Keybinds list, keybind category now called "Demon" in Controls, a note that stats / networth / dye data wait for Hypixel's production API key.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
