@@ -42,5 +42,6 @@
 - **Demon 85:** Bazaar item pages opened straight away (/bz <item>, search) get the Demon look too - Demon remembers you are in the Bazaar.
 - **Demon 86:** no more "Air" flash when you click a category or button in the Bazaar / Auction House - the clicked button stays visible until Hypixel answers (display only).
 - **Demon 87:** stats worker sign-in with your Minecraft key (like Skyblocker: no password, no login token) - prepares Demon stats for other players; new README with a full list of what Demon reads and where it connects.
+- **Demon 88:** RNG Meter "bosses left" fixed - the XP per boss is only learned from two exact chat numbers, never from the rounded menu value ("2.1M"); wrongly learned values are reset once.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

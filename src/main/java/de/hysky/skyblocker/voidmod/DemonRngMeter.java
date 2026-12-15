@@ -84,6 +84,8 @@ public final class DemonRngMeter {
 		long gain = -1;
 		int gainTier = -1;
 		long droppedAt;
+		/** True when {@link #stored} is Hypixel's exact chat number (the menu rounds: "2.1M"); only then can a boss's gain be learned. */
+		boolean exact;
 	}
 
 	private static final class Data {
@@ -94,6 +96,8 @@ public final class DemonRngMeter {
 		int shownTier = -1;
 		/** The last Catacombs floor you played (for "Always"). */
 		String lastFloor = "";
+		/** 1 = gains learned from a rounded menu number were thrown away once (Demon 88). */
+		int gainFix;
 	}
 
 	/** When a tier III+ quest was last running (the widget stays a while after the boss). */
@@ -171,6 +175,7 @@ public final class DemonRngMeter {
 		long xp = m.gain > 0 && m.gainTier == pendingTier ? m.gain : base(SlayerType.valueOf(key), pendingTier);
 		if (xp <= 0) return;
 		m.stored = Math.min(m.goal, m.stored + xp);
+		m.exact = false; // a guess: the next chat number mustn't teach a gain from it
 		version++;
 		save();
 	}
@@ -272,6 +277,8 @@ public final class DemonRngMeter {
 		}
 		if (progress != null && progress[1] > 0) {
 			changed |= m.stored != progress[0] || m.goal != progress[1];
+			// the menu rounds ("2.1M"): never learn a boss's gain from it
+			if (m.stored != progress[0]) m.exact = false;
 			m.stored = progress[0];
 			m.goal = progress[1];
 		}
@@ -299,7 +306,7 @@ public final class DemonRngMeter {
 			long now = number(stored.group(1));
 			int tier = isSlayer(key) ? lastTier : 0;
 			if (m.stored >= 0) {
-				if (now > m.stored) {
+				if (now > m.stored && m.exact) {
 					// learned: what one boss/run gives (with all your boosts)
 					m.gain = now - m.stored;
 					m.gainTier = tier;
@@ -308,6 +315,7 @@ public final class DemonRngMeter {
 				}
 			}
 			m.stored = now;
+			m.exact = true;
 			version++;
 			save();
 			return;
@@ -584,6 +592,14 @@ public final class DemonRngMeter {
 				if (data.meters == null) data.meters = new HashMap<>();
 				if (data.shownType == null) data.shownType = "";
 				if (data.lastFloor == null) data.lastFloor = "";
+				if (data.gainFix < 1) {
+					// older Demon could learn a wrong gain from the rounded menu number ("2.1M"): learn it again from chat
+					for (Meter m : data.meters.values()) {
+						m.gain = -1;
+						m.gainTier = -1;
+					}
+					data.gainFix = 1;
+				}
 			}
 		} catch (Exception e) {
 			LOGGER.warn("[Demon] Could not read demon_rng.json", e);
