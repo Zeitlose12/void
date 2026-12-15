@@ -76,6 +76,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private final long openedAt = System.currentTimeMillis();
 	/** "Bazaar" or "Auction" - which of the two the Demon windows you are clicking through belong to. */
 	private static String kind = "";
+	private static final java.util.regex.Pattern OWN_AUCTION = java.util.regex.Pattern.compile("This is your own auction");
 
 	public VoidChestScreen(ChestMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, 176, 166);
@@ -83,6 +84,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (t.contains("bazaar")) kind = "Bazaar";
 		else if (t.contains("auction")) kind = "Auction";
 		else if (DemonSupercraft.isChooser(t)) kind = "Recipe";
+		// a Bazaar item page opened straight away ("Catacombs Misc. ➜ Kismet Feather"): lay it out like the Bazaar
+		else if (t.contains("\u279c") && System.currentTimeMillis() - bazaarAt < 60_000) kind = "Bazaar";
 		// Hypixel swaps menus on every click: no pop-in when one Demon window follows another
 		net.minecraft.client.gui.screens.Screen before = Minecraft.getInstance().gui.screen();
 		if (before instanceof VoidChestScreen || before instanceof DemonWaitScreen) canvas.noAnimation();
@@ -353,7 +356,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		floating = Glass.floatingShops();
 		Layout l = layout();
 		boolean item = !l.browser() && itemPage(l);
-		boolean grid = !l.browser() && gridMenu();
+		// small Auction House pages (BIN view, confirm …): every button where Hypixel puts it, like the classic menu
+		boolean grid = !l.browser() && (gridMenu() || kind.equals("Auction") && !ahHub() && l.content.size() + l.actions.size() <= 10);
 		boolean invInBrowser = l.browser() && kind.equals("Bazaar");
 		// window size like the previews: lists big, an item page medium, a few buttons small
 		int nw;
@@ -514,6 +518,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		for (int s = 0; s < rows() * 9; s++) {
 			ItemStack st = item(s);
 			if (empty(st)) continue;
+			// "Buy Item Right Now" on your own auction can't be used: left out
+			if (de.hysky.skyblocker.utils.ItemUtils.getLoreLineIfMatch(st, OWN_AUCTION) != null) continue;
 			slot(g, mx, my, s, st, x0 + (s % 9) * CELL, y0 + (s / 9) * CELL, true);
 		}
 		inventory(g, mx, my, x0, y0 + rows() * CELL + 8);

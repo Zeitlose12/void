@@ -152,7 +152,14 @@ public class DemonSignScreen extends Screen {
 
 	@Override
 	public void onClose() {
+		boolean empty = text.isBlank();
 		send();
+		// nothing typed (Escape to cancel): close right away, Hypixel won't open a new menu for it
+		if (empty) {
+			if (this.minecraft != null) this.minecraft.gui.setScreen(null);
+			else super.onClose();
+			return;
+		}
 		// keep a small window open until Hypixel shows the next menu
 		if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonWaitScreen("Sending"));
 		else super.onClose();

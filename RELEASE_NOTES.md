@@ -45,5 +45,6 @@
 - **Demon 88:** RNG Meter "bosses left" fixed - the XP per boss is only learned from two exact chat numbers, never from the rounded menu value ("2.1M"); wrongly learned values are reset once.
 - **Demon 89:** menu cleaned up (same look): sidebar in groups (Start · Skyblocker features · Demon tools · Settings), new Start page for people new to mods, Settings split into tabs (Look · Title screen · Keybinds · About) with a Keybinds list, keybind category now called "Demon" in Controls, a note that stats / networth / dye data wait for Hypixel's production API key.
 - **Demon 90:** Bazaar pages from "Catacombs Misc." (Kismet Feather …) get the Demon look - Skyblocker took any title starting with "Catacombs" for the party finder.
+- **Demon 91:** small Auction House pages (BIN view, confirm …) and Bazaar item pages opened via /bz show every button where Hypixel puts it (like the classic menu, in glass); "Buy Item Right Now" left out on your own auction; Escape on an empty price sign closes right away (no "Sending"); Floating Panels is the default menu style; Start page lists what was left out from Skyblocker.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

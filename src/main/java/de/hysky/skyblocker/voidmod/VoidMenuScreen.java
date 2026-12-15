@@ -1187,8 +1187,8 @@ public class VoidMenuScreen extends Screen {
 		int y = startY;
 		y = section(g, l, r, y, "Welcome to Demon", "Skyblocker in a new look");
 		String[] intro = {
-				"Demon has everything Skyblocker has, in its own glass look, plus a few own tools.",
-				"Nothing in Demon clicks, types or chats for you - it only shows information."};
+				"Everything Skyblocker has, in a glass look, plus own tools.",
+				"Demon never clicks, types or chats for you - it only shows info."};
 		for (String t : intro) {
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, t, r - l - 12)), l + 6, y, 0xFFB8BDC8, true);
 			y += 12;
@@ -1221,12 +1221,24 @@ public class VoidMenuScreen extends Screen {
 		y += 2 * 34 + 8;
 		y = section(g, l, r, y, "Good to know", "");
 		String[] tips = {
-				"Search: type anywhere in this menu to find any option.",
-				"Item search: hold Ctrl and press K (change it in Settings → Keybinds).",
-				"Bazaar and Auction House windows have a \"Classic\" switch back to Hypixel's menu.",
-				"Stats on the title screen and networth: Settings → Title screen (limited for now - waiting for Hypixel's API key).",
-				"What Demon reads and where it connects: github.com/Zeitlose12/void"};
+				"Search: type anywhere in this menu to find an option.",
+				"Item search: hold Ctrl and press K (Settings → Keybinds).",
+				"Bazaar and AH have a \"Classic\" switch to Hypixel's menu.",
+				"Stats and networth: Settings → Title screen (limited for now).",
+				"What Demon reads: github.com/Zeitlose12/void"};
 		for (String t : tips) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "• " + t, r - l - 12)), l + 6, y, 0xFFB8BDC8, true);
+			y += 12;
+		}
+		y += 6;
+		y = section(g, l, r, y, "Left out from Skyblocker", "switched off on purpose");
+		String[] left = {
+				"Grey zone: solvers, auto messages, glow through walls, mouse lock.",
+				"Areas: Foraging, Crimson Isle and Kuudra, Farming, chat filters.",
+				"Extras: tips on load, auto reparty, radial menu, fairy souls …",
+				"Skyblocker's Discord status - Demon has its own.",
+				"Full list: VOID_FEATURES.md on GitHub."};
+		for (String t : left) {
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "• " + t, r - l - 12)), l + 6, y, 0xFFB8BDC8, true);
 			y += 12;
 		}

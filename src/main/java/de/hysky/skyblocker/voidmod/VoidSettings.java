@@ -21,7 +21,7 @@ public final class VoidSettings {
 
 	public static final class Data {
 		/** Look of the /demon menu: "GLASS" (one window with a sidebar) or "FLOATING" (separate floating panels). */
-		public String menuStyle = "GLASS";
+		public String menuStyle = "FLOATING";
 		/** Look of Bazaar, Auction House and Supercraft: "MENU" (like the menu), "GLASS" or "FLOATING". */
 		public String shopStyle = "MENU";
 		/** Accent colour: TEAL, VIOLET, RED, GOLD or SILVER. */
