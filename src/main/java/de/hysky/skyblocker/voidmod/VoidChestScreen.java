@@ -88,9 +88,26 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (before instanceof VoidChestScreen || before instanceof DemonWaitScreen) canvas.noAnimation();
 	}
 
+	/** When you last were in the Bazaar (a Bazaar menu, or /bz typed): Bazaar item pages ("Catacombs Misc. ➜ Kismet Feather") don't say "Bazaar". */
+	private static long bazaarAt;
+
+	@de.hysky.skyblocker.annotations.Init
+	public static void initBazaarMemory() {
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(command -> {
+			String c = command.toLowerCase(java.util.Locale.ROOT);
+			if (c.equals("bz") || c.startsWith("bz ") || c.equals("bazaar") || c.startsWith("bazaar ")) bazaarAt = System.currentTimeMillis();
+		});
+	}
+
 	/** Bazaar and Auction House menus that get Demon's layout (and any menu opened from one of them). */
 	public static boolean wants(String titleLowercase) {
 		if (!VoidGlassScreens.ENABLED || !VoidSettings.get().voidLayout) return false;
+		if (titleLowercase.contains("bazaar")) bazaarAt = System.currentTimeMillis();
+		// a Bazaar item or category page opened straight away (/bz <item>, search): "<Category> ➜ <Item>" right after the Bazaar
+		if (titleLowercase.contains("\u279c") && System.currentTimeMillis() - bazaarAt < 60_000) {
+			bazaarAt = System.currentTimeMillis();
+			return true;
+		}
 		// menus where you pick an item from your own inventory stay Hypixel's (Demon hides the inventory)
 		if (titleLowercase.contains("bazaar") || titleLowercase.equals("auctions browser") || titleLowercase.startsWith("auctions: ")
 				|| titleLowercase.endsWith("auction house") || titleLowercase.equals("manage auctions") || titleLowercase.startsWith("your bids")) {
