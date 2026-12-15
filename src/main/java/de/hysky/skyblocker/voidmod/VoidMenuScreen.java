@@ -294,6 +294,7 @@ public class VoidMenuScreen extends Screen {
 
 	private static final net.minecraft.world.item.ItemStack HUD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ITEM_FRAME);
 	static final net.minecraft.world.item.ItemStack METER_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
+	static final net.minecraft.world.item.ItemStack DYES_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DYE.magenta());
 	private static final net.minecraft.world.item.ItemStack DROPS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
 	private static final net.minecraft.world.item.ItemStack DISCORD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG);
 	private static final net.minecraft.world.item.ItemStack SETTINGS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPARATOR);
@@ -317,6 +318,7 @@ public class VoidMenuScreen extends Screen {
 		}));
 		items.add(new DemonFrame.Item("meter", "RNG Meter", METER_ICON, true, () -> openPage(METER)));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent).still())));
+		items.add(new DemonFrame.Item("dyes", "Dyes", DYES_ICON, true, () -> this.minecraft.gui.setScreen(new DemonDyesScreen(this.parent).still())));
 		items.add(new DemonFrame.Item("discord", "Discord", DISCORD_ICON, true, () -> openPage(DISCORD)));
 		items.add(new DemonFrame.Item("settings", "Settings", SETTINGS_ICON, true, () -> openPage(SETTINGS)));
 		sidebar = items;
@@ -1121,7 +1123,8 @@ public class VoidMenuScreen extends Screen {
 				"Skyblocker is made by the Skyblocker team and its contributors.",
 				"All Skyblocker features and the base of this mod are their work.",
 				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker.",
-				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod."};
+				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod.",
+				"Dyes: based on DyeAddons by Anlg (Apache-2.0), rebuilt and changed for Demon."};
 		int h = lines.length * 11 + 12;
 		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));
 		for (int i = 0; i < lines.length; i++) {

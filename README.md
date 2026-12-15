@@ -36,3 +36,8 @@ Demon only shows information and changes how menus look. It sends nothing on its
 Demon is a modified version of Skyblocker and is licensed like Skyblocker under the
 **GNU Lesser General Public License v3.0** – see [`LICENSE`](LICENSE).
 Changes made for Demon are marked in the source (`voidmod` package and comments starting with `Demon:` / `Void:`).
+
+
+## Third-party notices
+
+- **Dyes** (`voidmod/DemonDyes*.java`): drop rates, stat lists and progress formulas from [DyeAddons](https://github.com/AlexanderMartens/DyeAddons) by Anlg, licensed under the Apache License 2.0 (`licenses/DyeAddons-Apache-2.0.txt`). Rewritten in Java and changed for Demon (own UI, own data source, no party commands).
