@@ -184,7 +184,7 @@ public class DemonDyesScreen extends Screen {
 		int dropped = 0;
 		for (DemonDyes.Dye d : dyes) dropped += DemonDyes.saved(d).dropped;
 		double luck = DemonDyes.luck();
-		String head = dyes.size() + " dyes · " + dropped + " dropped" + (Double.isNaN(luck) ? "" : String.format(Locale.ROOT, " · luck %.2fx", luck));
+		String head = dyes.size() + " dyes · " + dropped + " dropped" + (Double.isNaN(luck) || dropped == 0 ? "" : String.format(Locale.ROOT, " · luck %.2fx", luck));
 		g.text(this.ui, Component.literal(head), 12, y + 4, Glass.TEXT_DIM, true);
 		VoidSettings.Data vs = VoidSettings.get();
 		int cx = 12;
@@ -201,7 +201,7 @@ public class DemonDyesScreen extends Screen {
 		int cardW = (cw - 24 - gap * (COLS - 1)) / COLS;
 		int cardH = 46;
 		int rows = (dyes.size() + COLS - 1) / COLS;
-		int visibleRows = Math.max(1, (ch - top - 4) / (cardH + gap));
+		int visibleRows = Math.max(1, (ch - top - 16) / (cardH + gap));
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, rows - visibleRows)));
 		for (int i = scroll * COLS; i < Math.min(dyes.size(), (scroll + visibleRows) * COLS); i++) {
 			DemonDyes.Dye d = dyes.get(i);
@@ -240,7 +240,8 @@ public class DemonDyesScreen extends Screen {
 			cardDyes.add(d);
 		}
 		String hint = "Right click = HUD widget (turn on \"Dyes\" in Edit HUD once)" + (rows > visibleRows ? " · scroll " + (scroll + 1) + "/" + (rows - visibleRows + 1) : "");
-		g.text(this.ui, Component.literal(hint), cw - 12 - this.ui.width(hint), y + 24, 0xFF6E7380, false);
+		// at the bottom, so it never runs into the switches
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, hint, cw - 24)), 12, ch - 12, 0xFF6E7380, false);
 	}
 
 	/** One dye: tabs Stats / Guide, the fields, progress and the buttons. */
