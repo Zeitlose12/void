@@ -1224,7 +1224,7 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
-		if (event.button() != 0) return false;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		int mx = canvas.x(event.x());
 		int my = canvas.y(event.y());
 		if (picker != null && picker.contains(mx, my) && picker.mouse(mx, my, true)) return true;

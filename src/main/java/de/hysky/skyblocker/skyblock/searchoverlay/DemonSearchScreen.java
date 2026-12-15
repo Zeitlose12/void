@@ -231,7 +231,7 @@ public class DemonSearchScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		allSelected = false;
-		if (event.button() == 0) canvas.click(event.x(), event.y());
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) canvas.click(event.x(), event.y());
 		return true;
 	}
 

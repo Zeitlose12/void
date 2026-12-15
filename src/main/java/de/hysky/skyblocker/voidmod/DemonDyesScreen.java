@@ -501,7 +501,7 @@ public class DemonDyesScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
-		if (event.button() == 1 && open == null) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && open == null) {
 			int x = canvas.x(event.x()) - pageX;
 			int y = canvas.y(event.y()) - pageY;
 			for (int i = 0; i < cardRects.size(); i++) {
@@ -515,7 +515,7 @@ public class DemonDyesScreen extends Screen {
 			}
 			return false;
 		}
-		if (event.button() != 0) return false;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		if (open != null) DemonDyes.save();
 		focus = null;
 		return canvas.click(event.x(), event.y());

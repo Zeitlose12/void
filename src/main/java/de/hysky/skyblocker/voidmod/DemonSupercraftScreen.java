@@ -274,7 +274,7 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		if (event.button() != 0) return true;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return true;
 		canvas.click(event.x(), event.y());
 		return true;
 	}

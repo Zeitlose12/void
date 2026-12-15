@@ -856,7 +856,7 @@ public class VoidDropsScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
-		if (event.button() == 1 && !nameBox) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && !nameBox) {
 			// right-click on one of your own tabs: rename / delete
 			int x = canvas.x(event.x()) - pageX;
 			int y = canvas.y(event.y()) - pageY;
@@ -872,7 +872,7 @@ public class VoidDropsScreen extends Screen {
 			}
 			return false;
 		}
-		if (event.button() != 0) return false;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		searchFocused = false;
 		boolean hit = canvas.click(event.x(), event.y());
 		VoidDrops.save();

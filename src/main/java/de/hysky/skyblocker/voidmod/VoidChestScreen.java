@@ -1130,10 +1130,10 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		pendingButton = event.button() == 1 ? 1 : 0;
+		pendingButton = event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 0;
 		// while the old items are still shown, clicks would hit the wrong slots
 		if (showingLast) return true;
-		if (event.button() == 0 || event.button() == 1) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
 			if (!canvas.click(event.x(), event.y())) armedSlot = -1;
 		}
 		return true;

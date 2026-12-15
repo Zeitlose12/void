@@ -324,11 +324,11 @@ public final class VoidHud {
 	private static boolean clickPanel(WidgetsConfigurationScreen editor, int height, double mx, double my, int button) {
 		if (islandList) {
 			// the picker is open: nothing behind it can be clicked
-			if (button == 0) return clickIslands(editor, mx, my);
+			if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return clickIslands(editor, mx, my);
 			islandList = false;
 			return true;
 		}
-		if (!overPanel(editor, height, mx, my) || button != 0) return false;
+		if (!overPanel(editor, height, mx, my) || button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		VoidSettings.Data d = VoidSettings.get();
 		int x0 = 4;
 		int y0 = top();

@@ -190,11 +190,11 @@ public final class DemonValuePanel {
 
 	private boolean click(double mx, double my, int button) {
 		if (!over(mx, my)) return false;
-		if (button == 0 && my < y + 14) {
+		if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && my < y + 14) {
 			dragging = true;
 			dragDx = mx - x;
 			dragDy = my - y;
-		} else if (button == 1 && my < y + 14) {
+		} else if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && my < y + 14) {
 			// right click on the bar: back to the normal place
 			VoidSettings.Data d = VoidSettings.get();
 			if (overlay) {
