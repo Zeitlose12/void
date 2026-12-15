@@ -314,7 +314,7 @@ public final class DemonDyeLive {
 			// the same shape as the worker's /profile answer
 			JsonObject p = new JsonObject();
 			for (String key : List.of("player_stats", "bestiary", "slayer", "dungeons", "collection", "glacite_player_data", "mining_core", "attributes",
-					"experimentation", "nether_island_player_data", "events", "foraging", "inventory")) {
+					"experimentation", "nether_island_player_data", "events", "foraging", "inventory", "loadout", "shared_inventory", "garden_player_data")) {
 				if (m.has(key)) p.add(key, m.get(key));
 			}
 			if (m.has("player_data") && m.getAsJsonObject("player_data").has("perks")) p.add("perks", m.getAsJsonObject("player_data").get("perks"));
@@ -368,7 +368,6 @@ public final class DemonDyeLive {
 				addBlobs(parts, "Inventory", inv, "inv_contents");
 				addBlobs(parts, "Armor", inv, "inv_armor");
 				addBlobs(parts, "Equipment", inv, "equipment_contents");
-				addBlobs(parts, "Wardrobe", inv, "wardrobe_contents");
 				addBlobs(parts, "Ender Chest", inv, "ender_chest_contents");
 				addBlobs(parts, "Personal Vault", inv, "personal_vault_contents");
 				addGroup(parts, "Storage (backpacks)", inv, "backpack_contents");
@@ -376,7 +375,7 @@ public final class DemonDyeLive {
 				if (inv.has("bag_contents") && inv.get("bag_contents").isJsonObject()) {
 					JsonObject bags = inv.getAsJsonObject("bag_contents");
 					addBlobs(parts, "Accessories", bags, "talisman_bag");
-					addBlobs(parts, "Other bags", bags, "fishing_bag", "potion_bag", "quiver", "sacks_bag", "hunting_toolkit");
+					addBlobs(parts, "Other bags", bags, "fishing_bag", "potion_bag", "quiver", "sacks_bag");
 				}
 				double sacks = 0;
 				if (inv.has("sacks_counts") && inv.get("sacks_counts").isJsonObject()) {
@@ -389,6 +388,17 @@ public final class DemonDyeLive {
 				}
 				parts.put("Sacks", sacks);
 			}
+			// wardrobe and equipment sets: Hypixel keeps them under "loadout" now (one entry per slot), like SkyHelper reads them
+			JsonObject loadout = api.object("loadout");
+			if (loadout != null) {
+				addLoadout(parts, "Wardrobe", loadout, "armor", "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS");
+				addLoadout(parts, "Equipment", loadout, "equipment", "EQUIPMENT_SLOT_1", "EQUIPMENT_SLOT_2", "EQUIPMENT_SLOT_3", "EQUIPMENT_SLOT_4");
+			}
+			// candy and carnival masks (shared between profiles)
+			JsonObject shared = api.object("shared_inventory");
+			if (shared != null) addBlobs(parts, "Other bags", shared, "candy_inventory_contents", "carnival_mask_inventory_contents");
+			// hunting and farming toolkit
+			parts.merge("Other bags", toolkit(api.object("foraging"), "hunting_toolkit") + toolkit(api.object("garden_player_data"), "farming_toolkit"), Double::sum);
 			// rift inventory and ender chest
 			JsonObject rift = api.object("rift");
 			if (rift != null) addBlobs(parts, "Rift", rift, "inv_contents", "inv_armor", "equipment_contents", "ender_chest_contents");
@@ -466,6 +476,48 @@ public final class DemonDyeLive {
 			if (from.has(k) && from.get(k).isJsonObject() && from.getAsJsonObject(k).has("data")) s += sum(decode(from.getAsJsonObject(k)));
 		}
 		parts.merge(part, s, Double::sum);
+	}
+
+	/** Wardrobe / equipment loadouts: {"1": {"HELMET": {"type", "data"}, ...}, ...}. */
+	private static void addLoadout(Map<String, Double> parts, String part, JsonObject loadout, String key, String... slots) {
+		if (!loadout.has(key) || !loadout.get(key).isJsonObject()) return;
+		double s = 0;
+		for (Map.Entry<String, JsonElement> e : loadout.getAsJsonObject(key).entrySet()) {
+			if (!e.getValue().isJsonObject()) continue;
+			JsonObject layout = e.getValue().getAsJsonObject();
+			for (String slot : slots) {
+				if (layout.has(slot) && layout.get(slot).isJsonObject() && layout.getAsJsonObject(slot).has("data")) s += sum(decode(layout.getAsJsonObject(slot)));
+			}
+		}
+		parts.merge(part, s, Double::sum);
+	}
+
+	/** A toolkit: each stored item is its own NBT with the item's attributes (id, enchants, ...); items in use are already in your inventory. */
+	private static double toolkit(@org.jspecify.annotations.Nullable JsonObject from, String key) {
+		if (from == null || !from.has(key) || !from.get(key).isJsonObject()) return 0;
+		JsonObject kit = from.getAsJsonObject(key);
+		if (!kit.has("IS_UNLOCKED") || !kit.get("IS_UNLOCKED").getAsBoolean()) return 0;
+		JsonObject inUse = kit.has("IN_USE") && kit.get("IN_USE").isJsonObject() ? kit.getAsJsonObject("IN_USE") : new JsonObject();
+		double s = 0;
+		for (Map.Entry<String, JsonElement> cat : kit.entrySet()) {
+			if (cat.getKey().equals("IN_USE") || cat.getKey().equals("IS_UNLOCKED") || !cat.getValue().isJsonObject()) continue;
+			JsonObject used = inUse.has(cat.getKey()) && inUse.get(cat.getKey()).isJsonObject() ? inUse.getAsJsonObject(cat.getKey()) : new JsonObject();
+			for (Map.Entry<String, JsonElement> it : cat.getValue().getAsJsonObject().entrySet()) {
+				if (!it.getValue().isJsonObject() || !it.getValue().getAsJsonObject().has("data")) continue;
+				if (used.has(it.getKey()) && used.get(it.getKey()).isJsonPrimitive() && used.get(it.getKey()).getAsBoolean()) continue;
+				try {
+					net.minecraft.nbt.CompoundTag attrs = net.minecraft.nbt.NbtIo.readCompressed(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(it.getValue().getAsJsonObject().get("data").getAsString())),
+							net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+					if (attrs.getStringOr("id", "").isEmpty()) continue;
+					ItemStack st = new ItemStack(net.minecraft.world.item.Items.STONE);
+					st.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(attrs));
+					s += price(st);
+				} catch (Exception _) {
+					// skipped
+				}
+			}
+		}
+		return s;
 	}
 
 	/** Adds a numbered group of containers ("0": {...}, "1": {...}) to a part. */
