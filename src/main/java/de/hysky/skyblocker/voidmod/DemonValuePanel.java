@@ -149,7 +149,7 @@ public final class DemonValuePanel {
 		List<ItemStack> list = items.get();
 		long key = 17;
 		for (ItemStack st : list) key = key * 31 + System.identityHashCode(st) + (st == null ? 0 : st.getCount());
-		if (key != fingerprint || ++ticks % 40 == 0) {
+		if (key != fingerprint || ++ticks % 100 == 0) {
 			fingerprint = key;
 			result = compute(list);
 		}

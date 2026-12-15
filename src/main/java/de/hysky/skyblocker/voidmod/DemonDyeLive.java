@@ -357,9 +357,23 @@ public final class DemonDyeLive {
 	 * Your networth: every item in your inventories, storage, wardrobe, bags and sacks with Demon's prices, your pets,
 	 * plus purse and both banks. Needs the game's item data, so it runs while you're in a world; the title screen shows the last value.
 	 */
+	private static volatile boolean counting;
+
 	private static void networth(DemonDyes.Api api) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null) return;
+		if (mc.level == null || counting) return;
+		// hundreds of items to read and price: done in the background like Skyblocker's profile viewer, so the game never stutters
+		counting = true;
+		java.util.concurrent.CompletableFuture.runAsync(() -> {
+			try {
+				countNetworth(api);
+			} finally {
+				counting = false;
+			}
+		}, de.hysky.skyblocker.SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
+	}
+
+	private static void countNetworth(DemonDyes.Api api) {
 		try {
 			Map<String, Double> parts = new java.util.LinkedHashMap<>();
 			parts.put("Coins (purse + banks)", api.num("purse") + api.num("bank") + api.num("personalBank"));
@@ -449,7 +463,8 @@ public final class DemonDyeLive {
 			parts.put("Museum", museum);
 			double total = 0;
 			for (double v : parts.values()) total += v;
-			DemonStats.setNetworth(total, parts);
+			double t = total;
+			Minecraft.getInstance().execute(() -> DemonStats.setNetworth(t, parts));
 		} catch (RuntimeException _) {
 			// networth stays at the last value
 		}
