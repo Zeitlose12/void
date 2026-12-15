@@ -1081,7 +1081,7 @@ public class VoidMenuScreen extends Screen {
 		y += 6;
 		y = switchRow(g, mx, my, l, r, y, "Stats card (left of the menu)", d.statsCard, () -> d.statsCard = !d.statsCard);
 		if (d.statsCard) {
-			while (d.statsRows.size() < 5) d.statsRows.add("none");
+			while (d.statsRows.size() < 6) d.statsRows.add("none");
 			String[][] styles = DemonStats.STYLES;
 			int si = Math.max(0, indexOf(styles, d.statsStyle));
 			y = arrowRow(g, mx, my, l, r, y, "Card style", styles[si][0] + " · " + styles[si][1], dir -> {
@@ -1090,7 +1090,7 @@ public class VoidMenuScreen extends Screen {
 			y = arrowRow(g, mx, my, l, r, y, "Card size", Math.round(d.statsScale * 100) + " %", dir -> {
 				d.statsScale = Math.max(1f, Math.min(2f, Math.round((d.statsScale + dir * 0.25f) * 100) / 100f));
 			});
-			for (int i = 0; i < 5; i++) {
+			for (int i = 0; i < 6; i++) {
 				final int line = i;
 				String[][] opts = DemonStats.OPTIONS;
 				int oi = Math.max(0, indexOf(opts, d.statsRows.get(i)));

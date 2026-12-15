@@ -44,7 +44,11 @@ public class DemonDyesScreen extends Screen {
 
 	/** The dye that is open (null = the list of all dyes). */
 	private DemonDyes.@Nullable Dye open;
-	private boolean guide;
+	/** 0 = Stats, 1 = Calculator, 2 = Guide. */
+	private int tabMode;
+	/** Card rectangles of the list (for right click = pin to the HUD widget). */
+	private final List<int[]> cardRects = new ArrayList<>();
+	private final List<DemonDyes.Dye> cardDyes = new ArrayList<>();
 	private boolean showMultiplied;
 	private boolean showLegacy;
 	private boolean sortByProgress = true;
@@ -98,7 +102,7 @@ public class DemonDyesScreen extends Screen {
 
 	private void openDye(DemonDyes.Dye dye) {
 		open = dye;
-		guide = !dye.tracked();
+		tabMode = dye.tracked() ? 0 : 2;
 		focus = null;
 		scroll = 0;
 		status = "";
@@ -172,13 +176,22 @@ public class DemonDyesScreen extends Screen {
 		int y = 32;
 		int dropped = 0;
 		for (DemonDyes.Dye d : dyes) dropped += DemonDyes.saved(d).dropped;
-		g.text(this.ui, Component.literal(dyes.size() + " dyes · " + dropped + " dropped"), 12, y + 4, Glass.TEXT_DIM, true);
+		double luck = DemonDyes.luck();
+		String head = dyes.size() + " dyes · " + dropped + " dropped" + (Double.isNaN(luck) ? "" : String.format(Locale.ROOT, " · luck %.2fx", luck));
+		g.text(this.ui, Component.literal(head), 12, y + 4, Glass.TEXT_DIM, true);
+		VoidSettings.Data vs = VoidSettings.get();
+		int cx = 12;
+		cx = chip(g, mx, my, cx, y + 20, "Auto update (10 min)", vs.dyesAuto, () -> vs.dyesAuto = !vs.dyesAuto) + 6;
+		cx = chip(g, mx, my, cx, y + 20, "Sound for others' dyes", vs.dyesSound, () -> vs.dyesSound = !vs.dyesSound) + 6;
+		chip(g, mx, my, cx, y + 20, "Odds in chat", vs.dyesOdds, () -> vs.dyesOdds = !vs.dyesOdds);
 		String sortLabel = sortByProgress ? "Sort: progress" : "Sort: A-Z";
 		int sw = this.ui.width(sortLabel) + 16;
 		canvas.button(g, this.ui, mx, my, cw - 12 - sw, y, sw, 16, sortLabel, false, () -> sortByProgress = !sortByProgress);
 
-		int top = 54;
+		int top = 76;
 		int gap = 6;
+		cardRects.clear();
+		cardDyes.clear();
 		int cardW = (cw - 24 - gap * (COLS - 1)) / COLS;
 		int cardH = 44;
 		int rows = (dyes.size() + COLS - 1) / COLS;
@@ -214,12 +227,14 @@ public class DemonDyesScreen extends Screen {
 				g.fill(x + 5, cy + 38, x + 5 + bw, cy + 40, Glass.argb(0.12f, 0xFFFFFF));
 				g.fill(x + 5, cy + 38, x + 5 + (int) Math.round(bw * Math.min(1, s.progress)), cy + 40, 0xFF000000 | d.color());
 			}
+			if (s.pinned) g.text(this.ui, Component.literal("HUD"), x + cardW - 5 - this.ui.width("HUD"), cy + 17, Glass.accent(), false);
+			if (s.rotation > 1) g.text(this.ui, Component.literal(s.rotation + "x"), x + cardW - 5 - this.ui.width(s.rotation + "x"), cy + 28, 0xFFFAC775, false);
 			canvas.hit(x, cy, x + cardW, cy + cardH, () -> openDye(d));
+			cardRects.add(new int[] {x, cy, x + cardW, cy + cardH});
+			cardDyes.add(d);
 		}
-		if (rows > visibleRows) {
-			String more = "Scroll · " + (scroll + 1) + "/" + (rows - visibleRows + 1);
-			g.text(this.ui, Component.literal(more), cw - 12 - this.ui.width(more), y + 20, Glass.TEXT_DIM, false);
-		}
+		String hint = "Right click = show in the HUD widget" + (rows > visibleRows ? " · scroll " + (scroll + 1) + "/" + (rows - visibleRows + 1) : "");
+		g.text(this.ui, Component.literal(hint), cw - 12 - this.ui.width(hint), y + 24, 0xFF6E7380, false);
 	}
 
 	/** One dye: tabs Stats / Guide, the fields, progress and the buttons. */
@@ -230,11 +245,18 @@ public class DemonDyesScreen extends Screen {
 		Glass.round(g, 72, y + 2, 84, y + 14, 0xFF000000 | d.color());
 		g.text(this.ui, Component.literal(d.name() + " Dye").withStyle(ChatFormatting.BOLD), 90, y + 4, Glass.TEXT, true);
 		int tx = cw - 12;
-		tx = tab(g, mx, my, tx, y, "Guide", guide, () -> guide = true);
-		if (d.tracked()) tab(g, mx, my, tx - 4, y, "Stats", !guide, () -> guide = false);
+		tx = tab(g, mx, my, tx, y, "Guide", tabMode == 2, () -> tabMode = 2);
+		if (d.tracked()) {
+			tx = tab(g, mx, my, tx - 4, y, "Calculator", tabMode == 1, () -> tabMode = 1);
+			tab(g, mx, my, tx - 4, y, "Stats", tabMode == 0, () -> tabMode = 0);
+		}
 
-		if (guide || !d.tracked()) {
+		if (tabMode == 2 || !d.tracked()) {
 			guidePage(g, d, 56);
+			return;
+		}
+		if (tabMode == 1) {
+			calcPage(g, mx, my, d);
 			return;
 		}
 
@@ -244,7 +266,11 @@ public class DemonDyesScreen extends Screen {
 		boolean anyMult = d.fields().stream().anyMatch(DemonDyes.Field::multiplied);
 		boolean anyLegacy = d.fields().stream().anyMatch(DemonDyes.Field::legacy);
 		if (anyMult) x = chip(g, mx, my, x, y, "2x / 3x events", showMultiplied, () -> showMultiplied = !showMultiplied) + 6;
-		if (anyLegacy) chip(g, mx, my, x, y, "Legacy (old rates)", showLegacy, () -> showLegacy = !showLegacy);
+		if (anyLegacy) x = chip(g, mx, my, x, y, "Legacy (old rates)", showLegacy, () -> showLegacy = !showLegacy) + 6;
+		chip(g, mx, my, x, y, "HUD widget", s.pinned, () -> {
+			s.pinned = !s.pinned;
+			DemonDyes.save();
+		});
 
 		// fields
 		List<DemonDyes.Field> shown = new ArrayList<>();
@@ -314,7 +340,70 @@ public class DemonDyesScreen extends Screen {
 			s.dropped++;
 			DemonDyes.save();
 		});
-		if (!status.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, status, 200)), cw - 12 - Math.min(200, this.ui.width(status)), by + 4, statusColor, false);
+		boolean tracking = DemonDyes.tracked() == d;
+		int tw = 86;
+		canvas.button(g, this.ui, mx, my, cw - 12 - tw, by, tw, 16, tracking ? "Stop tracking" : "Track (ETA)", tracking, () -> {
+			if (DemonDyes.tracked() == d) DemonDyes.stopTracking();
+			else DemonDyes.track(d);
+		});
+		if (tracking) {
+			String eta = String.format(Locale.ROOT, "+%.2f %%/h · next dye in %s", DemonDyes.perHour() * 100, DemonDyes.eta());
+			g.text(this.ui, Component.literal(eta), cw - 12 - this.ui.width(eta), by - 12, 0xFF8A8F9C, false);
+		}
+		if (!status.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, status, 160)), cw - 18 - tw - Math.min(160, this.ui.width(status)), by + 4, statusColor, false);
+	}
+
+	/** Calculator: how long one dye takes on average with your speed and buffs (DyeAddons' formulas, simpler inputs). */
+	private void calcPage(GuiGraphicsExtractor g, int mx, int my, DemonDyes.Dye d) {
+		DemonDyes.Saved s = DemonDyes.saved(d);
+		// Magic Find from the stats when the calculator has none yet
+		if (!s.calc.containsKey("Magic Find") && s.values.getOrDefault("Magic Find", 0d) > 0) s.calc.put("Magic Find", DemonDyes.show(s.values.get("Magic Find"), false));
+		int y = 56;
+		if (!d.id().equals("MYTHOLOGICAL")) {
+			List<String> sources = DemonDyes.calcSources(d);
+			if (!sources.isEmpty()) {
+				String cur = s.calc.getOrDefault("Source", sources.getFirst());
+				if (!sources.contains(cur)) cur = sources.getFirst();
+				final String now = cur;
+				g.text(this.ui, Component.literal("What you do"), 16, y + 4, Glass.TEXT_DIM, true);
+				String label = now + " ›";
+				int w = Math.max(120, this.ui.width(label) + 16);
+				canvas.button(g, this.ui, mx, my, cw - 12 - w, y, w, 16, label, false, () -> {
+					s.calc.put("Source", sources.get((sources.indexOf(now) + 1) % sources.size()));
+					DemonDyes.save();
+				});
+				y += ROW + 2;
+			}
+		}
+		int boxW = 120;
+		for (String name : DemonDyes.calcInputs(d)) {
+			String key = "calc:" + name;
+			boolean focused = key.equals(focus);
+			String label = name.equals("Per hour") ? s.calc.getOrDefault("Source", "Kills") + " per hour" : name;
+			g.text(this.ui, Component.literal(label), 16, y + 4, Glass.TEXT_DIM, true);
+			int bx = cw - 12 - boxW;
+			boolean hover = DemonCanvas.over(mx, my, bx, y, cw - 12, y + ROW - 3);
+			Glass.tile(g, bx, y, cw - 12, y + ROW - 3, 1f, hover || focused);
+			if (focused) Glass.rimColor(g, bx, y, cw - 12, y + ROW - 3, 0.8f, Glass.accentRgb());
+			String text = s.calc.getOrDefault(name, "");
+			String shownText = text + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+			g.text(this.ui, Component.literal(shownText.isEmpty() ? "0" : shownText), bx + 6, y + 4, text.isEmpty() && !focused ? 0xFF6E7380 : Glass.TEXT, false);
+			canvas.hit(bx, y, cw - 12, y + ROW - 3, () -> focus = key);
+			y += ROW;
+		}
+		double hours = DemonDyes.hours(d, s.calc);
+		y += 10;
+		Glass.round(g, 12, y, cw - 12, y + 34, Glass.argb(0.08f, Glass.accentRgb()));
+		if (Double.isNaN(hours)) {
+			g.text(this.ui, Component.literal("Type in how many you do per hour"), 20, y + 13, Glass.TEXT_DIM, true);
+		} else {
+			Component big = Component.literal("≈ " + DemonDyes.duration(hours)).withStyle(ChatFormatting.BOLD);
+			g.text(this.ui, Component.literal("One dye on average every"), 20, y + 5, Glass.TEXT_DIM, false);
+			g.text(this.ui, big, 20, y + 19, Glass.TEXT, true);
+			String odds = String.format(Locale.ROOT, "%.3f %% chance per hour", Math.min(100, 100 / hours));
+			g.text(this.ui, Component.literal(odds), cw - 20 - this.ui.width(odds), y + 19, 0xFF8A8F9C, false);
+		}
+		g.text(this.ui, Component.literal("A clearer calculator comes later - this already uses DyeAddons' formulas."), 16, ch - 14, 0xFF6E7380, false);
 	}
 
 	private void guidePage(GuiGraphicsExtractor g, DemonDyes.Dye d, int y) {
@@ -385,6 +474,8 @@ public class DemonDyesScreen extends Screen {
 			for (DemonDyes.Field f : d.fields()) {
 				if (loaded.containsKey(f.name())) typed.put(f.name(), DemonDyes.show(loaded.get(f.name()), f.integer()));
 			}
+			// the other dyes (and your networth) get the new data too
+			DemonDyeLive.fromProfile(api);
 			say("Loaded " + loaded.size() + " stats from the API - press Save to keep them", 0xFF5DCAA5);
 		}, err -> say("API: " + err, 0xFFE24B4A));
 	}
@@ -394,7 +485,22 @@ public class DemonDyesScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
+		if (event.button() == 1 && open == null) {
+			int x = canvas.x(event.x()) - pageX;
+			int y = canvas.y(event.y()) - pageY;
+			for (int i = 0; i < cardRects.size(); i++) {
+				int[] r = cardRects.get(i);
+				if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) {
+					DemonDyes.Saved s = DemonDyes.saved(cardDyes.get(i));
+					s.pinned = !s.pinned;
+					DemonDyes.save();
+					return true;
+				}
+			}
+			return false;
+		}
 		if (event.button() != 0) return false;
+		if (open != null) DemonDyes.save();
 		focus = null;
 		return canvas.click(event.x(), event.y());
 	}
@@ -410,6 +516,13 @@ public class DemonDyesScreen extends Screen {
 		if (focus == null) return false;
 		String c = event.codepointAsString();
 		if (!c.matches("[0-9.,kKmMbB]")) return true;
+		if (focus.startsWith("calc:") && open != null) {
+			Map<String, String> calc = DemonDyes.saved(open).calc;
+			String name = focus.substring(5);
+			String t = calc.getOrDefault(name, "");
+			if (t.length() < 14) calc.put(name, t + c.toLowerCase(Locale.ROOT));
+			return true;
+		}
 		String t = typed.getOrDefault(focus, "");
 		if (t.length() < 14) typed.put(focus, t + c.toLowerCase(Locale.ROOT));
 		return true;
@@ -418,6 +531,13 @@ public class DemonDyesScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (focus != null) {
+			if (event.key() == GLFW_BACKSPACE && focus.startsWith("calc:") && open != null) {
+				Map<String, String> calc = DemonDyes.saved(open).calc;
+				String name = focus.substring(5);
+				String t = calc.getOrDefault(name, "");
+				calc.put(name, event.hasControlDown() || t.isEmpty() ? "" : t.substring(0, t.length() - 1));
+				return true;
+			}
 			if (event.key() == GLFW_BACKSPACE) {
 				String t = typed.getOrDefault(focus, "");
 				typed.put(focus, event.hasControlDown() || t.isEmpty() ? "" : t.substring(0, t.length() - 1));
@@ -427,7 +547,7 @@ public class DemonDyesScreen extends Screen {
 				focus = null;
 				return true;
 			}
-			if (event.key() == GLFW_TAB && open != null) {
+			if (event.key() == GLFW_TAB && open != null && !focus.startsWith("calc:")) {
 				// next field
 				List<String> names = new ArrayList<>(typed.keySet());
 				int i = names.indexOf(focus);
@@ -445,6 +565,7 @@ public class DemonDyesScreen extends Screen {
 	@Override
 	public void onClose() {
 		DemonDyes.save();
+		VoidSettings.save();
 		if (this.minecraft != null) this.minecraft.gui.setScreen(this.parent);
 	}
 

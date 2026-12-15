@@ -27,5 +27,7 @@
 - **Demon 70:** stats card: **Coop bank**, **Personal bank** and **Bank total** (needs worker v2), **card size** 100–200 % (default 150 %)
 - **Demon 71:** **Dyes** page (sidebar → Dyes): all 42 dyes with progress, per dye Stats (type in or *Grab from API* via the stats worker), Guide with drop chances, dropped counter. Fully tracked so far: Mythological, Aquamarine, Matcha, Brick Red, Celeste, Byzantium, Flame, Sangria, Necron, Livid, Secret, Bone – based on DyeAddons by Anlg (Apache-2.0)
 - **Demon 73:** stats card sits below your big name on the title screen (no overlap any more)
+- **Demon 74 – Dyes complete:** all 42 dyes with stats & progress (incl. legacy fields), **Calculator** tab (time per dye; Diana with DyeAddons' griffin table), **auto update** every 10 min in SkyBlock, **Dyes HUD widget** (right click a dye), **tracker** with progress/h and ETA, **rotation** (Vincent's *Dyes* menu) and **dropped** counts (*Dye Guide*) read automatically, your dye drops counted from chat with a progress line, sound when others find a dye, **luck** rating, data from SkyBlock Profile Viewer / BetterPV too
+- **Demon 74:** **Networth** on the title screen card (worked out in game from worker v3 data: items, storage, bags, sacks, pets, coins)
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

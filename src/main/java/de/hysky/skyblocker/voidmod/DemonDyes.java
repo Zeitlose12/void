@@ -62,6 +62,183 @@ public final class DemonDyes {
 		public Map<String, Double> values = new LinkedHashMap<>();
 		public double progress;
 		public int dropped;
+		/** Calculator inputs (name -> text). */
+		public Map<String, String> calc = new LinkedHashMap<>();
+		/** Shown in the Dyes HUD widget. */
+		public boolean pinned;
+		/** Vincent's rotation: the dye is this many times as common in SkyBlock year {@code rotationYear} (0 = unknown). */
+		public int rotation;
+		public int rotationYear;
+		/** Progress at each of your drops of this dye (for the luck rating). */
+		public List<Double> dropProgress = new ArrayList<>();
+		public long lastDrop;
+	}
+
+	/** Dyes you buy or win instead of dropping them (not in the luck rating). */
+	public static boolean shopDye(Dye d) {
+		return switch (d.id()) {
+			case "BINGO_BLUE", "CHOCOLATE", "PURE_BLACK", "PURE_WHITE", "PURE_BLUE", "PURE_YELLOW" -> true;
+			default -> false;
+		};
+	}
+
+	/** The dye by its name as Hypixel writes it ("Necron Dye", "Brick Red Dye"). */
+	public static @org.jspecify.annotations.Nullable Dye byName(String name) {
+		String n = name.trim();
+		if (n.endsWith(" Dye")) n = n.substring(0, n.length() - 4);
+		for (Dye d : all()) if (d.name().equalsIgnoreCase(n)) return d;
+		return null;
+	}
+
+	/** Luck: dyes dropped / dyes expected by your progress (1.0 = average). NaN if nothing to rate yet. */
+	public static double luck() {
+		double expected = 0;
+		int dropped = 0;
+		for (Dye d : all()) {
+			if (!d.tracked() || shopDye(d)) continue;
+			Saved s = saved(d);
+			expected += s.progress;
+			dropped += s.dropped;
+		}
+		return expected < 0.05 ? Double.NaN : dropped / expected;
+	}
+
+	/** Puts what the API / profile viewer knows into every dye and works out the progress again; returns how many dyes changed. */
+	public static int applyAll(Api api) {
+		int changed = 0;
+		for (Dye d : all()) {
+			if (!d.tracked()) continue;
+			Map<String, Double> loaded = new HashMap<>();
+			try {
+				d.loader().load(api, loaded);
+			} catch (RuntimeException _) {
+				continue;
+			}
+			if (loaded.isEmpty()) continue;
+			Saved s = saved(d);
+			s.values.putAll(loaded);
+			double p = progress(d, s.values);
+			if (Math.abs(p - s.progress) > 1e-12) changed++;
+			s.progress = p;
+		}
+		save();
+		return changed;
+	}
+
+	/** Wraps any profile JSON in the shape the dyes read (worker answer or a raw Hypixel member). */
+	public static Api api(JsonObject profile) {
+		return new Api(profile);
+	}
+
+	// ---- session tracker (progress per hour, time to the next dye) ----------------------------------------
+
+	private static @org.jspecify.annotations.Nullable String trackId;
+	private static double trackStart;
+	private static long trackSince;
+
+	public static void track(Dye d) {
+		trackId = d.id();
+		trackStart = saved(d).progress;
+		trackSince = System.currentTimeMillis();
+	}
+
+	public static void stopTracking() {
+		trackId = null;
+	}
+
+	public static @org.jspecify.annotations.Nullable Dye tracked() {
+		if (trackId == null) return null;
+		for (Dye d : all()) if (d.id().equals(trackId)) return d;
+		return null;
+	}
+
+	/** Progress per hour since you started tracking (0 while nothing changed yet). */
+	public static double perHour() {
+		Dye d = tracked();
+		if (d == null) return 0;
+		double hours = (System.currentTimeMillis() - trackSince) / 3_600_000.0;
+		return hours < 1e-6 ? 0 : (saved(d).progress - trackStart) / hours;
+	}
+
+	/** "2h 10m" until one more dye on average at this speed, or "—". */
+	public static String eta() {
+		double ph = perHour();
+		if (ph <= 0) return "—";
+		return duration(1.0 / ph);
+	}
+
+	public static String duration(double hours) {
+		if (!Double.isFinite(hours) || hours <= 0) return "—";
+		long min = Math.round(hours * 60);
+		if (min < 60) return min + "m";
+		long h = min / 60;
+		if (h < 48) return h + "h " + (min % 60) + "m";
+		return (h / 24) + "d " + (h % 24) + "h";
+	}
+
+	// ---- calculator -------------------------------------------------------------------------------------
+
+	/** Hours until one dye on average, from the calculator inputs. NaN if something is missing. */
+	public static double hours(Dye d, Map<String, String> in) {
+		double vincent = Math.max(1, parse(in.getOrDefault("Vincent dye buff (1-3x)", "1")));
+		double buff = 1 + parse(in.getOrDefault("Dye buff %", "")) / 100.0;
+		double mf = 1 + parse(in.getOrDefault("Magic Find", "")) / 100.0;
+		if (d.id().equals("MYTHOLOGICAL")) {
+			double burrows = parse(in.getOrDefault("Burrows per hour", ""));
+			if (burrows <= 0) return Double.NaN;
+			double tracking = parse(in.getOrDefault("Tracking", ""));
+			int griffin = (int) Math.max(1, Math.min(6, parse(in.getOrDefault("Griffin rarity (1-6)", "6"))));
+			int party = (int) Math.max(1, parse(in.getOrDefault("Party size", "1")));
+			int share = (int) parse(in.getOrDefault("Sharing (0 none, 5 leg+, 6 mythic)", "0"));
+			// DyeAddons' MythologicalTable: weights per creature rarity
+			double[] weight = {2000, 1600, 1200, 800, 150, 30};
+			String[] rarity = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"};
+			double total = 0;
+			double hits = 0;
+			for (int i = 0; i < 6; i++) {
+				double w = weight[i] * (i >= 4 ? 1 + tracking / 100.0 : 1) * (i + 1 > griffin ? 0 : 1);
+				total += w;
+				double shareMult = share > 0 && i + 1 >= share ? 1 + (party - 1) / 5.0 : 1;
+				hits += w / d.rates().get(rarity[i]) * shareMult;
+			}
+			double perMob = total / hits;
+			double mobsPerHour = burrows * 0.9 * 0.75;
+			return perMob / mobsPerHour / mf / vincent / buff;
+		}
+		String source = in.getOrDefault("Source", "");
+		Integer rate = d.rates().get(source);
+		if (rate == null) {
+			for (Map.Entry<String, Integer> e : d.rates().entrySet()) {
+				if (!e.getKey().contains("Legacy")) {
+					rate = e.getValue();
+					break;
+				}
+			}
+		}
+		double perHour = parse(in.getOrDefault("Per hour", ""));
+		if (rate == null || perHour <= 0) return Double.NaN;
+		boolean usesMf = d.fields().stream().anyMatch(f -> f.key().equals("Magic Find") || f.key().equals("Overbloom"));
+		return rate / (usesMf ? mf : 1) / perHour / vincent / buff;
+	}
+
+	/** The calculator's inputs for a dye. */
+	public static List<String> calcInputs(Dye d) {
+		if (d.id().equals("MYTHOLOGICAL")) {
+			return List.of("Burrows per hour", "Magic Find", "Tracking", "Griffin rarity (1-6)", "Party size", "Sharing (0 none, 5 leg+, 6 mythic)",
+					"Vincent dye buff (1-3x)", "Dye buff %");
+		}
+		List<String> out = new ArrayList<>(List.of("Per hour"));
+		if (d.fields().stream().anyMatch(f -> f.key().equals("Magic Find") || f.key().equals("Overbloom"))) out.add("Magic Find");
+		out.add("Vincent dye buff (1-3x)");
+		out.add("Dye buff %");
+		return out;
+	}
+
+	/** Drop sources you can pick in the calculator (legacy rates left out). */
+	public static List<String> calcSources(Dye d) {
+		List<String> out = new ArrayList<>();
+		for (String k : d.rates().keySet()) if (!k.contains("Legacy")) out.add(k);
+		return out;
 	}
 
 	// ---- stats helpers -----------------------------------------------------------------------------------
@@ -131,6 +308,16 @@ public final class DemonDyes {
 			}
 		}
 
+		/** A part of the profile (null if missing). */
+		public @org.jspecify.annotations.Nullable JsonElement element(String key) {
+			return p.has(key) && !p.get(key).isJsonNull() ? p.get(key) : null;
+		}
+
+		public @org.jspecify.annotations.Nullable JsonObject object(String key) {
+			JsonElement e = element(key);
+			return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
+		}
+
 		/** Sum of kills from player_stats.kills. */
 		public double kills(List<String> mobs) {
 			JsonObject k = obj("player_stats", "kills");
@@ -153,6 +340,18 @@ public final class DemonDyes {
 			}
 			double sum = 0;
 			for (String m : mobs) sum += merged.getOrDefault(m, 0d);
+			return sum;
+		}
+
+		/** Sum of bestiary kills for exact keys ("ashfang_200"). */
+		public double bestiaryExact(List<String> keys) {
+			JsonObject k = obj("bestiary", "kills");
+			double sum = 0;
+			if (k != null) {
+				for (String key : keys) {
+					if (k.has(key) && k.get(key).isJsonPrimitive() && k.get(key).getAsJsonPrimitive().isNumber()) sum += k.get(key).getAsDouble();
+				}
+			}
 			return sum;
 		}
 
@@ -228,59 +427,202 @@ public final class DemonDyes {
 				});
 	}
 
+	/** Mobs in three tiers plus bosses (Crimson Isle, End): tiers use Magic Find, bosses count with the T3 rate. */
+	private static void tierMobDye(String id, String name, int color, String source, String bossField, List<String> t1, List<String> t2, List<String> t3,
+			java.util.function.ToDoubleFunction<Api> bosses, String[] legacyNames, Map<String, Integer> rates) {
+		List<Field> fields = new ArrayList<>(List.of(in("T1 Mob Kills"), in("T2 Mob Kills"), in("T3 Mob Kills"), in(bossField), num("Magic Find")));
+		for (String l : legacyNames) fields.add(inL(l));
+		fields.addAll(List.of(inL(bossField), numL("Magic Find"), new Field("Looting", true, false, true)));
+		add(id, name, color, "Drops from " + source, "Uses kill data in the Hypixel API", rates, fields,
+				(api, v) -> {
+					v.put("T1 Mob Kills", api.kills(t1));
+					v.put("T2 Mob Kills", api.kills(t2));
+					v.put("T3 Mob Kills", api.kills(t3));
+					v.put(bossField, bosses.applyAsDouble(api));
+				},
+				c -> {
+					double legacy = (c.ml(legacyNames[0]) / c.r("T1 (Legacy)") + c.ml(legacyNames[1]) / c.r("T2 (Legacy)") + c.ml(legacyNames[2]) / c.r("T3 (Legacy)"))
+							* c.mf("Magic Find (Legacy)") * (1 + c.f("Looting (Legacy)") * 0.15) + c.ml(bossField) / c.r("T3 (Legacy)");
+					double cur = (c.m("T1 Mob Kills") / c.r("T1") + c.m("T2 Mob Kills") / c.r("T2") + c.m("T3 Mob Kills") / c.r("T3")) * c.mf("Magic Find")
+							+ c.m(bossField) / c.r("T3");
+					return legacy + cur;
+				});
+	}
+
+	/** Legacy kills of a rarity group, counted with one legacy rate and Magic Find / Looting group 1 (common-epic) or 2 (legendary+). */
+	private record LegacyTerm(String field, String rate, int group) {}
+
+	private static final String MF1 = "Magic Find on Common-Epic";
+	private static final String LOOT1 = "Looting on Common-Epic";
+	private static final String MF2 = "Magic Find on Legendary-Mythic";
+	private static final String LOOT2 = "Looting on Legendary-Mythic";
+
 	/** Sea creature / mythological style: kills per rarity, lootshare (bestiary - kills) counts 1/5, all times Magic Find. */
 	private static void rarityDye(String id, String name, int color, String source, String what, Map<String, Integer> rates,
-			Map<String, List<String>> mobs) {
+			Map<String, List<String>> mobs, List<LegacyTerm> legacy) {
 		List<Field> fields = new ArrayList<>();
 		for (String rarity : mobs.keySet()) {
 			fields.add(in(rarity + " " + what));
 			fields.add(in(rarity + " " + what + " (Lootshare)"));
 		}
 		fields.add(num("Magic Find"));
+		legacyFields(fields, legacy);
 		add(id, name, color, source, "Uses kill data in the Hypixel API; lootshare is estimated by bestiary - kills", rates, fields,
-				(api, v) -> {
-					for (Map.Entry<String, List<String>> e : mobs.entrySet()) {
-						double kills = api.kills(e.getValue());
-						v.put(e.getKey() + " " + what, kills);
-						v.put(e.getKey() + " " + what + " (Lootshare)", Math.max(0, api.bestiary(e.getValue()) - kills));
-					}
-				},
-				c -> {
-					double sum = 0;
-					for (String rarity : mobs.keySet()) {
-						sum += c.m(rarity + " " + what) / c.r(rarity);
-						sum += c.m(rarity + " " + what + " (Lootshare)") / c.r(rarity) / 5.0;
-					}
-					return sum * c.mf("Magic Find");
-				});
+				(api, v) -> rarityLoad(api, v, what, mobs),
+				c -> rarityProgress(c, what, mobs.keySet()) * c.mf("Magic Find") + legacyProgress(c, legacy));
+	}
+
+	private static void legacyFields(List<Field> fields, List<LegacyTerm> legacy) {
+		if (legacy.isEmpty()) return;
+		for (LegacyTerm t : legacy) fields.add(inL(t.field()));
+		fields.add(numL(MF1));
+		fields.add(new Field(LOOT1, true, false, true));
+		fields.add(numL(MF2));
+		fields.add(new Field(LOOT2, true, false, true));
+	}
+
+	private static void rarityLoad(Api api, Map<String, Double> v, String what, Map<String, List<String>> mobs) {
+		for (Map.Entry<String, List<String>> e : mobs.entrySet()) {
+			double kills = api.kills(e.getValue());
+			v.put(e.getKey() + " " + what, kills);
+			v.put(e.getKey() + " " + what + " (Lootshare)", Math.max(0, api.bestiary(e.getValue()) - kills));
+		}
+	}
+
+	private static double rarityProgress(Ctx c, String what, Iterable<String> rarities) {
+		double sum = 0;
+		for (String rarity : rarities) {
+			sum += c.m(rarity + " " + what) / c.r(rarity);
+			sum += c.m(rarity + " " + what + " (Lootshare)") / c.r(rarity) / 5.0;
+		}
+		return sum;
+	}
+
+	private static double legacyProgress(Ctx c, List<LegacyTerm> legacy) {
+		double g1 = 0;
+		double g2 = 0;
+		for (LegacyTerm t : legacy) {
+			double part = c.ml(t.field()) / c.r(t.rate());
+			if (t.group() == 1) g1 += part;
+			else g2 += part;
+		}
+		return g1 * c.mf(MF1 + " (Legacy)") * (1 + c.f(LOOT1 + " (Legacy)") * 0.15)
+				+ g2 * c.mf(MF2 + " (Legacy)") * (1 + c.f(LOOT2 + " (Legacy)") * 0.15);
+	}
+
+	private static final List<LegacyTerm> SEA_LEGACY = List.of(
+			new LegacyTerm("Common/Uncommon Sea Creature Kills", "Common (Legacy)", 1),
+			new LegacyTerm("Rare/Epic Sea Creature Kills", "Rare (Legacy)", 1),
+			new LegacyTerm("Legendary/Mythic Sea Creature Kills", "Legendary (Legacy)", 2));
+
+	private static Map<String, Integer> seaRates(int c, int u, int r, int e, int l, int m, int cl, int ul, int rl, int el, int ll, int ml) {
+		return rates("Common", c, "Uncommon", u, "Rare", r, "Epic", e, "Legendary", l, "Mythic", m,
+				"Common (Legacy)", cl, "Uncommon (Legacy)", ul, "Rare (Legacy)", rl, "Epic (Legacy)", el, "Legendary (Legacy)", ll, "Mythic (Legacy)", ml);
+	}
+
+	/** Rarity -> mob list, in order. */
+	private static Map<String, List<String>> map(Object... pairs) {
+		Map<String, List<String>> m = new LinkedHashMap<>();
+		for (int i = 0; i + 1 < pairs.length; i += 2) {
+			@SuppressWarnings("unchecked")
+			List<String> list = (List<String>) pairs[i + 1];
+			m.put((String) pairs[i], list);
+		}
+		return m;
+	}
+
+	/** Attribute shard stacks to level (DyeAddons' AttributeLevelParser, uncommon and legendary). */
+	private static int attributeLevel(boolean legendary, int stack) {
+		int[] uncommon = {0, 2, 5, 9, 14, 20, 27, 35, 47, 63, 64};
+		int[] leg = {0, 1, 2, 4, 6, 8, 11, 14, 18, 23, 24};
+		int[] max = legendary ? leg : uncommon;
+		if (stack <= 0) return 0;
+		for (int lvl = 1; lvl <= 10; lvl++) if (stack <= max[lvl]) return lvl;
+		return 0;
 	}
 
 	private static void register() {
-		// --- tracked (Demon 71) ---
-		Map<String, List<String>> sea = new LinkedHashMap<>();
-		sea.put("Common", List.of("bogged", "frog_man", "sea_walker", "pond_squid", "trash_gobbler", "atoll_croaker", "haggard", "frozen_steve", "sea_guardian"));
-		sea.put("Uncommon", List.of("small_mithril_grubber", "medium_mithril_grubber", "large_mithril_grubber", "bloated_mithril_grubber", "night_squid",
-				"chicken_deep", "sea_archer", "sea_witch", "wetwing_chicken", "dumpster_diver", "lotus_guardian", "brineling", "frosty_the_snowman", "nurse_shark", "scarecrow"));
-		sea.put("Rare", List.of("agarimoo", "carrot_king", "catfish", "oasis_sheep", "oasis_rabbit", "poisoned_water_worm", "sea_leech", "snapping_turtle",
-				"water_worm", "tadgang_frog", "banshee", "gorf", "sprawl", "grinch", "blue_shark", "nightmare"));
-		sea.put("Epic", List.of("deep_sea_protector", "ent", "oasis_sheep", "oasis_rabbit", "bayou_sludge", "baby_bayou_sludge", "drowned_captain", "manta_ray",
-				"torrid", "nutcracker", "tiger_shark", "werewolf"));
-		sea.put("Legendary", List.of("zombie_miner", "blue_ringed_octopus", "guardian_defender", "guardian_emperor", "alligator", "puddle_jumper", "silkbreeze",
-				"yeti", "great_white_shark", "phantom_fisherman"));
-		sea.put("Mythic", List.of("water_hydra", "wiki_tiki", "titanoboa", "frog_prince", "giant_isopod", "reindrake_100", "grim_reaper"));
+		// --- sea creatures, mythological ---
+		Map<String, List<String>> sea = map(
+				"Common", List.of("bogged", "frog_man", "sea_walker", "pond_squid", "trash_gobbler", "atoll_croaker", "haggard", "frozen_steve", "sea_guardian"),
+				"Uncommon", List.of("small_mithril_grubber", "medium_mithril_grubber", "large_mithril_grubber", "bloated_mithril_grubber", "night_squid",
+						"chicken_deep", "sea_archer", "sea_witch", "wetwing_chicken", "dumpster_diver", "lotus_guardian", "brineling", "frosty_the_snowman", "nurse_shark", "scarecrow"),
+				"Rare", List.of("agarimoo", "carrot_king", "catfish", "oasis_sheep", "oasis_rabbit", "poisoned_water_worm", "sea_leech", "snapping_turtle",
+						"water_worm", "tadgang_frog", "banshee", "gorf", "sprawl", "grinch", "blue_shark", "nightmare"),
+				"Epic", List.of("deep_sea_protector", "ent", "oasis_sheep", "oasis_rabbit", "bayou_sludge", "baby_bayou_sludge", "drowned_captain", "manta_ray",
+						"torrid", "nutcracker", "tiger_shark", "werewolf"),
+				"Legendary", List.of("zombie_miner", "blue_ringed_octopus", "guardian_defender", "guardian_emperor", "alligator", "puddle_jumper", "silkbreeze",
+						"yeti", "great_white_shark", "phantom_fisherman"),
+				"Mythic", List.of("water_hydra", "wiki_tiki", "titanoboa", "frog_prince", "giant_isopod", "reindrake_100", "grim_reaper"));
 		rarityDye("AQUAMARINE", "Aquamarine", 0x7FFFD4, "Drops from Water Sea Creatures", "Sea Creatures",
-				rates("Common", 10_000_000, "Uncommon", 5_000_000, "Rare", 2_500_000, "Epic", 500_000, "Legendary", 50_000, "Mythic", 25_000), sea);
-
-		Map<String, List<String>> myth = new LinkedHashMap<>();
-		myth.put("Common", List.of("minos_hunter", "siamese_lynx"));
-		myth.put("Uncommon", List.of("stranded_nymph", "cretan_bull"));
-		myth.put("Rare", List.of("harpy", "gaia_construct"));
-		myth.put("Epic", List.of("minotaur", "minos_champion"));
-		myth.put("Legendary", List.of("sphinx", "minos_inquisitor"));
-		myth.put("Mythic", List.of("king_minos", "manticore"));
+				seaRates(10_000_000, 5_000_000, 2_500_000, 500_000, 50_000, 25_000, 5_000_000, 5_000_000, 2_500_000, 2_500_000, 50_000, 50_000), sea, SEA_LEGACY);
+		Map<String, List<String>> lava = map(
+				"Common", List.of("fried_chicken"),
+				"Uncommon", List.of("magma_slug", "baby_magma_slug", "moogma", "volcanic_snail"),
+				"Rare", List.of("lava_leech", "pyroclastic_worm", "lava_flame", "fire_eel", "pig_rider", "flaming_worm", "fireproof_witch"),
+				"Epic", List.of("pig_rider", "lava_pigman", "lava_blaze", "magma_pillar"),
+				"Legendary", List.of("thunder", "fiery_scuttler", "ragnarok"),
+				"Mythic", List.of("lord_jawbus", "ragnarok", "pond_squid_300"));
+		rarityDye("CARMINE", "Carmine", 0x960018, "Drops from Lava Sea Creatures", "Sea Creatures",
+				seaRates(10_000_000, 5_000_000, 2_500_000, 500_000, 50_000, 25_000, 5_000_000, 5_000_000, 2_500_000, 2_500_000, 50_000, 50_000), lava, SEA_LEGACY);
+		Map<String, List<String>> winter = map(
+				"Common", List.of("frozen_steve"), "Uncommon", List.of("frosty_the_snowman"), "Rare", List.of("grinch"),
+				"Epic", List.of("nutcracker"), "Legendary", List.of("yeti"), "Mythic", List.of("reindrake_100"));
+		rarityDye("ICEBERG", "Iceberg", 0x71A6D2, "Drops from Winter Sea Creatures", "Sea Creatures",
+				seaRates(2_500_000, 1_000_000, 500_000, 100_000, 25_000, 10_000, 2_500_000, 2_500_000, 500_000, 500_000, 50_000, 50_000), winter, SEA_LEGACY);
+		Map<String, List<String>> myth = map(
+				"Common", List.of("minos_hunter", "siamese_lynx"), "Uncommon", List.of("stranded_nymph", "cretan_bull"),
+				"Rare", List.of("harpy", "gaia_construct"), "Epic", List.of("minotaur", "minos_champion"),
+				"Legendary", List.of("sphinx", "minos_inquisitor"), "Mythic", List.of("king_minos", "manticore"));
 		rarityDye("MYTHOLOGICAL", "Mythological", 0x6F6F0C, "Drops from Mythological Creatures (Diana)", "Mythological Creatures",
-				rates("Common", 1_000_000, "Uncommon", 1_000_000, "Rare", 500_000, "Epic", 250_000, "Legendary", 50_000, "Mythic", 10_000), myth);
+				rates("Common", 1_000_000, "Uncommon", 1_000_000, "Rare", 500_000, "Epic", 250_000, "Legendary", 50_000, "Mythic", 10_000), myth,
+				List.of(new LegacyTerm("Common/Uncommon Mythological Creature Kills", "Common", 1),
+						new LegacyTerm("Rare Mythological Creature Kills", "Rare", 1),
+						new LegacyTerm("Epic Mythological Creature Kills", "Epic", 1),
+						new LegacyTerm("Legendary Mythological Creature Kills", "Legendary", 2),
+						new LegacyTerm("Mythic Mythological Creature Kills", "Mythic", 2)));
 
+		// Midnight: spooky sea creatures plus spooky mobs, bats and the Headless Horseman
+		Map<String, List<String>> spookySea = map(
+				"Common", List.of("sea_guardian"), "Uncommon", List.of("scarecrow"), "Rare", List.of("nightmare"),
+				"Epic", List.of("werewolf"), "Legendary", List.of("phantom_fisherman"), "Mythic", List.of("grim_reaper"));
+		List<String> spooky = List.of("trick_or_treater", "wither_gourd", "phantom_spirit", "scary_jerry", "wraith", "batty_witch");
+		List<String> bats = List.of("bat_pinata", "mega_bat");
+		List<String> horseman = List.of("headless_horseman", "horseman_horse");
+		List<Field> midnight = new ArrayList<>();
+		for (String r : spookySea.keySet()) {
+			midnight.add(in(r + " Sea Creatures"));
+			midnight.add(in(r + " Sea Creatures (Lootshare)"));
+		}
+		midnight.addAll(List.of(in("Spooky Mob Kills"), in("Bat Pinata Kills"), in("Headless Horseman Kills"), in("Headless Horseman (Lootshare)"), num("Magic Find"),
+				inL("Common/Uncommon/Rare/Epic Sea Creature Kills"), inL("Legendary/Mythic Sea Creature Kills"), inL("Spooky Mob Kills"), inL("Headless Horseman Kills"),
+				numL(MF1), new Field(LOOT1, true, false, true), numL(MF2), new Field(LOOT2, true, false, true),
+				numL("Magic Find on Horseman"), new Field("Looting on Horseman", true, false, true)));
+		add("MIDNIGHT", "Midnight", 0x50216C, "Drops from Spooky Mobs or Spooky Sea Creatures", "Uses kill data in the Hypixel API; lootshare is estimated by bestiary - kills",
+				rates("Common", 1_000_000, "Uncommon", 1_000_000, "Rare", 1_000_000, "Epic", 100_000, "Legendary", 50_000, "Mythic", 10_000,
+						"Spooky", 100_000, "Bat", 10_000, "Horseman", 10_000, "Common (Legacy)", 1_000_000, "Uncommon (Legacy)", 1_000_000, "Rare (Legacy)", 1_000_000,
+						"Epic (Legacy)", 1_000_000, "Legendary (Legacy)", 50_000, "Mythic (Legacy)", 50_000, "Spooky (Legacy)", 500_000, "Horseman (Legacy)", 50_000),
+				midnight,
+				(api, v) -> {
+					rarityLoad(api, v, "Sea Creatures", spookySea);
+					v.put("Spooky Mob Kills", api.kills(spooky));
+					v.put("Bat Pinata Kills", api.kills(bats));
+					double h = api.kills(horseman);
+					v.put("Headless Horseman Kills", h);
+					v.put("Headless Horseman (Lootshare)", Math.max(0, api.bestiary(List.of("horseman_horse")) - h));
+				},
+				c -> {
+					double cur = rarityProgress(c, "Sea Creatures", spookySea.keySet()) + c.m("Spooky Mob Kills") / c.r("Spooky")
+							+ c.m("Bat Pinata Kills") / c.r("Bat") + c.m("Headless Horseman Kills") / c.r("Horseman")
+							+ c.m("Headless Horseman (Lootshare)") / c.r("Horseman") / 5.0;
+					double legacy = (c.ml("Common/Uncommon/Rare/Epic Sea Creature Kills") / c.r("Common (Legacy)") + c.ml("Spooky Mob Kills") / c.r("Spooky (Legacy)"))
+							* c.mf(MF1 + " (Legacy)") * (1 + c.f(LOOT1 + " (Legacy)") * 0.15)
+							+ c.ml("Legendary/Mythic Sea Creature Kills") / c.r("Legendary (Legacy)") * c.mf(MF2 + " (Legacy)") * (1 + c.f(LOOT2 + " (Legacy)") * 0.15)
+							+ c.ml("Headless Horseman Kills") / c.r("Horseman (Legacy)") * c.mf("Magic Find on Horseman (Legacy)") * (1 + c.f("Looting on Horseman (Legacy)") * 0.15);
+					return cur * c.mf("Magic Find") + legacy;
+				});
+
+		// --- slayers ---
 		slayerDye("MATCHA", "Matcha", 0x74A12E, "Revenant Horror", "zombie", 5, 5,
 				rates("T1", 2_500_000, "T2", 1_000_000, "T3", 500_000, "T4", 250_000, "T5", 100_000,
 						"T1 (Legacy)", 10_000_000, "T2 (Legacy)", 2_500_000, "T3 (Legacy)", 1_000_000, "T4 (Legacy)", 500_000, "T5 (Legacy)", 250_000));
@@ -300,6 +642,7 @@ public final class DemonDyes {
 				rates("T1", 25_000, "T2", 20_000, "T3", 15_000, "T4", 10_000, "T5", 5_000,
 						"T1 (Legacy)", 100_000, "T2 (Legacy)", 80_000, "T3 (Legacy)", 60_000, "T4 (Legacy)", 40_000, "T5 (Legacy)", 10_000));
 
+		// --- dungeons, kuudra ---
 		add("NECRON", "Necron", 0xE7413C, "Bedrock Chest in Master Mode Floor VII", "Uses master mode floor 7 completions in the Hypixel API",
 				rates("M7", 2_500),
 				List.of(in("Master Mode Floor 7 Completions"), in("Kismet Feathers used on Bedrock Chests"), plain("Metered Dyes")),
@@ -315,6 +658,29 @@ public final class DemonDyes {
 				List.of(in("Catacombs Secrets Collected"), inL("Catacombs Secrets Collected")),
 				(api, v) -> v.put("Catacombs Secrets Collected", api.num("dungeons", "secrets")),
 				c -> c.m("Catacombs Secrets Collected") / c.r("Secret") + c.ml("Catacombs Secrets Collected") / c.r("Secret (Legacy)"));
+		String[] kuudra = {"Basic", "Hot", "Burning", "Fiery", "Infernal"};
+		String[] kuudraApi = {"none", "hot", "burning", "fiery", "infernal"};
+		List<Field> tentacle = new ArrayList<>();
+		for (String k : kuudra) tentacle.add(in(k + " Kuudra Completions + Kismets Used"));
+		for (String k : kuudra) tentacle.add(inL(k + " Kuudra Completions + Kismets Used"));
+		add("TENTACLE", "Tentacle", 0x324D6C, "Kuudra loot chests", "Uses kuudra completions in the Hypixel API",
+				rates("Basic", 50_000, "Hot", 40_000, "Burning", 30_000, "Fiery", 20_000, "Infernal", 10_000,
+						"Basic (Legacy)", 100_000, "Hot (Legacy)", 80_000, "Burning (Legacy)", 60_000, "Fiery (Legacy)", 40_000, "Infernal (Legacy)", 20_000),
+				tentacle,
+				(api, v) -> {
+					for (int i = 0; i < kuudra.length; i++) {
+						v.put(kuudra[i] + " Kuudra Completions + Kismets Used", api.num("nether_island_player_data", "kuudra_completed_tiers", kuudraApi[i]));
+					}
+				},
+				c -> {
+					double sum = 0;
+					for (String k : kuudra) {
+						sum += c.m(k + " Kuudra Completions + Kismets Used") / c.r(k) + c.ml(k + " Kuudra Completions + Kismets Used") / c.r(k + " (Legacy)");
+					}
+					return sum;
+				});
+
+		// --- mobs ---
 		List<String> skeletons = List.of("skeleton", "jockey_skeleton", "scared_skeleton", "dungeon_respawning_skeleton", "skeleton_grunt", "sniper_skeleton",
 				"skeleton_soldier", "skeleton_master", "night_respawning_skeleton", "crypt_witherskeleton", "respawning_skeleton", "skeleton_lord",
 				"diamond_skeleton", "master_dungeon_respawning_skeleton", "master_scared_skeleton", "master_skeleton_grunt", "master_skeleton_soldier",
@@ -327,38 +693,239 @@ public final class DemonDyes {
 				(api, v) -> v.put("Skeleton Kills", api.kills(skeletons)),
 				c -> c.ml("Skeleton Kills") / c.r("Skeleton") * c.mf("Magic Find (Legacy)") * (1 + c.f("Looting (Legacy)") * 0.15)
 						+ c.m("Skeleton Kills") / c.r("Skeleton") * c.mf("Magic Find"));
+		tierMobDye("CYCLAMEN", "Cyclamen", 0xF56FA1, "Mobs in the Crimson Isle", "Miniboss Kills",
+				List.of("blaze", "mutated_blaze", "bezal", "magma_cube", "pack_magma_cube", "flaming_spider", "kada_knight", "magma_cube_rider",
+						"charging_mushroom_cow", "wither_skeleton", "wither_spectre", "flare"),
+				List.of("dive_ghast", "ghast", "magma_glare", "unstable_magma", "smoldering_blaze", "old_blaze", "wither_guard", "ashfang_blue_blaze",
+						"ashfang_red_blaze", "ashfang_gray_blaze"),
+				List.of("hellwisp", "vanquisher", "cinder_bat", "matcho"),
+				api -> api.bestiaryExact(List.of("ashfang_200", "bladesoul_200", "mage_outlaw_200", "barbarian_duke_x_200", "magma_boss_500")),
+				new String[] {"1/10m Mob Kills", "1/2.5m Mob Kills", "1/250k Mob Kills"},
+				rates("T1", 5_000_000, "T2", 1_250_000, "T3", 125_000, "T1 (Legacy)", 10_000_000, "T2 (Legacy)", 2_500_000, "T3 (Legacy)", 250_000));
+		tierMobDye("PEARLESCENT", "Pearlescent", 0x115555, "Mobs in the End", "Boss Kills",
+				List.of("enderman", "endermite", "obsidian_wither", "watcher", "zealot_enderman", "zealot_bruiser"),
+				List.of("nest_endermite", "voidling_fanatic", "voidling_extremist"),
+				List.of("zealot_special_enderman"),
+				// superior dragons count 4x: they have a 1 in 12,500 chance
+				api -> api.bestiaryExact(List.of("unstable_dragon_100", "superior_dragon_100", "protector_dragon_100", "young_dragon_100", "old_dragon_100",
+						"strong_dragon_100", "wise_dragon_100", "corrupted_protector_100")) + 3 * api.bestiaryExact(List.of("superior_dragon_100")),
+				new String[] {"1/10m Mob Kills", "1/5m Mob Kills", "1/100k Mob Kills"},
+				rates("T1", 5_000_000, "T2", 2_500_000, "T3", 50_000, "Superior", 12_500, "T1 (Legacy)", 10_000_000, "T2 (Legacy)", 5_000_000,
+						"T3 (Legacy)", 100_000, "Superior (Legacy)", 50_000));
+		List<String> pests = List.of("pest_mosquito", "pest_rat", "pest_moth", "pest_cricket", "pest_worm", "pest_mite", "pest_locust", "pest_fly", "pest_slug",
+				"pest_beetle", "pest_firefly", "pest_praying_mantis", "pest_dragonfly");
+		add("DUNG", "Dung", 0x4F2A2A, "Drops from Pests", "Uses kill data in the Hypixel API", rates("Pest", 250_000, "Elusive", 50_000),
+				List.of(in("Pest Kills"), in("Elusive Pest Kills"), num("Overbloom")),
+				(api, v) -> {
+					v.put("Pest Kills", api.kills(pests));
+					v.put("Elusive Pest Kills", api.kills(List.of("pest_mouse", "pest_lunar_moth")));
+				},
+				c -> (c.m("Pest Kills") / c.r("Pest") + c.m("Elusive Pest Kills") / c.r("Elusive")) * c.mf("Overbloom"));
+		String[] pelt = {"Trackable", "Untrackable", "Undetected", "Endangered", "Elusive"};
+		double[] peltWeight = {240, 180, 120, 60 * 1.25, 6 * 1.25};
+		List<Field> peltFields = new ArrayList<>();
+		for (String p : pelt) peltFields.add(in(p + " Animal Kills"));
+		peltFields.add(num("Magic Find"));
+		for (String p : pelt) peltFields.add(inL(p + " Animal Kills"));
+		add("PELT", "Pelt", 0x50414C, "Drops from Trapper animals", "Uses kill data in the Hypixel API, approximates the number of kills for each rarity",
+				rates("Trackable", 50_000, "Untrackable", 25_000, "Undetected", 10_000, "Endangered", 5_000, "Elusive", 2_500,
+						"Trackable (Legacy)", 250_000, "Untrackable (Legacy)", 200_000, "Undetected (Legacy)", 150_000, "Endangered (Legacy)", 100_000, "Elusive (Legacy)", 10_000),
+				peltFields,
+				(api, v) -> {
+					double total = api.kills(List.of("trapper_horse", "trapper_chiecken", "trapper_cow", "trapper_sheep", "trapper_pig", "trapper_rabbit"));
+					double sum = 0;
+					for (double w : peltWeight) sum += w;
+					for (int i = 0; i < pelt.length; i++) v.put(pelt[i] + " Animal Kills", (double) (int) (peltWeight[i] / sum * total));
+				},
+				c -> {
+					double cur = 0;
+					double legacy = 0;
+					for (String p : pelt) {
+						cur += c.m(p + " Animal Kills") / c.r(p);
+						legacy += c.ml(p + " Animal Kills") / c.r(p + " (Legacy)");
+					}
+					return cur * c.mf("Magic Find") + legacy;
+				});
+		String[] critter = {"Common", "Uncommon", "Rare", "Epic", "Legendary"};
+		List<List<String>> critters = List.of(
+				List.of("strongarm_1", "tepid_1", "foxtrot_1", "cavernfish_1", "flitter_1", "shyworm_1"),
+				List.of("polaris_1", "shuddersquid_1", "bluebird_1", "honeybug_1", "treefrog_1", "woodchucker_1", "bloodbat_1", "areita_1", "duplico_1",
+						"gazer_1", "litterbug_1", "solsnatcher_1", "driftling_1"),
+				List.of("billygoat_1", "mantis_hrimp_1", "nozzlenose_1", "troodon_1", "fluffling_1", "hideonfloor_1", "parakeet_1", "gimmiegold_1",
+						"hideonwall_1", "hideyho_1", "chuckwalla_1", "rockmite_1", "scrappy_1", "snoozle_1"),
+				List.of("gemzie_1"),
+				List.of("wumpa_1", "doomspiral_1", "macaw_1"));
+		List<Field> emerald = new ArrayList<>();
+		for (String r : critter) emerald.add(in(r + " Safari Critters Hunted"));
+		emerald.add(inL("Emerald Blocks Mined"));
+		add("EMERALD", "Emerald", 0x50C878, "Drops from Critter Safari critters", "Uses bestiary for critters. Add 99 for every shiny critter hunted.",
+				rates("Common", 500_000, "Uncommon", 250_000, "Rare", 100_000, "Epic", 50_000, "Legendary", 25_000, "Sparkling", 100, "Emerald (Legacy)", 5_000_000),
+				emerald,
+				(api, v) -> {
+					for (int i = 0; i < critter.length; i++) v.put(critter[i] + " Safari Critters Hunted", api.bestiaryExact(critters.get(i)));
+				},
+				c -> {
+					double sum = c.ml("Emerald Blocks Mined") / c.r("Emerald (Legacy)");
+					for (String r : critter) sum += c.m(r + " Safari Critters Hunted") / c.r(r);
+					return sum;
+				});
+		add("CELADON", "Celadon", 0xACE1AF, "Drops from Bacte, Blobbercysts and Leech Supreme",
+				"Uses kill data for blobbercysts and rift data for bactes and leech supremes in the Hypixel API",
+				rates("Blobbercyst", 10_000, "Bacte", 1_000, "Leech Alpha", 5_000, "Leech Swarm", 25_000, "Leech Supreme", 2_500,
+						"Blobbercyst (Legacy)", 100_000, "Bacte (Legacy)", 10_000),
+				List.of(in("Bacte Kills"), in("Bacte Kills (Lootshare)"), in("Blobbercyst Kills"), in("Blobbercyst Kills (Lootshare)"),
+						in("Leech Supreme Kills"), in("Leech Supreme Kills (Lootshare)"), in("Leech Alpha Kills"), in("Leech Alpha Kills (Lootshare)"),
+						in("Leech Swarm Kills"), in("Leech Swarm Kills (Lootshare)"), num("Magic Find"), inL("Bacte Kills"), inL("Blobbercyst Kills")),
+				(api, v) -> {
+					v.put("Blobbercyst Kills", api.kills(List.of("blobbercyst")));
+					v.put("Bacte Kills", api.num("player_stats", "rift", "colosseum_bacte_defeated"));
+					v.put("Leech Supreme Kills", api.num("player_stats", "rift", "lagoon_leech_supreme_killed"));
+					v.put("Leech Alpha Kills", api.kills(List.of("leech_alpha")));
+					v.put("Leech Swarm Kills", api.kills(List.of("leech_swarm")));
+				},
+				c -> {
+					String[][] parts = {{"Bacte Kills", "Bacte"}, {"Leech Supreme Kills", "Leech Supreme"}, {"Blobbercyst Kills", "Blobbercyst"},
+							{"Leech Alpha Kills", "Leech Alpha"}, {"Leech Swarm Kills", "Leech Swarm"}};
+					double cur = 0;
+					for (String[] p : parts) cur += c.m(p[0]) / c.r(p[1]) + c.m(p[0] + " (Lootshare)") / c.r(p[1]) / 5.0;
+					return cur * c.mf("Magic Find") + c.ml("Bacte Kills") / c.r("Bacte (Legacy)") + c.ml("Blobbercyst Kills") / c.r("Blobbercyst (Legacy)");
+				});
 
-		// --- shown, tracking comes in the next versions ---
-		later("ARCHFIEND", "Archfiend", 0xB80036, "Rolling Archfiend Dice", rates("Archfiend", 6_666, "High Class", 666));
-		later("BINGO_BLUE", "Bingo Blue", 0x002FA7, "Bingo Shop", rates("Bingo Points", 500));
-		later("BRASS", "Brass", 0xB87333, "Garden Visitors", rates("Uncommon", 100_000, "Rare", 50_000, "Legendary", 25_000, "Mythic", 5_000, "Special", 500));
-		later("CARMINE", "Carmine", 0x960018, "Lava Sea Creatures", rates("Common", 10_000_000, "Uncommon", 5_000_000, "Rare", 2_500_000, "Epic", 500_000, "Legendary", 50_000, "Mythic", 25_000));
-		later("CELADON", "Celadon", 0xACE1AF, "Bacte, Blobbercysts and Leech Supreme", rates("Blobbercyst", 10_000, "Bacte", 1_000, "Leech Alpha", 5_000, "Leech Swarm", 25_000, "Leech Supreme", 2_500));
-		later("CHOCOLATE", "Chocolate", 0x7B3F00, "Chocolate Shop", rates());
-		later("CYCLAMEN", "Cyclamen", 0xF56FA1, "Mobs in the Crimson Isle", rates("T1", 5_000_000, "T2", 1_250_000, "T3", 125_000));
-		later("DARK_PURPLE", "Dark Purple", 0x301934, "Dark Auction", rates("Dark Auction", 400));
-		later("DUNG", "Dung", 0x4F2A2A, "Pests", rates("Pest", 250_000, "Elusive", 50_000));
-		later("EMERALD", "Emerald", 0x50C878, "Critter Safari critters", rates("Common", 500_000, "Uncommon", 250_000, "Rare", 100_000, "Epic", 50_000, "Legendary", 25_000, "Sparkling", 100));
-		later("FOSSIL", "Fossil", 0x866F12, "Fossil Excavator", rates("Excavator", 250_000));
-		later("FROSTBITTEN", "Frostbitten", 0x09D8EB, "Frozen Corpses", rates("Lapis", 250_000, "Umber", 25_000, "Tungsten", 25_000, "Vanguard", 10_000));
-		later("HOLLY", "Holly", 0x3C6746, "Red Gifts", rates("Red Gift", 8_000));
-		later("ICEBERG", "Iceberg", 0x71A6D2, "Winter Sea Creatures", rates("Common", 2_500_000, "Uncommon", 1_000_000, "Rare", 500_000, "Epic", 100_000, "Legendary", 25_000, "Mythic", 10_000));
-		later("JADE", "Jade", 0x00A86B, "Crystal Nucleus Bundle", rates("Nucleus", 100_000));
-		later("MANGO", "Mango", 0xFDBE02, "Tree gifts", rates("Fig", 1_000_000, "Mangrove", 500_000, "Helix", 100_000));
-		later("MIDNIGHT", "Midnight", 0x50216C, "Spooky Mobs and Spooky Sea Creatures", rates("Common", 1_000_000, "Epic", 100_000, "Legendary", 50_000, "Mythic", 10_000, "Spooky", 100_000, "Bat", 10_000, "Horseman", 10_000));
-		later("MOCHA", "Mocha", 0x967969, "Brewing potions", rates("T1", 100_000_000, "T4", 1_000_000, "T8", 100_000));
-		later("NADESHIKO", "Nadeshiko", 0xF6ADC6, "Superpairs Experiment", rates("Supreme", 30_000, "Transcendent", 20_000, "Metaphysical", 10_000));
-		later("NYANZA", "Nyanza", 0xE9FFDB, "Mining commissions", rates("Commission", 100_000));
-		later("PEARLESCENT", "Pearlescent", 0x115555, "Mobs in the End", rates("T1", 5_000_000, "T2", 2_500_000, "T3", 50_000, "Superior", 12_500));
-		later("PELT", "Pelt", 0x50414C, "Trapper animals", rates("Trackable", 50_000, "Untrackable", 25_000, "Undetected", 10_000, "Endangered", 5_000, "Elusive", 2_500));
-		later("PERIWINKLE", "Periwinkle", 0xCCCCFF, "Runic mobs", rates("T1", 400_000, "T2", 200_000, "T3", 100_000, "T4", 50_000, "T5", 25_000));
-		later("PURE_BLACK", "Pure Black", 0x111111, "Bits Shop", rates("Bits", 250_000));
+		// --- mining, foraging, fishing, farming ---
+		add("JADE", "Jade", 0x00A86B, "Crystal Nucleus Bundle", "Looks at jade crystals placed in the Hypixel API",
+				rates("Nucleus", 100_000, "Nucleus (Legacy)", 500_000),
+				List.of(in("Nucleus Runs Completed"), inL("Nucleus Runs Completed"), plain("Mole Pet Level"), plain("High Roller Perk (1 = yes)"),
+						plain("Miner's Blessing HOTM Perk (1 = yes)"), plain("Bigger Box Level"), plain("Echo of Box Level"), plain("Echo of Echo Level"), plain("Metered Dyes")),
+				(api, v) -> {
+					v.put("Nucleus Runs Completed", api.num("mining_core", "crystals", "jade_crystal", "total_placed"));
+					v.put("High Roller Perk (1 = yes)", api.num("perks", "high_roller") >= 1 ? 1d : 0d);
+					v.put("Bigger Box Level", (double) attributeLevel(false, (int) api.num("attributes", "stacks", "bigger_box")));
+					v.put("Echo of Box Level", (double) attributeLevel(false, (int) api.num("attributes", "stacks", "echo_of_boxes")));
+					v.put("Echo of Echo Level", (double) attributeLevel(true, (int) api.num("attributes", "stacks", "echo_of_echoes")));
+				},
+				c -> {
+					double extra = c.f("Mole Pet Level") / 100.0 + (c.f("High Roller Perk (1 = yes)") > 0 ? 1 : 0)
+							+ (c.f("Miner's Blessing HOTM Perk (1 = yes)") > 0 ? 1 : 0)
+							+ (c.f("Bigger Box Level") / 20.0) * (1.0 + (c.f("Echo of Box Level") / 50.0) * (1.0 + c.f("Echo of Echo Level") / 20.0));
+					return c.m("Nucleus Runs Completed") * (17.0 + extra) / c.r("Nucleus")
+							+ c.ml("Nucleus Runs Completed") * (17.0 + extra) / c.r("Nucleus (Legacy)") + c.f("Metered Dyes");
+				});
+		add("FROSTBITTEN", "Frostbitten", 0x09D8EB, "Frozen Corpses", "Uses frozen corpses looted in the Hypixel API",
+				rates("Lapis", 250_000, "Umber", 25_000, "Tungsten", 25_000, "Umber/Tungsten", 25_000, "Vanguard", 10_000,
+						"Umber (Legacy)", 100_000, "Tungsten (Legacy)", 100_000, "Umber/Tungsten (Legacy)", 100_000),
+				List.of(in("Lapis Corpses Looted"), in("Umber/Tungsten Corpses Looted"), inL("Umber/Tungsten Corpses Looted"), in("Vanguard Corpses Looted"),
+						plain("Gifts from the Departed Perk"), plain("Frozen Corpse Milestone"), plain("Metered Dyes")),
+				(api, v) -> {
+					v.put("Lapis Corpses Looted", api.num("glacite_player_data", "corpses_looted", "lapis"));
+					v.put("Umber/Tungsten Corpses Looted", api.num("glacite_player_data", "corpses_looted", "umber")
+							+ api.num("glacite_player_data", "corpses_looted", "tungsten"));
+					v.put("Vanguard Corpses Looted", api.num("glacite_player_data", "corpses_looted", "vanguard"));
+				},
+				c -> {
+					double extra = c.f("Gifts from the Departed Perk") / 500.0 + (c.f("Frozen Corpse Milestone") >= 3 ? 0.1 : 0) + (c.f("Frozen Corpse Milestone") >= 6 ? 0.1 : 0);
+					return c.ml("Umber/Tungsten Corpses Looted") * (5.5 + extra) / c.r("Umber/Tungsten (Legacy)")
+							+ c.m("Lapis Corpses Looted") * (4.5 + extra) / c.r("Lapis")
+							+ c.m("Umber/Tungsten Corpses Looted") * (5.5 + extra) / c.r("Umber/Tungsten")
+							+ c.m("Vanguard Corpses Looted") * (6.5 + extra) / c.r("Vanguard") + c.f("Metered Dyes");
+				});
+		add("FOSSIL", "Fossil", 0x866F12, "Fossil Excavator", "Uses the Prehistorian perk in the Hypixel API, other stats by hand",
+				rates("Excavator", 250_000, "Excavator (Legacy)", 500_000),
+				List.of(in("Suspicious Scrap Excavated"), inL("Suspicious Scrap Excavated"), plain("Prehistorian Perk Level"),
+						plain("Citrine in chisel (1 = yes)"), plain("Number of onyx in chisel")),
+				(api, v) -> v.put("Prehistorian Perk Level", api.num("perks", "prehistorian")),
+				c -> {
+					double rolls = c.f("Citrine in chisel (1 = yes)") > 0 ? 11.5 + c.f("Number of onyx in chisel") : 24.0 / 54.0 * (11.5 + c.f("Number of onyx in chisel"));
+					double perk = 1.0 + c.f("Prehistorian Perk Level") / 100.0;
+					return c.m("Suspicious Scrap Excavated") * rolls / c.r("Excavator") * perk + c.ml("Suspicious Scrap Excavated") * rolls / c.r("Excavator (Legacy)") * perk;
+				});
+		add("NYANZA", "Nyanza", 0xE9FFDB, "Mining commissions", "Commissions completed are not in the API - type them in",
+				rates("Commission", 100_000, "Commission (Legacy)", 250_000),
+				List.of(in("Mining Commissions Completed"), inL("Mining Commissions Completed")), (_, _) -> { },
+				c -> c.m("Mining Commissions Completed") / c.r("Commission") + c.ml("Mining Commissions Completed") / c.r("Commission (Legacy)"));
+		add("MANGO", "Mango", 0xFDBE02, "Tree gifts", "Uses tree gifts in the Hypixel API",
+				rates("Fig", 1_000_000, "Mangrove", 500_000, "Helix", 100_000, "Log (Legacy)", 10_000_000),
+				List.of(in("Fig Tree Gifts"), in("Mangrove Tree Gifts"), in("Helix Tree Gifts"), inL("Logs Broken")),
+				(api, v) -> {
+					v.put("Fig Tree Gifts", api.num("foraging", "tree_gifts", "FIG"));
+					v.put("Mangrove Tree Gifts", api.num("foraging", "tree_gifts", "MANGROVE"));
+					v.put("Helix Tree Gifts", api.num("foraging", "tree_gifts", "HELIX"));
+				},
+				c -> c.m("Fig Tree Gifts") / c.r("Fig") + c.m("Mangrove Tree Gifts") / c.r("Mangrove") + c.m("Helix Tree Gifts") / c.r("Helix")
+						+ c.ml("Logs Broken") / c.r("Log (Legacy)"));
+		add("TREASURE", "Treasure", 0xFCD12A, "Fishing treasure", "Uses treasure data in the Hypixel API",
+				rates("Good", 1_000_000, "Great", 100_000, "Outstanding", 10_000),
+				List.of(in("Good Treasure Catches"), in("Great Treasure Catches"), in("Outstanding Treasure Catches")),
+				(api, v) -> {
+					v.put("Good Treasure Catches", api.num("player_stats", "items_fished", "treasure"));
+					v.put("Great Treasure Catches", api.num("player_stats", "items_fished", "large_treasure"));
+					v.put("Outstanding Treasure Catches", api.num("player_stats", "items_fished", "outstanding"));
+				},
+				c -> c.m("Good Treasure Catches") / c.r("Good") + c.m("Great Treasure Catches") / c.r("Great") + c.m("Outstanding Treasure Catches") / c.r("Outstanding"));
+		add("WILD_STRAWBERRY", "Wild Strawberry", 0xFF43A4, "Harvesting crops", "Crop blocks broken are not in the API; Vincent visits from the visitor logbook",
+				rates("Crop", 150_000_000, "Vincent", 2_500),
+				List.of(in("Crop Blocks Broken"), in("Vincent Visitor Visits"), num("Overbloom")), (_, _) -> { },
+				c -> c.m("Crop Blocks Broken") / c.r("Crop") * c.mf("Overbloom") + c.m("Vincent Visitor Visits") / c.r("Vincent"));
+		add("BRASS", "Brass", 0xB87333, "Garden Visitors", "Visitor visits come from the visitor logbook - type them in",
+				rates("Uncommon", 100_000, "Rare", 50_000, "Legendary", 25_000, "Mythic", 5_000, "Special", 500),
+				List.of(in("Uncommon Visitor Visits"), in("Rare Visitor Visits"), in("Legendary Visitor Visits"), in("Mythic Visitor Visits"), in("Special Visitor Visits")),
+				(_, _) -> { },
+				c -> c.m("Uncommon Visitor Visits") / c.r("Uncommon") + c.m("Rare Visitor Visits") / c.r("Rare") + c.m("Legendary Visitor Visits") / c.r("Legendary")
+						+ c.m("Mythic Visitor Visits") / c.r("Mythic") + c.m("Special Visitor Visits") / c.r("Special"));
+		add("NADESHIKO", "Nadeshiko", 0xF6ADC6, "Superpairs Experiment", "Uses experimentation data in the Hypixel API",
+				rates("Supreme", 30_000, "Transcendent", 20_000, "Metaphysical", 10_000, "Supreme (Legacy)", 75_000, "Transcendent (Legacy)", 50_000, "Metaphysical (Legacy)", 25_000),
+				List.of(in("Supreme Superpairs Experiments"), in("Transcendent Superpairs Experiments"), in("Metaphysical Superpairs Experiments"),
+						inL("Supreme Superpairs Experiments"), inL("Transcendent Superpairs Experiments"), inL("Metaphysical Superpairs Experiments"), plain("Metered Dyes")),
+				(api, v) -> {
+					v.put("Supreme Superpairs Experiments", api.num("experimentation", "pairings", "claims_3"));
+					v.put("Transcendent Superpairs Experiments", api.num("experimentation", "pairings", "claims_4"));
+					v.put("Metaphysical Superpairs Experiments", api.num("experimentation", "pairings", "claims_5"));
+				},
+				c -> c.m("Supreme Superpairs Experiments") / c.r("Supreme") + c.m("Transcendent Superpairs Experiments") / c.r("Transcendent")
+						+ c.m("Metaphysical Superpairs Experiments") / c.r("Metaphysical") + c.ml("Supreme Superpairs Experiments") / c.r("Supreme (Legacy)")
+						+ c.ml("Transcendent Superpairs Experiments") / c.r("Transcendent (Legacy)") + c.ml("Metaphysical Superpairs Experiments") / c.r("Metaphysical (Legacy)")
+						+ c.f("Metered Dyes"));
+		List<Field> mocha = new ArrayList<>();
+		for (int t = 1; t <= 8; t++) mocha.add(in("T" + t + " Potions Brewed"));
+		add("MOCHA", "Mocha", 0x967969, "Brewing potions", "No statistics in the API - type them in",
+				rates("T1", 100_000_000, "T2", 5_000_000, "T3", 2_500_000, "T4", 1_000_000, "T5", 750_000, "T6", 500_000, "T7", 250_000, "T8", 100_000),
+				mocha, (_, _) -> { },
+				c -> {
+					double sum = 0;
+					for (int t = 1; t <= 8; t++) sum += c.m("T" + t + " Potions Brewed") / c.r("T" + t);
+					return sum;
+				});
+		List<Field> runic = new ArrayList<>();
+		for (int t = 1; t <= 5; t++) runic.add(in("T" + t + " Runic Kills"));
+		runic.addAll(List.of(num("Magic Find"), inL("Runic Kills"), numL("Magic Find"), new Field("Looting", true, false, true)));
+		add("PERIWINKLE", "Periwinkle", 0xCCCCFF, "Runic mobs", "Can't be estimated reliably from the API - type them in",
+				rates("T1", 400_000, "T2", 200_000, "T3", 100_000, "T4", 50_000, "T5", 25_000,
+						"T1 (Legacy)", 500_000, "T2 (Legacy)", 400_000, "T3 (Legacy)", 300_000, "T4 (Legacy)", 200_000, "T5 (Legacy)", 100_000),
+				runic, (_, _) -> { },
+				c -> {
+					double cur = 0;
+					for (int t = 1; t <= 5; t++) cur += c.m("T" + t + " Runic Kills") / c.r("T" + t);
+					return cur * c.mf("Magic Find") + c.ml("Runic Kills") / c.r("T1 (Legacy)") * c.mf("Magic Find (Legacy)") * (1 + c.f("Looting (Legacy)") * 0.15);
+				});
+
+		// --- by hand / bought ---
+		add("ARCHFIEND", "Archfiend", 0xB80036, "Rolling Archfiend Dice", "No statistics in the API - type them in", rates("Archfiend", 6_666, "High Class", 666),
+				List.of(in("Archfiend Dice Rolls"), in("High Class Archfiend Dice Rolls")), (_, _) -> { },
+				c -> c.m("Archfiend Dice Rolls") / c.r("Archfiend") + c.m("High Class Archfiend Dice Rolls") / c.r("High Class"));
+		add("HOLLY", "Holly", 0x3C6746, "Red Gifts", "No statistics in the API - type them in", rates("Red Gift", 8_000),
+				List.of(in("Red Gifts given/opened")), (_, _) -> { }, c -> c.m("Red Gifts given/opened") / c.r("Red Gift"));
+		add("DARK_PURPLE", "Dark Purple", 0x301934, "Dark Auction", "No statistics in the API - type them in", rates("Dark Auction", 400),
+				List.of(in("Dark Auction Items Seen")), (_, _) -> { }, c -> c.m("Dark Auction Items Seen") / c.r("Dark Auction"));
+		add("BINGO_BLUE", "Bingo Blue", 0x002FA7, "Bingo Shop (500 Bingo Points)", "Type in your Bingo Points", rates("Bingo Points", 500),
+				List.of(plain("Bingo Points")), (_, _) -> { }, c -> c.f("Bingo Points") / c.r("Bingo Points"));
+		add("CHOCOLATE", "Chocolate", 0x7B3F00, "Chocolate Shop (40B chocolate)", "Uses event data in the Hypixel API", rates(),
+				List.of(plain("Chocolate")), (api, v) -> v.put("Chocolate", api.num("events", "easter", "chocolate")),
+				c -> c.f("Chocolate") / 40_000_000_000.0);
+		add("PURE_BLACK", "Pure Black", 0x111111, "Bits Shop (250k Bits)", "Grab reads your Bits from the scoreboard", rates("Bits", 250_000),
+				List.of(plain("Bits")), (_, v) -> v.put("Bits", (double) de.hysky.skyblocker.utils.Utils.getBits()), c -> c.f("Bits") / c.r("Bits"));
+		add("PURE_WHITE", "Pure White", 0xFFFFFF, "Bits Shop (250k Bits)", "Grab reads your Bits from the scoreboard", rates("Bits", 250_000),
+				List.of(plain("Bits")), (_, v) -> v.put("Bits", (double) de.hysky.skyblocker.utils.Utils.getBits()), c -> c.f("Bits") / c.r("Bits"));
 		later("PURE_BLUE", "Pure Blue", 0x0013FF, "Raffle of the Century", rates());
-		later("PURE_WHITE", "Pure White", 0xFFFFFF, "Bits Shop", rates("Bits", 250_000));
 		later("PURE_YELLOW", "Pure Yellow", 0xFFF700, "Raffle of the Century", rates());
-		later("TENTACLE", "Tentacle", 0x324D6C, "Kuudra loot chests", rates("Basic", 50_000, "Hot", 40_000, "Burning", 30_000, "Fiery", 20_000, "Infernal", 10_000));
-		later("TREASURE", "Treasure", 0xFCD12A, "Fishing treasure", rates("Good", 1_000_000, "Great", 100_000, "Outstanding", 10_000));
-		later("WILD_STRAWBERRY", "Wild Strawberry", 0xFF43A4, "Harvesting crops", rates("Crop", 150_000_000, "Vincent", 2_500));
 		DYES.sort((a, b) -> a.name().compareTo(b.name()));
 	}
 

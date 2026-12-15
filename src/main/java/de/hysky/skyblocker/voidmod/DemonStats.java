@@ -36,6 +36,7 @@ public final class DemonStats {
 
 	/** The values you can put on the card: {key, label}. */
 	public static final String[][] OPTIONS = {
+			{"networth", "Networth"},
 			{"mythos", "Mythological kills"},
 			{"slayer", "Slayer XP"},
 			{"catacombs", "Catacombs"},
@@ -138,6 +139,22 @@ public final class DemonStats {
 		}
 	}
 
+	/** Networth worked out in game (see DemonDyeLive), kept per account next to the worker data. */
+	public static void setNetworth(double value) {
+		load();
+		JsonObject n = cache.has("networth") && cache.get("networth").isJsonObject() ? cache.getAsJsonObject("networth") : new JsonObject();
+		n.addProperty(uuid(), value);
+		cache.add("networth", n);
+		save();
+	}
+
+	private static double networth() {
+		load();
+		if (!cache.has("networth") || !cache.get("networth").isJsonObject()) return -1;
+		JsonObject n = cache.getAsJsonObject("networth");
+		return n.has(uuid()) ? n.get(uuid()).getAsDouble() : -1;
+	}
+
 	/** The last data for the account you are logged in with, or null. */
 	public static JsonObject data() {
 		load();
@@ -164,8 +181,13 @@ public final class DemonStats {
 
 	/** Works out one line of the card from the data (null if the data has no such value). */
 	public static Stat stat(JsonObject d, String key) {
-		if (d == null || key.equals("none")) return null;
+		if (key.equals("none")) return null;
+		if (d == null && !key.equals("networth")) return null;
 		switch (key) {
+			case "networth" -> {
+				double nw = networth();
+				return nw < 0 ? new Stat("Networth", "join SkyBlock once", -1, false) : new Stat("Networth", DemonValuePanel.coins(nw), -1, true);
+			}
 			case "mythos" -> {
 				return new Stat("Mythological kills", number(num(d, "mythosKills")), -1, false);
 			}
@@ -239,6 +261,13 @@ public final class DemonStats {
 		List<String> rows = VoidSettings.get().statsRows;
 		if (rows.equals(List.of("mythos", "slayer", "catacombs", "class", "bank"))) {
 			rows.set(4, "bank_total");
+			VoidSettings.save();
+		}
+		// Demon 74: networth on top once (the card has room for 6 lines now)
+		if (!VoidSettings.get().statsNetworth74) {
+			VoidSettings.get().statsNetworth74 = true;
+			if (!rows.contains("networth")) rows.add(0, "networth");
+			while (rows.size() > 6) rows.removeLast();
 			VoidSettings.save();
 		}
 		JsonObject d = data();
