@@ -43,9 +43,8 @@ import de.hysky.skyblocker.utils.scheduler.Scheduler;
 
 public class SkyblockerCreditsScreen extends Screen {
 	private static final Logger LOGGER = LogUtils.getLogger();
-	private static final Component TITLE = Component.literal("Skyblocker Credits");
+	private static final Component TITLE = Component.literal("Demon Credits");
 	private static final Identifier CREDITS_FILE = SkyblockerMod.id("credits.json");
-	private static final Identifier LOGO = SkyblockerMod.id("logo.png");
 	private static final Identifier VIGNETTE = Identifier.withDefaultNamespace("textures/misc/credits_vignette.png");
 	private static final Music SKYBLOCKER_CREDITS_MUSIC = new Music(SoundEvents.MUSIC_DISC_CREATOR, 0, 0, true);
 	private static final Component SECTION_HEADING = Component.literal("================").withStyle(ChatFormatting.WHITE);
@@ -131,6 +130,39 @@ public class SkyblockerCreditsScreen extends Screen {
 			List<String> contributors = SkyblockerMod.SKYBLOCKER_MOD.getMetadata().getContributors().stream()
 					.map(Person::getName)
 					.toList();
+
+			// Demon: Demon's own credits first, then everything from Skyblocker
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addCreditsLine(Component.literal("Demon").withStyle(ChatFormatting.LIGHT_PURPLE), true, true);
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addEmptyLine();
+			this.addEmptyLine();
+			this.addCreditsLine(Component.literal("Made by Grundsteuer").withStyle(ChatFormatting.WHITE), true, true);
+			this.addEmptyLine();
+			this.addCreditsLine(Component.literal("A fork of Skyblocker - every Skyblocker feature").withStyle(ChatFormatting.GRAY), true, true);
+			this.addCreditsLine(Component.literal("and the base of this mod are the work of").withStyle(ChatFormatting.GRAY), true, true);
+			this.addCreditsLine(Component.literal("the Skyblocker team, listed below.").withStyle(ChatFormatting.GRAY), true, true);
+			this.addEmptyLine();
+			this.addEmptyLine();
+			this.addCreditsLine(Component.literal("Thanks to").withStyle(ChatFormatting.YELLOW), true, true);
+			this.addEmptyLine();
+			String[][] thanks = {
+					{"DyeAddons by Anlg", "dye data and formulas (Apache-2.0)"},
+					{"SBO by SkyblockOverhaul", "idea: Tracking from /stats (Apache-2.0)"},
+					{"SkyHanni", "idea for the RNG Meter"},
+					{"SkyHelper-Networth", "where Hypixel keeps wardrobe and toolkits"}};
+			for (String[] t : thanks) {
+				this.addCreditsLine(Component.literal(t[0]).withStyle(ChatFormatting.WHITE), true, true);
+				this.addCreditsLine(Component.literal(t[1]).withStyle(ChatFormatting.GRAY), true, true);
+				this.addEmptyLine();
+			}
+			this.addEmptyLine();
+			this.addEmptyLine();
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addCreditsLine(Component.literal("Skyblocker").withStyle(ChatFormatting.GOLD), true, true);
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addEmptyLine();
+			this.addEmptyLine();
 
 			this.addCreditsLine(SECTION_HEADING, true, false);
 			this.addCreditsLine(Component.literal("Authors").withStyle(ChatFormatting.YELLOW), true, true);
@@ -294,9 +326,21 @@ public class SkyblockerCreditsScreen extends Screen {
 		graphics.blit(RenderPipelines.VIGNETTE, VIGNETTE, 0, 0, 0f, 0f, this.width, this.height, this.width, this.height);
 	}
 
+	/**
+	 * Demon: the Demon logo, pixel-perfect. It comes in 64, 128, 192 and 256 pixels and the one that matches your GUI
+	 * scale is used, so one logo pixel is exactly one screen pixel (no blur, no jagged edges). "Demon" under it.
+	 */
 	private void extractLogo(GuiGraphicsExtractor graphics, int width, int heightOffset) {
-		int logoX = width / 2 - 128;
-		graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, logoX, heightOffset, 0f, 0f, 256, 64, 256, 64, CommonColors.WHITE);
+		int k = Math.max(1, Math.min(4, this.minecraft.getWindow().getGuiScale()));
+		int px = 64 * k;
+		Identifier logo = SkyblockerMod.id("textures/gui/demon/logo_" + px + ".png");
+		graphics.blit(RenderPipelines.GUI_TEXTURED, logo, width / 2 - 32, heightOffset, 0f, 0f, 64, 64, px, px, px, px, CommonColors.WHITE);
+		Component name = Component.literal("Demon").withStyle(ChatFormatting.BOLD);
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(width / 2f, heightOffset + 70);
+		graphics.pose().scale(2f, 2f);
+		graphics.centeredText(this.font, name, 0, 0, 0xFFB68CFF);
+		graphics.pose().popMatrix();
 	}
 
 	@Override
