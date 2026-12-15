@@ -10,7 +10,6 @@ import java.util.regex.Pattern;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
@@ -28,7 +27,8 @@ import de.hysky.skyblocker.utils.Utils;
 /**
  * Demon: keeps the dyes up to date while you play (based on DyeAddons by Anlg, Apache-2.0):
  * <ul>
- * <li>every 10 minutes in SkyBlock your stats come from the worker and every dye's progress is worked out again;</li>
+ * <li>your stats come from the worker only when you ask (Grab from API) or once per game start for the title card -
+ *     Hypixel's API policy forbids polling player data to follow stats live;</li>
  * <li>a profile you open in SkyBlock Profile Viewer / BetterPV is read too (they share it with other mods);</li>
  * <li>your dye drops in chat count as "dropped", other players' drops play a sound;</li>
  * <li>Vincent's "Dye Guide" fills how many of each dye you have, his "Dyes" menu the year's rotation;</li>
@@ -42,9 +42,6 @@ public final class DemonDyeLive {
 	private static final Pattern ARCHFIEND = Pattern.compile("^(?:JACKPOT!|WOMP WOMP!) You just (DELETED|DOUBLED) (?:a|an) ([A-Za-z ]+ Dye)!$");
 	private static final Pattern ROTATION = Pattern.compile("This dye is\\s*(\\d+)x as common during SkyBlock Year\\s*(\\d+)");
 	private static final Pattern DROPPED = Pattern.compile("You've (?:dropped|bought):\\s*(\\d+)");
-	private static final long EVERY = 10 * 60_000L;
-
-	private static long lastUpdate;
 	/** 1 normal, 0 next dye deleted, 2 next dye doubled (Archfiend helmet). */
 	private static int archfiend = 1;
 
@@ -54,13 +51,6 @@ public final class DemonDyeLive {
 	public static void init() {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay && Utils.isOnSkyblock()) chat(ChatFormatting.stripFormatting(message.getString()).trim());
-		});
-		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			if (client.player == null || !Utils.isOnSkyblock()) return;
-			long now = System.currentTimeMillis();
-			if (now - lastUpdate < EVERY || !VoidSettings.get().dyesAuto) return;
-			lastUpdate = now;
-			DemonDyes.grab(DemonDyeLive::fromProfile, _ -> { });
 		});
 		ScreenEvents.AFTER_INIT.register((_, screen, _, _) -> {
 			if (!(screen instanceof AbstractContainerScreen<?> container) || !Utils.isOnSkyblock()) return;

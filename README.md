@@ -41,3 +41,15 @@ Changes made for Demon are marked in the source (`voidmod` package and comments 
 ## Third-party notices
 
 - **Dyes** (`voidmod/DemonDyes*.java`): drop rates, stat lists and progress formulas from [DyeAddons](https://github.com/AlexanderMartens/DyeAddons) by Anlg, licensed under the Apache License 2.0 (`licenses/DyeAddons-Apache-2.0.txt`). Rewritten in Java and changed for Demon (own UI, own data source, no party commands).
+
+## Hypixel API use
+
+Demon is a **personal, non-monetized** mod used only by Grundsteuer and a few friends.
+
+- A personal Hypixel API key is kept as an encrypted secret in a private Cloudflare Worker. It is **never** in the mod, this repository or any download.
+- The worker only answers for a fixed list of the friends' own Minecraft accounts and only reads their own SkyBlock profile (`/v2/skyblock/profiles`).
+- Answers are cached for one hour; the mod asks at most once per hour (title screen stats) or when you press *Grab from API*.
+- No polling, no live/session tracking through the API, no data about other players, no public proxy.
+- Everything in game only reads chat, menus and the HUD; nothing clicks, sends messages or gives an unfair advantage.
+
+Demon is **not affiliated with or endorsed by Hypixel**.

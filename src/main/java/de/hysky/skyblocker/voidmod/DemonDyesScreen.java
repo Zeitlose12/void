@@ -181,7 +181,6 @@ public class DemonDyesScreen extends Screen {
 		g.text(this.ui, Component.literal(head), 12, y + 4, Glass.TEXT_DIM, true);
 		VoidSettings.Data vs = VoidSettings.get();
 		int cx = 12;
-		cx = chip(g, mx, my, cx, y + 20, "Auto update (10 min)", vs.dyesAuto, () -> vs.dyesAuto = !vs.dyesAuto) + 6;
 		cx = chip(g, mx, my, cx, y + 20, "Sound for others' dyes", vs.dyesSound, () -> vs.dyesSound = !vs.dyesSound) + 6;
 		chip(g, mx, my, cx, y + 20, "Odds in chat", vs.dyesOdds, () -> vs.dyesOdds = !vs.dyesOdds);
 		String sortLabel = sortByProgress ? "Sort: progress" : "Sort: A-Z";
@@ -340,17 +339,7 @@ public class DemonDyesScreen extends Screen {
 			s.dropped++;
 			DemonDyes.save();
 		});
-		boolean tracking = DemonDyes.tracked() == d;
-		int tw = 86;
-		canvas.button(g, this.ui, mx, my, cw - 12 - tw, by, tw, 16, tracking ? "Stop tracking" : "Track (ETA)", tracking, () -> {
-			if (DemonDyes.tracked() == d) DemonDyes.stopTracking();
-			else DemonDyes.track(d);
-		});
-		if (tracking) {
-			String eta = String.format(Locale.ROOT, "+%.2f %%/h · next dye in %s", DemonDyes.perHour() * 100, DemonDyes.eta());
-			g.text(this.ui, Component.literal(eta), cw - 12 - this.ui.width(eta), by - 12, 0xFF8A8F9C, false);
-		}
-		if (!status.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, status, 160)), cw - 18 - tw - Math.min(160, this.ui.width(status)), by + 4, statusColor, false);
+		if (!status.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, status, 200)), cw - 12 - Math.min(200, this.ui.width(status)), by + 4, statusColor, false);
 	}
 
 	/** Calculator: how long one dye takes on average with your speed and buffs (DyeAddons' formulas, simpler inputs). */

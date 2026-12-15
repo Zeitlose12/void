@@ -23,12 +23,13 @@ import de.hysky.skyblocker.utils.Http;
 /**
  * Demon: your SkyBlock stats for the title screen card. They come from Grundsteuer's own Cloudflare worker, which holds
  * the Hypixel API key - the key is never in this mod. The worker only answers for the accounts on its list and caches
- * for 10 minutes; Demon asks it at most every 10 minutes and keeps the last answer on disk (also for offline starts).
+ * for an hour; Demon asks it at most once an hour and keeps the last answer on disk (also for offline starts).
  */
 public final class DemonStats {
 	private static final String WORKER = "https://demon-stats.grundsteuer.workers.dev/stats?uuid=";
 	private static final Path FILE = SkyblockerMod.CONFIG_DIR.resolve("demon_stats.json");
-	private static final long EVERY = 10 * 60_000L;
+	/** Hypixel asks for caching: the card asks the worker at most once an hour. */
+	private static final long EVERY = 60 * 60_000L;
 	private static final long RETRY = 3 * 60_000L;
 
 	/** One line of the card: label, value, optional level progress 0..1 (-1 = none). */
@@ -99,7 +100,7 @@ public final class DemonStats {
 		}
 	}
 
-	/** Asks the worker in the background if the data is older than 10 minutes (never blocks the game). */
+	/** Asks the worker in the background if the data is older than an hour (never blocks the game). */
 	public static void refresh(boolean force) {
 		load();
 		long now = System.currentTimeMillis();

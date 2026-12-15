@@ -94,8 +94,6 @@ public final class VoidSettings {
 		public java.util.List<String> statsRows = new java.util.ArrayList<>(java.util.List.of("mythos", "slayer", "catacombs", "class", "bank_total"));
 		/** Size of the stats card on the title screen (1.0 = 100 %). */
 		public float statsScale = 1.5f;
-		/** Dyes: refresh your stats from the worker every 10 minutes in SkyBlock. */
-		public boolean dyesAuto = true;
 		/** Dyes: a short sound when another player finds a dye. */
 		public boolean dyesSound = true;
 		/** Dyes: after your drop, a chat line with your progress at the drop. */

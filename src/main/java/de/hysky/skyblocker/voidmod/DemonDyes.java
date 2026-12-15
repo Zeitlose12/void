@@ -130,43 +130,6 @@ public final class DemonDyes {
 		return new Api(profile);
 	}
 
-	// ---- session tracker (progress per hour, time to the next dye) ----------------------------------------
-
-	private static @org.jspecify.annotations.Nullable String trackId;
-	private static double trackStart;
-	private static long trackSince;
-
-	public static void track(Dye d) {
-		trackId = d.id();
-		trackStart = saved(d).progress;
-		trackSince = System.currentTimeMillis();
-	}
-
-	public static void stopTracking() {
-		trackId = null;
-	}
-
-	public static @org.jspecify.annotations.Nullable Dye tracked() {
-		if (trackId == null) return null;
-		for (Dye d : all()) if (d.id().equals(trackId)) return d;
-		return null;
-	}
-
-	/** Progress per hour since you started tracking (0 while nothing changed yet). */
-	public static double perHour() {
-		Dye d = tracked();
-		if (d == null) return 0;
-		double hours = (System.currentTimeMillis() - trackSince) / 3_600_000.0;
-		return hours < 1e-6 ? 0 : (saved(d).progress - trackStart) / hours;
-	}
-
-	/** "2h 10m" until one more dye on average at this speed, or "—". */
-	public static String eta() {
-		double ph = perHour();
-		if (ph <= 0) return "—";
-		return duration(1.0 / ph);
-	}
-
 	public static String duration(double hours) {
 		if (!Double.isFinite(hours) || hours <= 0) return "—";
 		long min = Math.round(hours * 60);
