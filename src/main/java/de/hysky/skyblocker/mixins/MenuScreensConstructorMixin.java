@@ -50,7 +50,8 @@ public interface MenuScreensConstructorMixin<T extends AbstractContainerMenu> {
 		switch (screenHandler) {
 			// Better party finder
 			case ChestMenu _ when SkyblockerConfigManager.get().dungeons.fancyPartyFinder && nameLowercase.startsWith("select tier") -> PartyFinderScreen.isInKuudraPartyFinder = true;
-			case ChestMenu _ when SkyblockerConfigManager.get().dungeons.fancyPartyFinder && nameLowercase.startsWith("catacombs") -> PartyFinderScreen.isInKuudraPartyFinder = false;
+			// Demon: "Catacombs Misc. ➜ Kismet Feather" is a Bazaar page, not the party finder - let it reach the Bazaar case below
+			case ChestMenu _ when SkyblockerConfigManager.get().dungeons.fancyPartyFinder && nameLowercase.startsWith("catacombs") && !nameLowercase.contains("\u279c") -> PartyFinderScreen.isInKuudraPartyFinder = false;
 
 			case ChestMenu containerScreenHandler when SkyblockerConfigManager.get().dungeons.fancyPartyFinder && PartyFinderScreen.possibleInventoryNames.contains(nameLowercase) -> {
 				if (client.gui.screen() != null) {
