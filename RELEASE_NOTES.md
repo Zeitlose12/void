@@ -38,5 +38,6 @@
 - **Demon 81:** networth reads the **wardrobe and equipment sets from their new place in the Hypixel API** ("loadout"), like SkyHelper; candy / carnival masks and the hunting and farming toolkits counted. Needs Demon Stats Worker v6.
 - **Demon 82:** performance: the networth is worked out in the background (no stutter when your stats load), the value panel re-prices less often.
 - **Demon 83:** 26.3 fix: mouse buttons by name instead of number (Minecraft 26.3 numbers them differently), so every Demon window takes clicks again and a left click in a Demon chest is never sent as a right click.
+- **Demon 84:** 26.3 fix: typing works again in every Demon text field (search in /demon, Search Features, RNG drops, Dyes, sign input) - Demon screens switch on 26.3's text input; Escape, Backspace, Enter and Tab by name instead of number.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

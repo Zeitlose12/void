@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 public class DemonSignScreen extends Screen {
 	private static final int W = 260;
 	private static final int H = 112;
-	private static final int GLFW_BACKSPACE = 259;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
 	private static final int MAX = 15;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
 	private final SignBlockEntity sign;
@@ -68,6 +68,7 @@ public class DemonSignScreen extends Screen {
 
 	@Override
 	protected void init() {
+		DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 	}
 
@@ -160,6 +161,7 @@ public class DemonSignScreen extends Screen {
 	/** Like Minecraft's sign editor: the sign is sent once, when the window goes away. */
 	@Override
 	public void removed() {
+		DemonTextInput.stop(this);
 		send();
 		super.removed();
 	}

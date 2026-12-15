@@ -25,9 +25,9 @@ import net.minecraft.world.item.Items;
  * Based on DyeAddons by Anlg (Apache-2.0) - see {@link DemonDyes}.
  */
 public class DemonDyesScreen extends Screen {
-	private static final int GLFW_ESCAPE = 256;
-	private static final int GLFW_BACKSPACE = 259;
-	private static final int GLFW_TAB = 258;
+	private static final int GLFW_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
+	private static final int GLFW_TAB = com.mojang.blaze3d.platform.InputConstants.KEY_TAB;
 	private static final int COLS = 5;
 	private static final int ROW = 18;
 
@@ -69,7 +69,14 @@ public class DemonDyesScreen extends Screen {
 	}
 
 	@Override
+	public void removed() {
+		DemonTextInput.stop(this);
+		super.removed();
+	}
+
+	@Override
 	protected void init() {
+		DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 	}
 

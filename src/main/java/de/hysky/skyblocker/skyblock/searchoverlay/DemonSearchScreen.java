@@ -28,7 +28,7 @@ public class DemonSearchScreen extends Screen {
 	private static final int W = 300;
 	private static final int H = 250;
 	private static final int ROW = 18;
-	private static final int GLFW_BACKSPACE = 259;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
 	private Font ui = Minecraft.getInstance().font;
 	private boolean allSelected;
@@ -38,7 +38,14 @@ public class DemonSearchScreen extends Screen {
 	}
 
 	@Override
+	public void removed() {
+		de.hysky.skyblocker.voidmod.DemonTextInput.stop(this);
+		super.removed();
+	}
+
+	@Override
 	protected void init() {
+		de.hysky.skyblocker.voidmod.DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 	}
 

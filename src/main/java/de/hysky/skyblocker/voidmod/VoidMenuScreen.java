@@ -57,8 +57,8 @@ public class VoidMenuScreen extends Screen {
 	private static final int SETTINGS = -1;
 	private static final int DISCORD = -2;
 	private static final int METER = -3;
-	private static final int GLFW_ESCAPE = 256;
-	private static final int GLFW_BACKSPACE = 259;
+	private static final int GLFW_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
 
 	private final @Nullable Screen parent;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
@@ -140,6 +140,7 @@ public class VoidMenuScreen extends Screen {
 
 	@Override
 	protected void init() {
+		DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 		ui = DemonFont.get(DemonFont.pixels(canvas));
 	}
@@ -1330,6 +1331,7 @@ public class VoidMenuScreen extends Screen {
 
 	@Override
 	public void removed() {
+		DemonTextInput.stop(this);
 		if (dirty) SkyblockerConfigManager.voidSave();
 		dirty = false;
 		VoidSettings.save();

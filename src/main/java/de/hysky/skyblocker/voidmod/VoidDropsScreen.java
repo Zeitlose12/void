@@ -34,8 +34,8 @@ public class VoidDropsScreen extends Screen {
 	private int pageX;
 	private int pageY;
 	private static final int ROW = 24;
-	private static final int GLFW_ESCAPE = 256;
-	private static final int GLFW_BACKSPACE = 259;
+	private static final int GLFW_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
 	/** Every item once, with the name you search for (for books: the enchantment). Built on first use. */
 	private static @Nullable List<Entry> index;
 	private final @Nullable Screen parent;
@@ -73,7 +73,14 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	@Override
+	public void removed() {
+		de.hysky.skyblocker.voidmod.DemonTextInput.stop(this);
+		super.removed();
+	}
+
+	@Override
 	protected void init() {
+		de.hysky.skyblocker.voidmod.DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 	}
 
@@ -909,7 +916,7 @@ public class VoidDropsScreen extends Screen {
 		if (nameBox) {
 			if (event.key() == GLFW_ESCAPE) nameBox = false;
 			else if (event.key() == GLFW_BACKSPACE && !nameText.isEmpty()) nameText = nameText.substring(0, nameText.length() - 1);
-			else if (event.key() == 257 || event.key() == 335) confirmName(VoidDrops.get());
+			else if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) confirmName(VoidDrops.get());
 			return true;
 		}
 		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null)) {
