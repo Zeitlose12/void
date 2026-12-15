@@ -26,6 +26,8 @@ import de.hysky.skyblocker.utils.Http;
  * game</b> - only your UUID, the public key and two signatures, which are worthless to anyone else after 5 minutes.
  */
 public final class DemonAuth {
+	private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
 	private DemonAuth() {}
 
 	/** Body for a worker request (called off the game thread), or null when the game has no Mojang key pair (offline account). */
@@ -55,6 +57,15 @@ public final class DemonAuth {
 	/** Asks the worker: signed when possible (works for everyone), else the plain request (only for UUIDs on the worker's list). */
 	public static String request(String url, String uuid) throws Exception {
 		String body = body(uuid);
-		return body != null ? Http.sendPostRequest(url, body, "application/json") : Http.sendGetRequest(url);
+		String answer = body != null ? Http.sendPostRequest(url, body, "application/json") : Http.sendGetRequest(url);
+		// the worker says how the Mojang check went: written to latest.log when it didn't pass
+		try {
+			com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(answer).getAsJsonObject();
+			String check = o.has("check") ? o.get("check").getAsString() : o.has("error") ? o.get("error").getAsString() : "ok";
+			if (!"ok".equals(check)) LOGGER.warn("[Demon] Stats worker sign-in check: {} (key pair: {})", check, body != null ? "yes" : "none");
+		} catch (RuntimeException _) {
+			// not JSON: nothing to log
+		}
+		return answer;
 	}
 }
