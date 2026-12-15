@@ -82,7 +82,12 @@ jobs:
           {
             echo "**Demon ${{ steps.clean.outputs.n }} · $C** for Minecraft 26.2 and 26.3 (pick the jar for your version) · a personal fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) ${{ steps.clean.outputs.base }} by Grundsteuer (LGPL-3.0)."
             echo "Full credits to the Skyblocker team - not an official Skyblocker release. Built by GitHub Actions from this source code."
-            if [ -f RELEASE_NOTES.md ]; then echo; cat RELEASE_NOTES.md; fi
+            # only what's new in this version: its "- **Demon N:**" entry from RELEASE_NOTES.md
+            N="${{ steps.clean.outputs.n }}"
+            if [ -f RELEASE_NOTES.md ]; then
+              NEW=$(awk -v h="- **Demon $N:**" 'index($0, h)==1 {p=1; print; next} p && (/^- \*\*Demon / || /^#/ || /^$/) {exit} p' RELEASE_NOTES.md)
+              if [ -n "$NEW" ]; then echo; echo "### New in Demon $N"; echo "$NEW"; fi
+            fi
           } > /tmp/release-body.md
       - uses: softprops/action-gh-release@v2
         if: steps.ver.outputs.publish == 'true'
