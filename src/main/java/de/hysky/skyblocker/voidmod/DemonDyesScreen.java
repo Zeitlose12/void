@@ -342,57 +342,69 @@ public class DemonDyesScreen extends Screen {
 		if (!status.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, status, 200)), cw - 12 - Math.min(200, this.ui.width(status)), by + 4, statusColor, false);
 	}
 
-	/** Calculator: how long one dye takes on average with your speed and buffs (DyeAddons' formulas, simpler inputs). */
+	/** Calculator: the result big on top, then one tile per input in two columns (DyeAddons' formulas). */
 	private void calcPage(GuiGraphicsExtractor g, int mx, int my, DemonDyes.Dye d) {
 		DemonDyes.Saved s = DemonDyes.saved(d);
-		// Magic Find from the stats when the calculator has none yet
-		if (!s.calc.containsKey("Magic Find") && s.values.getOrDefault("Magic Find", 0d) > 0) s.calc.put("Magic Find", DemonDyes.show(s.values.get("Magic Find"), false));
-		int y = 56;
-		if (!d.id().equals("MYTHOLOGICAL")) {
-			List<String> sources = DemonDyes.calcSources(d);
-			if (!sources.isEmpty()) {
-				String cur = s.calc.getOrDefault("Source", sources.getFirst());
-				if (!sources.contains(cur)) cur = sources.getFirst();
-				final String now = cur;
-				g.text(this.ui, Component.literal("What you do"), 16, y + 4, Glass.TEXT_DIM, true);
-				String label = now + " ›";
-				int w = Math.max(120, this.ui.width(label) + 16);
-				canvas.button(g, this.ui, mx, my, cw - 12 - w, y, w, 16, label, false, () -> {
-					s.calc.put("Source", sources.get((sources.indexOf(now) + 1) % sources.size()));
+		int y = 54;
+		// result
+		double hours = DemonDyes.hours(d, s.calc);
+		Glass.round(g, 12, y, cw - 12, y + 40, Glass.argb(0.10f, Glass.accentRgb()));
+		Glass.rimColor(g, 12, y, cw - 12, y + 40, 0.35f, Glass.accentRgb());
+		if (Double.isNaN(hours)) {
+			g.text(this.ui, Component.literal("Type in your speed below"), 22, y + 16, Glass.TEXT_DIM, true);
+		} else {
+			g.text(this.ui, Component.literal("One " + d.name() + " Dye on average every"), 22, y + 7, Glass.TEXT_DIM, false);
+			var pose = g.pose();
+			pose.pushMatrix();
+			pose.translate(22, y + 19);
+			pose.scale(1.6f, 1.6f);
+			g.text(this.ui, Component.literal("≈ " + DemonDyes.duration(hours)), 0, 0, Glass.TEXT, true);
+			pose.popMatrix();
+			String perHour = String.format(Locale.ROOT, "%.3f %% / h", Math.min(100, 100 / hours));
+			g.text(this.ui, Component.literal(perHour), cw - 22 - this.ui.width(perHour), y + 10, 0xFFFAC775, true);
+			String rot = s.rotation > 1 ? s.rotation + "x rotation this year" : "";
+			if (!rot.isEmpty()) g.text(this.ui, Component.literal(rot), cw - 22 - this.ui.width(rot), y + 24, Glass.TEXT_DIM, false);
+		}
+		// inputs
+		y += 48;
+		int gap = 6;
+		int colW = (cw - 24 - gap) / 2;
+		int tileH = 26;
+		List<DemonDyes.CalcInput> inputs = DemonDyes.calcInputs(d);
+		for (int i = 0; i < inputs.size(); i++) {
+			DemonDyes.CalcInput in = inputs.get(i);
+			int x = 12 + (i % 2) * (colW + gap);
+			int ty = y + (i / 2) * (tileH + 4);
+			if (ty + tileH > ch - 16) break;
+			String key = "calc:" + in.name();
+			boolean focused = key.equals(focus);
+			boolean hover = DemonCanvas.over(mx, my, x, ty, x + colW, ty + tileH);
+			Glass.tile(g, x, ty, x + colW, ty + tileH, 1f, hover || focused);
+			if (focused) Glass.rimColor(g, x, ty, x + colW, ty + tileH, 0.8f, Glass.accentRgb());
+			String label = in.name().equals("Per hour") ? DemonDyes.calcValue(d, s.calc, new DemonDyes.CalcInput("Source", DemonDyes.calcSources(d), "")) + " per hour" : in.name();
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, label, colW - 12)), x + 6, ty + 4, Glass.TEXT_DIM, false);
+			String value = DemonDyes.calcValue(d, s.calc, in);
+			boolean typed = s.calc.containsKey(in.name()) && !s.calc.get(in.name()).isEmpty();
+			if (in.choice()) {
+				g.text(this.ui, Component.literal(value + " ›"), x + 6, ty + 15, Glass.TEXT, false);
+				List<String> choices = in.choices();
+				canvas.hit(x, ty, x + colW, ty + tileH, () -> {
+					s.calc.put(in.name(), choices.get((choices.indexOf(value) + 1) % choices.size()));
 					DemonDyes.save();
 				});
-				y += ROW + 2;
+			} else {
+				String shown = (focused ? s.calc.getOrDefault(in.name(), "") : value) + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+				int color = shown.isEmpty() ? 0xFF6E7380 : typed || focused ? Glass.TEXT : 0xFFB8BDC8;
+				g.text(this.ui, Component.literal(shown.isEmpty() ? "0" : shown), x + 6, ty + 15, color, false);
+				String hint = !typed && !value.isEmpty() ? in.hint() : "";
+				if (!hint.isEmpty()) g.text(this.ui, Component.literal(hint), x + colW - 6 - this.ui.width(hint), ty + 15, 0xFF6E7380, false);
+				canvas.hit(x, ty, x + colW, ty + tileH, () -> focus = key);
 			}
 		}
-		int boxW = 120;
-		for (String name : DemonDyes.calcInputs(d)) {
-			String key = "calc:" + name;
-			boolean focused = key.equals(focus);
-			String label = name.equals("Per hour") ? s.calc.getOrDefault("Source", "Kills") + " per hour" : name;
-			g.text(this.ui, Component.literal(label), 16, y + 4, Glass.TEXT_DIM, true);
-			int bx = cw - 12 - boxW;
-			boolean hover = DemonCanvas.over(mx, my, bx, y, cw - 12, y + ROW - 3);
-			Glass.tile(g, bx, y, cw - 12, y + ROW - 3, 1f, hover || focused);
-			if (focused) Glass.rimColor(g, bx, y, cw - 12, y + ROW - 3, 0.8f, Glass.accentRgb());
-			String text = s.calc.getOrDefault(name, "");
-			String shownText = text + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-			g.text(this.ui, Component.literal(shownText.isEmpty() ? "0" : shownText), bx + 6, y + 4, text.isEmpty() && !focused ? 0xFF6E7380 : Glass.TEXT, false);
-			canvas.hit(bx, y, cw - 12, y + ROW - 3, () -> focus = key);
-			y += ROW;
-		}
-		double hours = DemonDyes.hours(d, s.calc);
-		y += 10;
-		Glass.round(g, 12, y, cw - 12, y + 34, Glass.argb(0.08f, Glass.accentRgb()));
-		if (Double.isNaN(hours)) {
-			g.text(this.ui, Component.literal("Type in how many you do per hour"), 20, y + 13, Glass.TEXT_DIM, true);
-		} else {
-			Component big = Component.literal("≈ " + DemonDyes.duration(hours)).withStyle(ChatFormatting.BOLD);
-			g.text(this.ui, Component.literal("One dye on average every"), 20, y + 5, Glass.TEXT_DIM, false);
-			g.text(this.ui, big, 20, y + 19, Glass.TEXT, true);
-			String odds = String.format(Locale.ROOT, "%.3f %% chance per hour", Math.min(100, 100 / hours));
-			g.text(this.ui, Component.literal(odds), cw - 20 - this.ui.width(odds), y + 19, 0xFF8A8F9C, false);
-		}
-		g.text(this.ui, Component.literal("A clearer calculator comes later - this already uses DyeAddons' formulas."), 16, ch - 14, 0xFF6E7380, false);
+		String foot = d.id().equals("MYTHOLOGICAL")
+				? "Open /stats once: Demon reads your Tracking and Magic Find there (like SBO). Golden Fleece etc. only count on burrows."
+				: "Open /stats once: Demon reads your Magic Find there.";
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, foot, cw - 24)), 14, ch - 13, 0xFF6E7380, false);
 	}
 
 	private void guidePage(GuiGraphicsExtractor g, DemonDyes.Dye d, int y) {

@@ -30,5 +30,6 @@
 - **Demon 74 – Dyes complete:** all 42 dyes with stats & progress (incl. legacy fields), **Calculator** tab (time per dye; Diana with DyeAddons' griffin table), **auto update** every 10 min in SkyBlock, **Dyes HUD widget** (right click a dye), **tracker** with progress/h and ETA, **rotation** (Vincent's *Dyes* menu) and **dropped** counts (*Dye Guide*) read automatically, your dye drops counted from chat with a progress line, sound when others find a dye, **luck** rating, data from SkyBlock Profile Viewer / BetterPV too
 - **Demon 74:** **Networth** on the title screen card (worked out in game from worker v3 data: items, storage, bags, sacks, pets, coins)
 - **Demon 75:** Hypixel API policy: no more automatic 10-minute updates and no ETA tracker (the policy forbids polling and session tracking via the API) – stats come on game start (at most hourly) or with *Grab from API*
+- **Demon 76:** new **Calculator** design (result on top, inputs as tiles, choices to click through); **Tracking & Magic Find read from /stats** (like SBO, Apache-2.0) – Golden Fleece / Mythological Tracker as switches, only on burrows; richer **chat line** after your drop (lucky/unlucky, 3rd drop, last one X ago); **Dyes HUD widget** with luck and data age; **Dyes** section in `/demon` → Settings
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

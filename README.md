@@ -41,6 +41,7 @@ Changes made for Demon are marked in the source (`voidmod` package and comments 
 ## Third-party notices
 
 - **Dyes** (`voidmod/DemonDyes*.java`): drop rates, stat lists and progress formulas from [DyeAddons](https://github.com/AlexanderMartens/DyeAddons) by Anlg, licensed under the Apache License 2.0 (`licenses/DyeAddons-Apache-2.0.txt`). Rewritten in Java and changed for Demon (own UI, own data source, no party commands).
+- **Tracking / Magic Find from /stats**: the idea of reading them from the *Stats & Equipment* menu comes from [SBO](https://github.com/SkyblockOverhaul/SBO) (Apache License 2.0); Demon's code is its own.
 
 ## Hypixel API use
 

@@ -54,7 +54,16 @@ public final class DemonDyeLive {
 		});
 		ScreenEvents.AFTER_INIT.register((_, screen, _, _) -> {
 			if (!(screen instanceof AbstractContainerScreen<?> container) || !Utils.isOnSkyblock()) return;
-			String title = screen.getTitle().getString();
+			String title = ChatFormatting.stripFormatting(screen.getTitle().getString());
+			if (title.startsWith("Stats & Equipment")) {
+				// your Tracking and Magic Find totals for the calculator (where SBO reads them too)
+				int[] t = {0};
+				ScreenEvents.afterTick(screen).register(_ -> {
+					if (t[0]++ > 40 || t[0] % 5 != 0) return;
+					readStats(container);
+				});
+				return;
+			}
 			boolean guide = title.contains("Dye Guide");
 			boolean rotation = !guide && title.contains("Dyes");
 			if (!guide && !rotation) return;
@@ -110,17 +119,55 @@ public final class DemonDyeLive {
 		s.dropped += count;
 		s.dropProgress.add(s.progress);
 		s.lastDrop = System.currentTimeMillis();
+		s.dropTimes.add(s.lastDrop);
 		DemonDyes.save();
 		// the real odds: how far your progress was when it dropped (Demon's drop card shows the animation)
 		if (dye.tracked() && !DemonDyes.shopDye(dye) && VoidSettings.get().dyesOdds) {
 			Minecraft mc = Minecraft.getInstance();
-			String luck = s.progress < 1 ? "lucky - before the average" : "after " + DemonDyes.percent(s.progress) + " of the average";
+			boolean lucky = s.progress < 1;
+			long before = s.dropTimes.size() >= 2 ? s.dropTimes.get(s.dropTimes.size() - 2) : 0;
+			String since = before > 0 ? " · last one " + DemonDyes.ago(System.currentTimeMillis() - before) : "";
 			mc.execute(() -> {
 				if (mc.player == null) return;
 				mc.player.sendSystemMessage(Component.literal("◆ Demon » ").withColor(Glass.accentRgb())
 						.append(Component.literal(dye.name() + " Dye").withColor(dye.color()))
-						.append(Component.literal(" at " + DemonDyes.percent(s.progress) + " progress (" + luck + ")").withStyle(ChatFormatting.GRAY)));
+						.append(Component.literal(" at ").withStyle(ChatFormatting.GRAY))
+						.append(Component.literal(DemonDyes.percent(s.progress)).withStyle(ChatFormatting.WHITE))
+						.append(Component.literal(" progress · ").withStyle(ChatFormatting.GRAY))
+						.append(Component.literal(lucky ? "lucky - before the average" : "unlucky - after the average").withStyle(lucky ? ChatFormatting.GREEN : ChatFormatting.RED))
+						.append(Component.literal(" · " + DemonDyes.ordinal(s.dropped) + " " + dye.name() + since).withStyle(ChatFormatting.GRAY)));
 			});
+		}
+	}
+
+	// ---- /stats ---------------------------------------------------------------------------------------------
+
+	private static final Pattern TRACKING = Pattern.compile("Tracking ([0-9][0-9.,]*)$");
+	private static final Pattern MAGIC_FIND = Pattern.compile("Magic Find ([0-9][0-9.,]*)$");
+
+	private static void readStats(AbstractContainerScreen<?> screen) {
+		DemonDyes.Saved me = DemonDyes.player();
+		boolean any = false;
+		for (Slot slot : screen.getMenu().slots) {
+			ItemStack stack = slot.getItem();
+			if (stack.isEmpty()) continue;
+			for (Component line : ItemUtils.getLore(stack)) {
+				String text = ChatFormatting.stripFormatting(line.getString()).trim();
+				Matcher t = TRACKING.matcher(text);
+				if (t.find()) {
+					me.values.put("Tracking", DemonDyes.parse(t.group(1)));
+					any = true;
+				}
+				Matcher m = MAGIC_FIND.matcher(text);
+				if (m.find()) {
+					me.values.put("Magic Find", DemonDyes.parse(m.group(1)));
+					any = true;
+				}
+			}
+		}
+		if (any) {
+			me.lastDrop = System.currentTimeMillis();
+			DemonDyes.save();
 		}
 	}
 

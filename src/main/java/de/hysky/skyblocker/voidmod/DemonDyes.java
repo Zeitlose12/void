@@ -72,6 +72,28 @@ public final class DemonDyes {
 		/** Progress at each of your drops of this dye (for the luck rating). */
 		public List<Double> dropProgress = new ArrayList<>();
 		public long lastDrop;
+		/** When each of your drops of this dye happened. */
+		public List<Long> dropTimes = new ArrayList<>();
+	}
+
+	/** "1st", "2nd", "3rd", "4th" ... */
+	public static String ordinal(int n) {
+		int mod100 = n % 100;
+		String suffix = mod100 >= 11 && mod100 <= 13 ? "th" : switch (n % 10) {
+			case 1 -> "st";
+			case 2 -> "nd";
+			case 3 -> "rd";
+			default -> "th";
+		};
+		return n + suffix;
+	}
+
+	/** "41 days ago", "3 h ago". */
+	public static String ago(long ms) {
+		long min = ms / 60_000;
+		if (min < 60) return min + " min ago";
+		if (min < 48 * 60) return (min / 60) + " h ago";
+		return (min / 1440) + " days ago";
 	}
 
 	/** Dyes you buy or win instead of dropping them (not in the luck rating). */
@@ -121,6 +143,7 @@ public final class DemonDyes {
 			if (Math.abs(p - s.progress) > 1e-12) changed++;
 			s.progress = p;
 		}
+		player().values.put("apiAt", (double) System.currentTimeMillis());
 		save();
 		return changed;
 	}
@@ -139,62 +162,122 @@ public final class DemonDyes {
 		return (h / 24) + "d " + (h % 24) + "h";
 	}
 
+	// ---- your stats from /stats ------------------------------------------------------------------------
+
+	/** Tracking and Magic Find as the /stats menu showed them last ("Stats & Equipment", like SBO reads them). */
+	public static Saved player() {
+		saved(all().getFirst());
+		return store.computeIfAbsent(uuid(), _ -> new HashMap<>()).computeIfAbsent("_player", _ -> new Saved());
+	}
+
 	// ---- calculator -------------------------------------------------------------------------------------
 
-	/** Hours until one dye on average, from the calculator inputs. NaN if something is missing. */
-	public static double hours(Dye d, Map<String, String> in) {
-		double vincent = Math.max(1, parse(in.getOrDefault("Vincent dye buff (1-3x)", "1")));
+	/** One calculator input: a number, or a choice you click through. */
+	public record CalcInput(String name, @org.jspecify.annotations.Nullable List<String> choices, String hint) {
+		public boolean choice() {
+			return choices != null;
+		}
+	}
+
+	private static final List<String> RARITIES = List.of("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic");
+	private static final List<String> SHARING = List.of("None", "Legendary+", "Only Mythic");
+	private static final List<String> VINCENT = List.of("1x", "2x", "3x");
+	private static final List<String> YES_NO = List.of("No", "Yes");
+
+	public static List<CalcInput> calcInputs(Dye d) {
+		if (d.id().equals("MYTHOLOGICAL")) {
+			return List.of(new CalcInput("Burrows per hour", null, "your speed"),
+					new CalcInput("Magic Find", null, "from /stats"),
+					new CalcInput("Tracking", null, "from /stats"),
+					new CalcInput("Golden Fleece", YES_NO, "+15 on burrows"),
+					new CalcInput("Mythological Tracker", YES_NO, "+5 on burrows"),
+					new CalcInput("Other burrow Tracking", null, "only on burrows"),
+					new CalcInput("Griffin", RARITIES, "pet rarity"),
+					new CalcInput("Party size", null, "1 = solo"),
+					new CalcInput("Sharing", SHARING, "loot share"),
+					new CalcInput("Vincent buff", VINCENT, "dye rotation"),
+					new CalcInput("Dye buff %", null, "e.g. 5"));
+		}
+		List<CalcInput> out = new ArrayList<>();
+		List<String> sources = calcSources(d);
+		if (sources.size() > 1) out.add(new CalcInput("Source", sources, "what you do"));
+		out.add(new CalcInput("Per hour", null, "your speed"));
+		if (usesMagicFind(d)) out.add(new CalcInput(d.fields().stream().anyMatch(f -> f.key().equals("Overbloom")) ? "Overbloom" : "Magic Find", null, "from /stats"));
+		out.add(new CalcInput("Vincent buff", VINCENT, "dye rotation"));
+		out.add(new CalcInput("Dye buff %", null, "e.g. 5"));
+		return out;
+	}
+
+	private static boolean usesMagicFind(Dye d) {
+		return d.fields().stream().anyMatch(f -> f.key().equals("Magic Find") || f.key().equals("Overbloom"));
+	}
+
+	/** What an input shows when you haven't typed anything (your /stats values, Vincent's rotation, the first choice). */
+	public static String calcValue(Dye d, Map<String, String> in, CalcInput input) {
+		String v = in.get(input.name());
+		if (v != null && !v.isEmpty()) return v;
+		Saved me = player();
+		switch (input.name()) {
+			case "Magic Find" -> {
+				double mf = me.values.getOrDefault("Magic Find", 0d);
+				return mf > 0 ? show(mf, false) : "";
+			}
+			case "Tracking" -> {
+				double t = me.values.getOrDefault("Tracking", 0d);
+				return t > 0 ? show(t, false) : "";
+			}
+			case "Vincent buff" -> {
+				int r = saved(d).rotation;
+				return r >= 2 && r <= 3 ? r + "x" : "1x";
+			}
+			default -> {
+				return input.choice() ? input.choices().getFirst() : "";
+			}
+		}
+	}
+
+	/** Hours until one dye on average, from the calculator inputs (DyeAddons' formulas). NaN if something is missing. */
+	public static double hours(Dye d, Map<String, String> raw) {
+		Map<String, String> in = new HashMap<>();
+		for (CalcInput c : calcInputs(d)) in.put(c.name(), calcValue(d, raw, c));
+		double vincent = Math.max(1, parse(in.getOrDefault("Vincent buff", "1x").replace("x", "")));
 		double buff = 1 + parse(in.getOrDefault("Dye buff %", "")) / 100.0;
-		double mf = 1 + parse(in.getOrDefault("Magic Find", "")) / 100.0;
+		double mf = 1 + parse(in.getOrDefault("Magic Find", in.getOrDefault("Overbloom", ""))) / 100.0;
 		if (d.id().equals("MYTHOLOGICAL")) {
 			double burrows = parse(in.getOrDefault("Burrows per hour", ""));
 			if (burrows <= 0) return Double.NaN;
-			double tracking = parse(in.getOrDefault("Tracking", ""));
-			int griffin = (int) Math.max(1, Math.min(6, parse(in.getOrDefault("Griffin rarity (1-6)", "6"))));
+			// Tracking on burrows: your /stats Tracking plus what only counts on Griffin Burrows
+			double tracking = parse(in.getOrDefault("Tracking", "")) + ("Yes".equals(in.get("Golden Fleece")) ? 15 : 0)
+					+ ("Yes".equals(in.get("Mythological Tracker")) ? 5 : 0) + parse(in.getOrDefault("Other burrow Tracking", ""));
+			int griffin = RARITIES.indexOf(in.getOrDefault("Griffin", "Mythic")) + 1;
+			if (griffin <= 0) griffin = 6;
 			int party = (int) Math.max(1, parse(in.getOrDefault("Party size", "1")));
-			int share = (int) parse(in.getOrDefault("Sharing (0 none, 5 leg+, 6 mythic)", "0"));
+			int share = switch (in.getOrDefault("Sharing", "None")) {
+				case "Legendary+" -> 5;
+				case "Only Mythic" -> 6;
+				default -> 0;
+			};
 			// DyeAddons' MythologicalTable: weights per creature rarity
 			double[] weight = {2000, 1600, 1200, 800, 150, 30};
-			String[] rarity = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"};
 			double total = 0;
 			double hits = 0;
 			for (int i = 0; i < 6; i++) {
 				double w = weight[i] * (i >= 4 ? 1 + tracking / 100.0 : 1) * (i + 1 > griffin ? 0 : 1);
 				total += w;
 				double shareMult = share > 0 && i + 1 >= share ? 1 + (party - 1) / 5.0 : 1;
-				hits += w / d.rates().get(rarity[i]) * shareMult;
+				hits += w / d.rates().get(RARITIES.get(i)) * shareMult;
 			}
 			double perMob = total / hits;
 			double mobsPerHour = burrows * 0.9 * 0.75;
 			return perMob / mobsPerHour / mf / vincent / buff;
 		}
-		String source = in.getOrDefault("Source", "");
+		List<String> sources = calcSources(d);
+		String source = in.getOrDefault("Source", sources.isEmpty() ? "" : sources.getFirst());
 		Integer rate = d.rates().get(source);
-		if (rate == null) {
-			for (Map.Entry<String, Integer> e : d.rates().entrySet()) {
-				if (!e.getKey().contains("Legacy")) {
-					rate = e.getValue();
-					break;
-				}
-			}
-		}
+		if (rate == null && !sources.isEmpty()) rate = d.rates().get(sources.getFirst());
 		double perHour = parse(in.getOrDefault("Per hour", ""));
 		if (rate == null || perHour <= 0) return Double.NaN;
-		boolean usesMf = d.fields().stream().anyMatch(f -> f.key().equals("Magic Find") || f.key().equals("Overbloom"));
-		return rate / (usesMf ? mf : 1) / perHour / vincent / buff;
-	}
-
-	/** The calculator's inputs for a dye. */
-	public static List<String> calcInputs(Dye d) {
-		if (d.id().equals("MYTHOLOGICAL")) {
-			return List.of("Burrows per hour", "Magic Find", "Tracking", "Griffin rarity (1-6)", "Party size", "Sharing (0 none, 5 leg+, 6 mythic)",
-					"Vincent dye buff (1-3x)", "Dye buff %");
-		}
-		List<String> out = new ArrayList<>(List.of("Per hour"));
-		if (d.fields().stream().anyMatch(f -> f.key().equals("Magic Find") || f.key().equals("Overbloom"))) out.add("Magic Find");
-		out.add("Vincent dye buff (1-3x)");
-		out.add("Dye buff %");
-		return out;
+		return rate / (usesMagicFind(d) ? mf : 1) / perHour / vincent / buff;
 	}
 
 	/** Drop sources you can pick in the calculator (legacy rates left out). */

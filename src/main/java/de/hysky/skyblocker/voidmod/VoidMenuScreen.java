@@ -1036,6 +1036,15 @@ public class VoidMenuScreen extends Screen {
 		y = choiceRow(g, mx, my, l, r, y, "Party finder", BAR_STYLES, d.partyFinderStyle, v -> d.partyFinderStyle = v);
 		y = choiceRow(g, mx, my, l, r, y, "Storage overlay", BAR_STYLES, d.storageStyle, v -> d.storageStyle = v);
 
+		// Dyes (based on DyeAddons by Anlg)
+		y = section(g, l, r, y + 10, "Dyes", "Progress for all 42 dyes");
+		y = switchRow(g, mx, my, l, r, y, "Chat line after your dye drop", d.dyesOdds, () -> d.dyesOdds = !d.dyesOdds);
+		y = switchRow(g, mx, my, l, r, y, "Sound when someone else finds a dye", d.dyesSound, () -> d.dyesSound = !d.dyesSound);
+		g.text(this.ui, Component.literal("HUD widget: right click a dye · Tracking & Magic Find: open /stats once"), l + 6, y + 3, 0xFF8A8F9C, false);
+		y += ROW;
+		canvas.button(g, this.ui, mx, my, l + 6, y, 110, 16, "Open Dyes ›", false, () -> this.minecraft.gui.setScreen(new DemonDyesScreen(this.parent).still()));
+		y += 22;
+
 		// 3. title screen
 		y = section(g, l, r, y + 10, "Title screen", "Your name on the main menu");
 		Glass.tile(g, l, y, r, y + 44, 1f, false);
@@ -1124,7 +1133,8 @@ public class VoidMenuScreen extends Screen {
 				"All Skyblocker features and the base of this mod are their work.",
 				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker.",
 				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod.",
-				"Dyes: based on DyeAddons by Anlg (Apache-2.0), rebuilt and changed for Demon."};
+				"Dyes: based on DyeAddons by Anlg (Apache-2.0), rebuilt and changed for Demon.",
+				"Reading Tracking from /stats: idea from SBO by SkyblockOverhaul (Apache-2.0)."};
 		int h = lines.length * 11 + 12;
 		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));
 		for (int i = 0; i < lines.length; i++) {

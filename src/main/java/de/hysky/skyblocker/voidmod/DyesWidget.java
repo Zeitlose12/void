@@ -45,9 +45,17 @@ public class DyesWidget extends ElementBasedWidget {
 			DemonDyes.Saved s = DemonDyes.saved(d);
 			if (!s.pinned) continue;
 			any = true;
-			Component name = Component.literal(d.name() + (s.rotation > 1 ? " " + s.rotation + "x" : "")).withColor(d.color());
+			MutableComponent name = Component.literal(d.name()).withColor(d.color());
+			if (s.rotation > 1) name.append(Component.literal(" " + s.rotation + "x").withStyle(ChatFormatting.GOLD));
 			float percent = (float) Math.min(100, s.progress * 100);
 			addElement(Elements.progressComponent(ICON, name, Component.literal(DemonDyes.percent(s.progress)), percent, 0xFF000000 | d.color()));
+		}
+		if (any) {
+			double luck = DemonDyes.luck();
+			double at = DemonDyes.player().values.getOrDefault("apiAt", 0d);
+			String line = (Double.isNaN(luck) ? "" : String.format(java.util.Locale.ROOT, "Luck %.2fx · ", luck))
+					+ (at > 0 ? "data " + DemonDyes.ago(System.currentTimeMillis() - (long) at) : "press Grab from API once");
+			addElement(new PlainTextElement(Component.literal(line).withStyle(ChatFormatting.GRAY)));
 		}
 		if (!any) {
 			// the HUD editor shows an example
