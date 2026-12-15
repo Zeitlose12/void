@@ -26,7 +26,7 @@ import de.hysky.skyblocker.utils.Utils;
 /**
  * Demon: keeps the dyes up to date while you play (based on DyeAddons by Anlg, Apache-2.0):
  * <ul>
- * <li>your stats come from the worker only when you ask (Grab from API) or once per game start for the title card -
+ * <li>your stats come from the worker once when you join SkyBlock (at most hourly) or when you press Grab from API -
  *     Hypixel's API policy forbids polling player data to follow stats live;</li>
  * <li>a profile you open in SkyBlock Profile Viewer / BetterPV is read too (they share it with other mods);</li>
  * <li>your dye drops in chat count as "dropped", other players' drops play a sound;</li>
@@ -41,6 +41,8 @@ public final class DemonDyeLive {
 	private static final Pattern ARCHFIEND = Pattern.compile("^(?:JACKPOT!|WOMP WOMP!) You just (DELETED|DOUBLED) (?:a|an) ([A-Za-z ]+ Dye)!$");
 	private static final Pattern ROTATION = Pattern.compile("This dye is\\s*(\\d+)x as common during SkyBlock Year\\s*(\\d+)");
 	private static final Pattern DROPPED = Pattern.compile("You've (?:dropped|bought):\\s*(\\d+)");
+	/** Already looked once in this session whether your stats need loading. */
+	private static boolean joinedChecked;
 	/** 1 normal, 0 next dye deleted, 2 next dye doubled (Archfiend helmet). */
 	private static int archfiend = 1;
 
@@ -51,6 +53,15 @@ public final class DemonDyeLive {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay && Utils.isOnSkyblock()) chat(ChatFormatting.stripFormatting(message.getString()).trim());
 		});
+		// once when you're in SkyBlock: your stats from the worker (at most hourly - no polling, see the API policy)
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (joinedChecked || client.player == null || !Utils.isOnSkyblock()) return;
+			joinedChecked = true;
+			double at = DemonDyes.player().values.getOrDefault("apiAt", 0d);
+			if (System.currentTimeMillis() - at < 60 * 60_000L) return;
+			DemonDyes.grab(DemonDyeLive::fromProfile, _ -> { });
+		});
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((_, _) -> joinedChecked = false);
 		ScreenEvents.AFTER_INIT.register((_, screen, _, _) -> {
 			if (!(screen instanceof AbstractContainerScreen<?> container) || !Utils.isOnSkyblock()) return;
 			String title = ChatFormatting.stripFormatting(screen.getTitle().getString());
@@ -328,8 +339,13 @@ public final class DemonDyeLive {
 			for (int i = 0; i < list.size(); i++) {
 				net.minecraft.nbt.CompoundTag nbt = list.getCompoundOrEmpty(i);
 				if (nbt.getIntOr("id", 0) == 0) continue;
-				ItemStack st = de.hysky.skyblocker.utils.datafixer.LegacyItemStackFixer.fixLegacyStack(nbt, ItemStack.CODEC, ItemStack.EMPTY, ItemStack::set);
-				if (!st.isEmpty()) out.add(st);
+				// one item that can't be read only skips that item, not the whole container
+				try {
+					ItemStack st = de.hysky.skyblocker.utils.datafixer.LegacyItemStackFixer.fixLegacyStack(nbt, ItemStack.CODEC, ItemStack.EMPTY, ItemStack::set);
+					if (!st.isEmpty()) out.add(st);
+				} catch (Exception _) {
+					// skipped
+				}
 			}
 		} catch (Exception _) {
 			// unreadable data: skipped
@@ -349,7 +365,9 @@ public final class DemonDyeLive {
 			parts.put("Coins (purse + banks)", api.num("purse") + api.num("bank") + api.num("personalBank"));
 			JsonObject inv = api.object("inventory");
 			if (inv != null) {
-				addBlobs(parts, "Inventory, armor, equipment", inv, "inv_contents", "inv_armor", "equipment_contents");
+				addBlobs(parts, "Inventory", inv, "inv_contents");
+				addBlobs(parts, "Armor", inv, "inv_armor");
+				addBlobs(parts, "Equipment", inv, "equipment_contents");
 				addBlobs(parts, "Wardrobe", inv, "wardrobe_contents");
 				addBlobs(parts, "Ender Chest", inv, "ender_chest_contents");
 				addBlobs(parts, "Personal Vault", inv, "personal_vault_contents");
@@ -358,7 +376,7 @@ public final class DemonDyeLive {
 				if (inv.has("bag_contents") && inv.get("bag_contents").isJsonObject()) {
 					JsonObject bags = inv.getAsJsonObject("bag_contents");
 					addBlobs(parts, "Accessories", bags, "talisman_bag");
-					addBlobs(parts, "Other bags", bags, "fishing_bag", "potion_bag", "quiver", "sacks_bag");
+					addBlobs(parts, "Other bags", bags, "fishing_bag", "potion_bag", "quiver", "sacks_bag", "hunting_toolkit");
 				}
 				double sacks = 0;
 				if (inv.has("sacks_counts") && inv.get("sacks_counts").isJsonObject()) {
