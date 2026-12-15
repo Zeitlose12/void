@@ -3,6 +3,7 @@ package de.hysky.skyblocker.voidmod;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import org.jspecify.annotations.Nullable;
@@ -1117,6 +1118,19 @@ public class VoidMenuScreen extends Screen {
 			y += ch + 18;
 			canvas.button(g, this.ui, mx, my, l + 6, y, 110, 14, "Refresh now", false, () -> DemonStats.refresh(true));
 			y += 20;
+			// what the networth is made of (to compare with SkyCrypt and co.)
+			List<Map.Entry<String, Double>> parts = DemonStats.networthParts();
+			if (!parts.isEmpty()) {
+				g.text(this.ui, Component.literal("Networth parts (worked out in game, see Dyes → Grab from API)"), l + 6, y + 2, Glass.TEXT_DIM, true);
+				y += 14;
+				for (Map.Entry<String, Double> e : parts) {
+					String v = DemonValuePanel.coins(e.getValue());
+					g.text(this.ui, Component.literal(e.getKey()), l + 12, y, 0xFFB8BDC8, false);
+					g.text(this.ui, Component.literal(v), r - 12 - this.ui.width(v), y, 0xFFFAC775, false);
+					y += 11;
+				}
+				y += 6;
+			}
 		}
 
 		// 4. other

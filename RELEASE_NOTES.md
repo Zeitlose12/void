@@ -33,5 +33,6 @@
 - **Demon 76:** new **Calculator** design (result on top, inputs as tiles, choices to click through); **Tracking & Magic Find read from /stats** (like SBO, Apache-2.0) – Golden Fleece / Mythological Tracker as switches, only on burrows; richer **chat line** after your drop (lucky/unlucky, 3rd drop, last one X ago); **Dyes HUD widget** with luck and data age; **Dyes** section in `/demon` → Settings
 - **Demon 77:** Dyes fixes: full sidebar (Edit HUD, Discord), **real dye pictures** (cards, detail, widget), **API** marks on stats that Grab fills, **dye buff** filled in (Miracle Chance, Bucket of Dye, Four-leaf Clover, Paint Palette), Wild Strawberry / Brass from the **Visitor's Logbook**, Nyanza from **Commission Milestones**, Bingo Blue from the **Bingo** menu; **networth** now counts pets (also in storage) properly
 - **Demon 78:** Dyes list: the hint moved to the bottom (no longer over the switches); luck shows once you have a drop
+- **Demon 79:** networth also counts **museum, essence, rift inventory and the backpacks themselves** (needs worker v5) and shows a **breakdown** in `/demon` → Settings → Title screen
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

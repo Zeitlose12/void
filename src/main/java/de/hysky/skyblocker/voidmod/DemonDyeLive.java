@@ -319,7 +319,6 @@ public final class DemonDyeLive {
 
 	// ---- networth ------------------------------------------------------------------------------------------
 
-	private static final String[] SINGLE = {"inv_contents", "inv_armor", "equipment_contents", "wardrobe_contents", "ender_chest_contents", "personal_vault_contents"};
 	/** Items from the API's base64 NBT, pets kept as pets (the profile viewer turns them into icons without a price). */
 	private static List<ItemStack> decode(JsonObject blob) {
 		List<ItemStack> out = new ArrayList<>();
@@ -346,57 +345,119 @@ public final class DemonDyeLive {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) return;
 		try {
+			Map<String, Double> parts = new java.util.LinkedHashMap<>();
+			parts.put("Coins (purse + banks)", api.num("purse") + api.num("bank") + api.num("personalBank"));
 			JsonObject inv = api.object("inventory");
-			double total = api.num("purse") + api.num("bank") + api.num("personalBank");
 			if (inv != null) {
-				List<JsonObject> blobs = new ArrayList<>();
-				for (String k : SINGLE) if (inv.has(k) && inv.get(k).isJsonObject()) blobs.add(inv.getAsJsonObject(k));
-				for (String group : List.of("backpack_contents", "bag_contents")) {
-					if (!inv.has(group) || !inv.get(group).isJsonObject()) continue;
-					for (Map.Entry<String, JsonElement> e : inv.getAsJsonObject(group).entrySet()) {
-						if (e.getValue().isJsonObject() && e.getValue().getAsJsonObject().has("data")) blobs.add(e.getValue().getAsJsonObject());
-					}
+				addBlobs(parts, "Inventory, armor, equipment", inv, "inv_contents", "inv_armor", "equipment_contents");
+				addBlobs(parts, "Wardrobe", inv, "wardrobe_contents");
+				addBlobs(parts, "Ender Chest", inv, "ender_chest_contents");
+				addBlobs(parts, "Personal Vault", inv, "personal_vault_contents");
+				addGroup(parts, "Storage (backpacks)", inv, "backpack_contents");
+				addGroup(parts, "Backpacks themselves", inv, "backpack_icons");
+				if (inv.has("bag_contents") && inv.get("bag_contents").isJsonObject()) {
+					JsonObject bags = inv.getAsJsonObject("bag_contents");
+					addBlobs(parts, "Accessories", bags, "talisman_bag");
+					addBlobs(parts, "Other bags", bags, "fishing_bag", "potion_bag", "quiver", "sacks_bag");
 				}
-				for (JsonObject blob : blobs) {
-					if (!blob.has("data")) continue;
-					for (ItemStack st : decode(blob)) {
-						if (st.isEmpty()) continue;
-						try {
-							total += Math.max(0, de.hysky.skyblocker.utils.networth.NetworthCalculator.getItemNetworth(st, st.getCount()).price());
-						} catch (RuntimeException _) {
-							// an item without a price
-						}
-					}
-				}
+				double sacks = 0;
 				if (inv.has("sacks_counts") && inv.get("sacks_counts").isJsonObject()) {
 					for (Map.Entry<String, JsonElement> e : inv.getAsJsonObject("sacks_counts").entrySet()) {
 						double count = e.getValue().getAsDouble();
 						if (count <= 0) continue;
 						var price = ItemUtils.getItemPrice(e.getKey());
-						if (price.isPresent()) total += price.getAsDouble() * count;
+						if (price.isPresent()) sacks += price.getAsDouble() * count;
 					}
 				}
+				parts.put("Sacks", sacks);
 			}
-			JsonElement pets = api.element("pets");
-			if (pets != null && pets.isJsonArray()) {
-				for (JsonElement p : pets.getAsJsonArray()) {
+			// rift inventory and ender chest
+			JsonObject rift = api.object("rift");
+			if (rift != null) addBlobs(parts, "Rift", rift, "inv_contents", "inv_armor", "equipment_contents", "ender_chest_contents");
+			// pets: an item like Hypixel makes it (id PET + its info), so the networth library prices level, held item and skin
+			double pets = 0;
+			JsonElement petList = api.element("pets");
+			if (petList != null && petList.isJsonArray()) {
+				for (JsonElement p : petList.getAsJsonArray()) {
 					if (!p.isJsonObject()) continue;
-					// a pet item like Hypixel makes it: id PET and its info as JSON, so the networth library prices level, held item and skin
 					net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
 					data.putString("id", "PET");
 					data.putString("petInfo", p.toString());
 					ItemStack pet = new ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD);
 					pet.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
-					try {
-						total += Math.max(0, de.hysky.skyblocker.utils.networth.NetworthCalculator.getItemNetworth(pet, 1).price());
-					} catch (RuntimeException _) {
-						// a pet without a price
+					pets += price(pet);
+				}
+			}
+			parts.put("Pets", pets);
+			// essence: ESSENCE_WITHER etc. on the Bazaar
+			double essence = 0;
+			JsonObject ess = api.object("essence");
+			if (ess != null) {
+				for (Map.Entry<String, JsonElement> e : ess.entrySet()) {
+					if (!e.getValue().isJsonObject() || !e.getValue().getAsJsonObject().has("current")) continue;
+					var price = ItemUtils.getItemPrice("ESSENCE_" + e.getKey().toUpperCase(java.util.Locale.ROOT));
+					if (price.isPresent()) essence += price.getAsDouble() * e.getValue().getAsJsonObject().get("current").getAsDouble();
+				}
+			}
+			parts.put("Essence", essence);
+			// museum: donated items and the special items
+			double museum = 0;
+			JsonObject mus = api.object("museum");
+			if (mus != null) {
+				if (mus.has("items") && mus.get("items").isJsonObject()) {
+					for (Map.Entry<String, JsonElement> e : mus.getAsJsonObject("items").entrySet()) {
+						if (!e.getValue().isJsonObject()) continue;
+						JsonObject entry = e.getValue().getAsJsonObject();
+						if (entry.has("borrowing") && entry.get("borrowing").getAsBoolean()) continue;
+						if (entry.has("items") && entry.get("items").isJsonObject()) museum += sum(decode(entry.getAsJsonObject("items")));
+					}
+				}
+				if (mus.has("special") && mus.get("special").isJsonArray()) {
+					for (JsonElement e : mus.getAsJsonArray("special")) {
+						if (e.isJsonObject() && e.getAsJsonObject().has("items")) museum += sum(decode(e.getAsJsonObject().getAsJsonObject("items")));
 					}
 				}
 			}
-			DemonStats.setNetworth(total);
+			parts.put("Museum", museum);
+			double total = 0;
+			for (double v : parts.values()) total += v;
+			DemonStats.setNetworth(total, parts);
 		} catch (RuntimeException _) {
 			// networth stays at the last value
 		}
+	}
+
+	private static double price(ItemStack st) {
+		try {
+			return Math.max(0, de.hysky.skyblocker.utils.networth.NetworthCalculator.getItemNetworth(st, st.getCount()).price());
+		} catch (RuntimeException _) {
+			return 0;
+		}
+	}
+
+	private static double sum(List<ItemStack> items) {
+		double s = 0;
+		for (ItemStack st : items) s += price(st);
+		return s;
+	}
+
+	/** Adds the items of some single containers ({"type", "data"}) to a part. */
+	private static void addBlobs(Map<String, Double> parts, String part, JsonObject from, String... keys) {
+		double s = 0;
+		for (String k : keys) {
+			if (from.has(k) && from.get(k).isJsonObject() && from.getAsJsonObject(k).has("data")) s += sum(decode(from.getAsJsonObject(k)));
+		}
+		parts.merge(part, s, Double::sum);
+	}
+
+	/** Adds a numbered group of containers ("0": {...}, "1": {...}) to a part. */
+	private static void addGroup(Map<String, Double> parts, String part, JsonObject from, String key) {
+		double s = 0;
+		if (from.has(key) && from.get(key).isJsonObject()) {
+			for (Map.Entry<String, JsonElement> e : from.getAsJsonObject(key).entrySet()) {
+				if (e.getValue().isJsonObject() && e.getValue().getAsJsonObject().has("data")) s += sum(decode(e.getValue().getAsJsonObject()));
+			}
+		}
+		parts.merge(part, s, Double::sum);
 	}
 }

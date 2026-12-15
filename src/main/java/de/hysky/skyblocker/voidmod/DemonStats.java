@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import com.google.gson.JsonElement;
@@ -141,12 +142,29 @@ public final class DemonStats {
 	}
 
 	/** Networth worked out in game (see DemonDyeLive), kept per account next to the worker data. */
-	public static void setNetworth(double value) {
+	public static void setNetworth(double value, Map<String, Double> parts) {
 		load();
+		JsonObject b = cache.has("networthParts") && cache.get("networthParts").isJsonObject() ? cache.getAsJsonObject("networthParts") : new JsonObject();
+		JsonObject mine = new JsonObject();
+		for (Map.Entry<String, Double> e : parts.entrySet()) mine.addProperty(e.getKey(), e.getValue());
+		b.add(uuid(), mine);
+		cache.add("networthParts", b);
 		JsonObject n = cache.has("networth") && cache.get("networth").isJsonObject() ? cache.getAsJsonObject("networth") : new JsonObject();
 		n.addProperty(uuid(), value);
 		cache.add("networth", n);
 		save();
+	}
+
+	/** What the networth is made of (largest first), or empty. */
+	public static List<Map.Entry<String, Double>> networthParts() {
+		load();
+		List<Map.Entry<String, Double>> out = new ArrayList<>();
+		if (!cache.has("networthParts") || !cache.get("networthParts").isJsonObject()) return out;
+		JsonObject b = cache.getAsJsonObject("networthParts");
+		if (!b.has(uuid())) return out;
+		for (Map.Entry<String, JsonElement> e : b.getAsJsonObject(uuid()).entrySet()) out.add(Map.entry(e.getKey(), e.getValue().getAsDouble()));
+		out.sort((x, y) -> Double.compare(y.getValue(), x.getValue()));
+		return out;
 	}
 
 	private static double networth() {
