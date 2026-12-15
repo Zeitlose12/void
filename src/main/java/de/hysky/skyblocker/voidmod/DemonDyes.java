@@ -22,7 +22,6 @@ import com.google.gson.reflect.TypeToken;
 import net.minecraft.client.Minecraft;
 
 import de.hysky.skyblocker.SkyblockerMod;
-import de.hysky.skyblocker.utils.Http;
 
 /**
  * Demon: dye progress, rebuilt in Java from DyeAddons by Anlg (Apache-2.0, github.com/AlexanderMartens/DyeAddons).
@@ -1118,7 +1117,7 @@ public final class DemonDyes {
 		String id = uuid();
 		CompletableFuture.runAsync(() -> {
 			try {
-				JsonObject json = JsonParser.parseString(Http.sendGetRequest(WORKER + id)).getAsJsonObject();
+				JsonObject json = JsonParser.parseString(DemonAuth.request(WORKER + id, id)).getAsJsonObject();
 				Minecraft.getInstance().execute(() -> {
 					if (json.has("error")) failed.accept(json.get("error").getAsString());
 					else done.accept(new Api(json));

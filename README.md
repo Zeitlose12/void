@@ -1,12 +1,100 @@
 # Demon 😈
 
-**A personal fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) for Hypixel SkyBlock (Fabric, Minecraft 26.2) – by Grundsteuer.**
+**A fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) for Hypixel SkyBlock – Fabric, Minecraft 26.2 and 26.3 – by Grundsteuer.**
 
-> ⚠️ **Demon is not an official Skyblocker release.**
-> It is a private fork with its own look and a few own features on top of Skyblocker.
-> Please **don't report Demon bugs to the Skyblocker team** – report them to Grundsteuer.
+Demon keeps everything Skyblocker does and gives it a new liquid-glass look, plus a few own features: a redesigned Bazaar and Auction House, RNG drop cards, a dye tracker, networth and stats on the title screen.
 
-## Credits
+> ⚠️ **Demon is not an official Skyblocker release.** Please **don't report Demon bugs to the Skyblocker team** – report them here.
+> Demon is **not affiliated with or endorsed by Hypixel**.
+
+---
+
+## 🛡️ Can you trust Demon?
+
+A fair question – SkyBlock mods are a common way to steal accounts ("RATs"). So here is exactly what Demon does and does not do, and how you can check it yourself instead of trusting us.
+
+### What Demon never does
+- ❌ **Never touches your login.** No access token, no session ID, no Microsoft/Mojang password is read or sent anywhere. Search this repository for `getAccessToken` or `getSessionId` – you won't find them.
+- ❌ **Never sends your files, cookies, Discord token or browser data** anywhere. It doesn't read them at all.
+- ❌ **Never downloads or runs code** from the internet.
+- ❌ **Never clicks, types or chats for you.** Everything in game only reads chat, menus and the HUD.
+- ❌ **No grey-zone features:** no solvers, no auto messages, no glow through walls, no mouse lock, no party commands.
+
+### How you can check it
+1. **The whole source code is public** – this repository. Demon's own code lives in [`src/main/java/de/hysky/skyblocker/voidmod`](src/main/java/de/hysky/skyblocker/voidmod) and in comments marked `Demon:` / `Void:`.
+2. **Every jar is built by GitHub, not on anyone's PC.** The [Build workflow](.github/workflows/build.yml) compiles this exact code and uploads the release. On every [release](../../releases) you can open the matching [Actions run](../../actions) and see the build log.
+3. **Every network connection is listed below.** If you watch your traffic (e.g. with a firewall), these are the only places Demon talks to.
+
+### Every connection Demon makes
+
+| Where | Why | What is sent |
+|---|---|---|
+| **Skyblocker's services** (`hysky.de`, `api.azureaaron.net`), the item repo on GitHub, Modrinth | Everything Skyblocker does: item prices, item data, update check | Same as Skyblocker – unchanged |
+| **Demon Stats Worker** (`demon-stats.grundsteuer.workers.dev`) | Your stats for the title screen card, dyes and networth | Your UUID + a signature from Minecraft's own Mojang key (see below). Nothing else. |
+| **Discord app on your PC** (only if you switch on Discord status) | Shows "Playing Demon" on your Discord profile | Only what you pick in the settings (island, SkyBlock level, purse, your own text) – handed to your own Discord app, which shows it on your profile |
+
+That's all. Demon has no analytics, no tracking and no ads.
+
+### How the stats worker knows it's you (without your login)
+Minecraft already holds a key pair that Mojang gives every player – the game uses it to sign chat messages. Demon signs a short text (`demon|<your uuid>|<time>`) with it and sends the **public** half plus Mojang's signature of that public half. The worker checks both against Mojang's public keys – the same way Skyblocker signs in to its own API.
+
+- No password, login token or session ID is sent – only your UUID, a public key and two signatures.
+- A signature is only valid for 5 minutes and only for your own UUID.
+- **You can only ever get your own data**, never someone else's.
+
+---
+
+## ✨ Features
+
+**Look**
+- **Liquid-glass design** – own menu (`/demon`), accent colours, glass strength, two styles; a toggle back to Skyblocker's look where it makes sense
+- **Own title screen** with a **stats card**: networth, Mythological kills, slayer XP, Catacombs, class, bank – four styles, pick your lines and size
+- **Skyblocker displays redesigned** – status bars, Crystal Hollows map, powder tracker, Glacite cold, slayer boss bar, event toasts, quick nav, crafting table, chest value and more
+
+**Menus**
+- **Bazaar & Auction House redesign** – tiles, categories, bigger buttons, Bazaar orders coloured by fill state
+- **Item search (Ctrl+K)** – prices, recipes, "used in" and **Quick Supercraft** (Hypixel's recipe menu in the Demon look)
+- **Storage overlay** – all backpacks and Ender Chest pages on one screen, with a **value panel**: every item, count, price each and total
+
+**Tracking & info**
+- **Dyes** – all 42 dyes with drop rates, your progress from the API, a calculator (expected time to drop), a HUD widget, the current rotation and your dropped count from chat
+- **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
+- **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, per-drop on/off
+- **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
+- **Slayer helpers** – Re-heated Gummy warning and timer
+
+Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).
+
+---
+
+## 📊 What data Demon reads
+
+**In game (stays on your PC):**
+- Chat messages, open menus and the HUD – e.g. your Tracking / Magic Find from the *Stats & Equipment* menu, dye drops from chat, your Visitor's Logbook for the dye calculator.
+
+**From the Hypixel API (through the Demon Stats Worker):**
+- Only **your own** SkyBlock profile and museum: skills, slayer, dungeons, collections, bestiary, kills, inventories, wardrobe, pets, sacks, purse, bank, essence.
+- Asked **at most once per hour** – when you join SkyBlock, or when you press *Grab from API*. No polling, no live tracking.
+- The worker keeps the Hypixel answer for one hour (so Hypixel isn't asked twice) and stores no database.
+
+**Saved on your PC** (in your `config` folder):
+- `void.json`, `void/` – Demon's settings (copied once from Skyblocker's; Skyblocker's own files are never changed)
+- `demon_stats.json` – the last stats for the title screen card
+- `demon_dyes.json` – your dye progress and calculator inputs
+
+---
+
+## 🔑 Hypixel API use
+
+- The Hypixel API key is kept as an encrypted secret on the Cloudflare worker. It is **never** in the mod, this repository or any download.
+- The worker only reads the asking player's **own** SkyBlock profile and museum (`/v2/skyblock/profiles`, `/v2/skyblock/museum`), caches every answer for one hour and is not monetized.
+- Until Hypixel has approved Demon's application key, the stats features only work for Grundsteuer and a few friends. After that they open for everyone who passes the Mojang check above.
+
+Demon is **not affiliated with or endorsed by Hypixel**.
+
+---
+
+## 🙏 Credits
 
 All the credit for the base of this mod goes to **Skyblocker** and its team:
 LifeIsAParadox/wohlhabend, kevinthegreat1, AzureAaron, viciscat, Emirlol, olim88, Alex33856
@@ -18,39 +106,13 @@ and all [Skyblocker contributors](https://github.com/SkyblockerMod/Skyblocker/gr
 - Thanks to [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) – Demon's RNG Meter idea was inspired by their mod (no code copied).
 - The in-game credits are in `/demon` → **Settings** → **Credits**.
 
-## What Demon adds
+### Third-party notices
+- **Dyes** (`voidmod/DemonDyes*.java`): drop rates, stat lists and progress formulas from [DyeAddons](https://github.com/AlexanderMartens/DyeAddons) by Anlg, licensed under the Apache License 2.0 (`licenses/DyeAddons-Apache-2.0.txt`). Rewritten in Java and changed for Demon (own UI, own data source, no party commands).
+- **Tracking / Magic Find from /stats**: the idea of reading them from the *Stats & Equipment* menu comes from [SBO](https://github.com/SkyblockOverhaul/SBO) (Apache License 2.0); Demon's code is its own.
+- **Networth**: the places where Hypixel keeps wardrobe, equipment and toolkits follow [SkyHelper-Networth](https://github.com/Altpapier/SkyHelper-Networth); Demon's code is its own.
 
-- **Liquid-glass look** – own menu (`/demon`) with two styles, accent colours and glass strength; own title screen
-- **Item search (Ctrl+K)** – prices, recipes, "used in" and **Quick Supercraft** (Hypixel's recipe menu in the Demon look)
-- **Auction House & Bazaar redesign** – tiles, categories, bigger buttons, Bazaar orders green/orange by fill state
-- **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, own categories, per-drop on/off
-- **Slayer helpers** – Re-heated Gummy warning and timer
-- **RNG Meter** HUD widget – Slayer, Catacombs F1–M7 (pick your floors), Crystal Nucleus, Frozen Corpse
-- **Skyblocker displays in the Demon look** – status bars (switchable), Crystal Hollows map, powder tracker, Glacite cold, slayer boss bar, event toasts, quick nav tabs, crafting table, chest value, corpse profit / waypoints / speed preset screens
-- Features Grundsteuer doesn't use are hidden and switched off (see [`VOID_FEATURES.md`](VOID_FEATURES.md))
-
-Demon only shows information and changes how menus look. It sends nothing on its own and never clicks for you.
-
-## License
+## 📄 License
 
 Demon is a modified version of Skyblocker and is licensed like Skyblocker under the
 **GNU Lesser General Public License v3.0** – see [`LICENSE`](LICENSE).
 Changes made for Demon are marked in the source (`voidmod` package and comments starting with `Demon:` / `Void:`).
-
-
-## Third-party notices
-
-- **Dyes** (`voidmod/DemonDyes*.java`): drop rates, stat lists and progress formulas from [DyeAddons](https://github.com/AlexanderMartens/DyeAddons) by Anlg, licensed under the Apache License 2.0 (`licenses/DyeAddons-Apache-2.0.txt`). Rewritten in Java and changed for Demon (own UI, own data source, no party commands).
-- **Tracking / Magic Find from /stats**: the idea of reading them from the *Stats & Equipment* menu comes from [SBO](https://github.com/SkyblockOverhaul/SBO) (Apache License 2.0); Demon's code is its own.
-
-## Hypixel API use
-
-Demon is a **personal, non-monetized** mod used only by Grundsteuer and a few friends.
-
-- A personal Hypixel API key is kept as an encrypted secret in a private Cloudflare Worker. It is **never** in the mod, this repository or any download.
-- The worker only answers for a fixed list of the friends' own Minecraft accounts and only reads their own SkyBlock profile (`/v2/skyblock/profiles`).
-- Answers are cached for one hour; the mod asks at most once per hour (title screen stats) or when you press *Grab from API*.
-- No polling, no live/session tracking through the API, no data about other players, no public proxy.
-- Everything in game only reads chat, menus and the HUD; nothing clicks, sends messages or gives an unfair advantage.
-
-Demon is **not affiliated with or endorsed by Hypixel**.

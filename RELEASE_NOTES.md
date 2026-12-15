@@ -41,5 +41,6 @@
 - **Demon 84:** 26.3 fix: typing works again in every Demon text field (search in /demon, Search Features, RNG drops, Dyes, sign input) - Demon screens switch on 26.3's text input; Escape, Backspace, Enter and Tab by name instead of number.
 - **Demon 85:** Bazaar item pages opened straight away (/bz <item>, search) get the Demon look too - Demon remembers you are in the Bazaar.
 - **Demon 86:** no more "Air" flash when you click a category or button in the Bazaar / Auction House - the clicked button stays visible until Hypixel answers (display only).
+- **Demon 87:** stats worker sign-in with your Minecraft key (like Skyblocker: no password, no login token) - prepares Demon stats for other players; new README with a full list of what Demon reads and where it connects.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

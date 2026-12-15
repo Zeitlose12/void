@@ -19,7 +19,6 @@ import net.minecraft.network.chat.Component;
 
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.skyblock.profileviewer.utils.LevelFinder;
-import de.hysky.skyblocker.utils.Http;
 
 /**
  * Demon: your SkyBlock stats for the title screen card. They come from Grundsteuer's own Cloudflare worker, which holds
@@ -113,7 +112,7 @@ public final class DemonStats {
 		String id = uuid();
 		CompletableFuture.runAsync(() -> {
 			try {
-				JsonObject json = JsonParser.parseString(Http.sendGetRequest(WORKER + id)).getAsJsonObject();
+				JsonObject json = JsonParser.parseString(DemonAuth.request(WORKER + id, id)).getAsJsonObject();
 				if (json.has("error")) {
 					error = json.get("error").getAsString();
 				} else {
