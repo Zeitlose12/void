@@ -26,5 +26,6 @@
 - **Demon 69:** **stats card** on the title screen (left of the menu): Mythological kills, Slayer XP, Catacombs, class, bank, skills, collections … – 4 looks (List, Tiles, Progress, Highlight), lines and look in `/demon` → Settings → Title screen with live preview. Data from Grundsteuer's own Cloudflare worker (the Hypixel key stays there, never in the mod), refreshed at most every 10 minutes
 - **Demon 70:** stats card: **Coop bank**, **Personal bank** and **Bank total** (needs worker v2), **card size** 100–200 % (default 150 %)
 - **Demon 71:** **Dyes** page (sidebar → Dyes): all 42 dyes with progress, per dye Stats (type in or *Grab from API* via the stats worker), Guide with drop chances, dropped counter. Fully tracked so far: Mythological, Aquamarine, Matcha, Brick Red, Celeste, Byzantium, Flame, Sangria, Necron, Livid, Secret, Bone – based on DyeAddons by Anlg (Apache-2.0)
+- **Demon 72:** stats card sits below your big name on the title screen (no overlap any more)
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

@@ -259,7 +259,8 @@ public final class VoidTitle {
 				float cw = DemonStats.W * sc;
 				float h = ch * sc;
 				float cx = menuLeft / 2f - cw / 2f;
-				float cy = Math.max(4, Math.min(screen.height - h - 4, joinY + 20 - h / 2f));
+				// below the big name line (it is wider than the menu and would run into the card)
+				float cy = Math.max(py + 2, Math.min(screen.height - h - 4, joinY + 20 - h / 2f));
 				var pose = g.pose();
 				pose.pushMatrix();
 				pose.translate(cx, cy);
