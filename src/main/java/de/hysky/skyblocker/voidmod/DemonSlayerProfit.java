@@ -169,6 +169,116 @@ public final class DemonSlayerProfit {
 				}))))));
 	}
 
+	/**
+	 * Copies SkyHanni's saved slayer profit totals (config/skyhanni/config.json, only read) into Demon's total for this
+	 * profile: bosses, spawn costs, drops, mob kill coins and time, per boss tier. It replaces Demon's total for those
+	 * tiers, so clicking it twice doesn't count anything double. Items hidden in SkyHanni are left out, like SkyHanni does.
+	 */
+	public static void importSkyHanni() {
+		Minecraft mc = Minecraft.getInstance();
+		String profile = Utils.getProfileId();
+		String profileName = Utils.getProfile();
+		if (mc.player == null || profile == null || profile.isEmpty() || profileName == null || profileName.isEmpty()) {
+			say("Join SkyBlock first, so Demon knows your profile.");
+			return;
+		}
+		String uuid = mc.player.getUUID().toString();
+		Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("skyhanni").resolve("config.json");
+		say("Reading SkyHanni's slayer profit trackers ...");
+		SAVER.execute(() -> {
+			Map<String, Session> found = new LinkedHashMap<>();
+			String error = null;
+			try {
+				if (!Files.exists(file)) {
+					error = "SkyHanni's config.json was not found.";
+				} else {
+					JsonObject root;
+					try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+						root = JsonParser.parseReader(r).getAsJsonObject();
+					}
+					JsonObject profiles = root.getAsJsonObject("storage").getAsJsonObject("players").getAsJsonObject(uuid).getAsJsonObject("profiles");
+					JsonObject mine = null;
+					for (Map.Entry<String, JsonElement> e : profiles.entrySet()) {
+						if (e.getKey().equalsIgnoreCase(profileName)) mine = e.getValue().getAsJsonObject();
+					}
+					if (mine == null || !mine.has("slayerProfitData")) {
+						error = "SkyHanni has no slayer profit data for the profile " + profileName + ".";
+					} else {
+						for (Map.Entry<String, JsonElement> e : mine.getAsJsonObject("slayerProfitData").entrySet()) {
+							Session t = fromSkyHanni(e.getKey(), e.getValue().getAsJsonObject());
+							if (t != null) found.put(t.boss + " " + t.tier, t);
+						}
+					}
+				}
+			} catch (Exception e) {
+				LOGGER.warn("[Demon] Could not read SkyHanni's slayer profit data", e);
+				error = "SkyHanni's data could not be read (see the log).";
+			}
+			String err = error;
+			mc.execute(() -> {
+				if (err != null) {
+					say(err);
+					return;
+				}
+				if (found.isEmpty()) {
+					say("SkyHanni has no slayer profit trackers on this profile yet.");
+					return;
+				}
+				totals.computeIfAbsent(profile, _ -> new LinkedHashMap<>()).putAll(found);
+				dirty = true;
+				save();
+				say("Copied " + found.size() + " slayer trackers from SkyHanni into your Total (" + String.join(", ", found.keySet()) + ").");
+			});
+		});
+	}
+
+	/** One SkyHanni tracker ("Sven Packmaster 5") as a Demon total, or null when it isn't a slayer we know. */
+	private static @Nullable Session fromSkyHanni(String category, JsonObject data) {
+		int cut = category.lastIndexOf(' ');
+		if (cut < 0) return null;
+		String boss = category.substring(0, cut);
+		String tier = switch (category.substring(cut + 1)) {
+			case "1", "I" -> "I";
+			case "2", "II" -> "II";
+			case "3", "III" -> "III";
+			case "4", "IV" -> "IV";
+			case "5", "V" -> "V";
+			default -> null;
+		};
+		if (tier == null || !AREAS.containsValue(boss)) return null;
+		Session s = new Session(boss, tier);
+		s.bosses = data.has("slayerCompletedCount") ? data.get("slayerCompletedCount").getAsInt() : 0;
+		s.spawnCost = data.has("slayerSpawnCost") ? Math.abs(data.get("slayerSpawnCost").getAsDouble()) : 0;
+		if (data.has("items")) {
+			for (Map.Entry<String, JsonElement> e : data.getAsJsonObject("items").entrySet()) {
+				JsonObject item = e.getValue().getAsJsonObject();
+				if (item.has("hidden") && item.get("hidden").getAsBoolean()) continue;
+				long amount = item.has("totalAmount") ? item.get("totalAmount").getAsLong() : 0;
+				if (amount > 0) s.items.put(e.getKey(), (int) Math.min(Integer.MAX_VALUE, amount));
+			}
+		}
+		// the time: SkyHanni keeps it as milliseconds in "sessionUptimeInternal" (the largest one is the total)
+		if (data.has("sessionUptimeInternal")) s.activeMs = longestTime(data.get("sessionUptimeInternal"));
+		return s;
+	}
+
+	private static long longestTime(JsonElement e) {
+		long best = 0;
+		if (e.isJsonPrimitive()) {
+			try {
+				return Long.parseLong(e.getAsString());
+			} catch (NumberFormatException _) {
+				return 0;
+			}
+		}
+		if (e.isJsonArray()) {
+			for (JsonElement x : e.getAsJsonArray()) best = Math.max(best, longestTime(x));
+		} else if (e.isJsonObject()) {
+			for (Map.Entry<String, JsonElement> x : e.getAsJsonObject().entrySet()) best = Math.max(best, longestTime(x.getValue()));
+		}
+		return best;
+	}
+
 	/** True when nothing was tracked for 60 s (standing around): the time and coins per hour stop. */
 	public static boolean paused() {
 		return System.currentTimeMillis() - lastTracked > AFK_MS;

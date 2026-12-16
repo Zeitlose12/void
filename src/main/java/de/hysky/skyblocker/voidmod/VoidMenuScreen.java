@@ -484,7 +484,7 @@ public class VoidMenuScreen extends Screen {
 		Object[][] rows = {
 				{"Show slayer profit tracker", d.slayerProfit, (Runnable) () -> d.slayerProfit = !d.slayerProfit},
 				{"Count mob kill coins (like SkyHanni)", d.slayerProfitMobCoins, (Runnable) () -> d.slayerProfitMobCoins = !d.slayerProfitMobCoins}};
-		int h = 22 + rows.length * 18 + 22;
+		int h = 22 + rows.length * 18 + 42;
 		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
 		Glass.rimColor(g, x, y, r, y + h, 0.55f, green);
 		g.text(this.ui, Component.literal("Slayer profit").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, green), true);
@@ -517,6 +517,12 @@ public class VoidMenuScreen extends Screen {
 			});
 			int rw = this.ui.width("Reset session") + 14;
 			canvas.button(g, this.ui, mx, my, r - 8 - rw, ly + 1, rw, ROW - 2, "Reset session", false, DemonSlayerProfit::resetSession);
+		}
+		int iy = ly + 20;
+		if (iy + 12 > top && iy < bottom) {
+			g.text(this.ui, Component.literal("Copy your SkyHanni totals (replaces Demon's total)"), x + 10, iy + 4, Glass.TEXT_DIM, true);
+			int iw = this.ui.width("Import from SkyHanni") + 14;
+			canvas.button(g, this.ui, mx, my, r - 8 - iw, iy + 1, iw, ROW - 2, "Import from SkyHanni", false, DemonSlayerProfit::importSkyHanni);
 		}
 		return y + h + 8;
 	}
