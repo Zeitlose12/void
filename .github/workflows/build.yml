@@ -80,7 +80,7 @@ jobs:
           echo "channel=$C" >> "$GITHUB_OUTPUT"
           if [ "$C" = "Release" ]; then echo "pre=false" >> "$GITHUB_OUTPUT"; else echo "pre=true" >> "$GITHUB_OUTPUT"; fi
           {
-            echo "**Demon ${{ steps.clean.outputs.n }} · $C** for Minecraft 26.2 and 26.3 (pick the jar for your version) · a personal fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) ${{ steps.clean.outputs.base }} by Grundsteuer (LGPL-3.0)."
+            echo "**Demon ${{ steps.clean.outputs.n }} · $C** for Minecraft 26.2 and 26.3 (pick the jar for your version) · a fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) ${{ steps.clean.outputs.base }} by Grundsteuer (LGPL-3.0)."
             echo "Full credits to the Skyblocker team - not an official Skyblocker release. Built by GitHub Actions from this source code."
             # only what's new in this version: its "- **Demon N:**" entry from RELEASE_NOTES.md
             N="${{ steps.clean.outputs.n }}"

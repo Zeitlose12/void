@@ -50,5 +50,11 @@
 - **Demon 93:** own Demon icon; mod links (homepage, source, issues) point to Demon's GitHub instead of Skyblocker's; ready for Modrinth.
 - **Demon 94:** `/demon credits` is Demon's own credits: the Demon logo (pixel-perfect for your GUI scale), Demon's credits and thanks, then all of Skyblocker's credits.
 - **Demon 95:** `/demon credits` fixed: a floating glass panel with "◆ Demon" big in your accent colour on top and all credits under it, scrolled with the mouse wheel.
+- **Demon 96:** stable release - a good version to start with.
+  - **Install:** Fabric for 26.2 or 26.3 + Fabric API + Fabric Language Kotlin. **Remove Skyblocker** from your mods folder - Demon replaces it (and copies your Skyblocker settings once).
+  - **In it:** Skyblocker's features in the liquid-glass look, `/demon` menu with a Start page, Bazaar and Auction House redesign, item search (Ctrl + K), storage overlay with values, dye tracker, RNG drop cards, RNG Meter, own title screen.
+  - **Limited for now:** stats card, networth and dye API data - waiting for Hypixel's production API key.
+  - **Left out from Skyblocker:** solvers and other grey-zone helpers, Foraging, Crimson Isle and Kuudra, Farming, chat filters (full list on the Start page).
+  - **Fixed since 89:** Kismet Feather and other Catacombs Misc. Bazaar pages, Air flash on category clicks, typing and keys on 26.3, RNG Meter bosses left, `/demon credits`.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

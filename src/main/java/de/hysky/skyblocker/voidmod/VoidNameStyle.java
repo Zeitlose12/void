@@ -64,11 +64,6 @@ public final class VoidNameStyle {
 		cache = null;
 	}
 
-	/** Is SBO's customizer file there? */
-	public static boolean sboAvailable() {
-		return Files.isRegularFile(SBO);
-	}
-
 	private static @Nullable VoidNameStyle readSbo() {
 		try {
 			if (!Files.isRegularFile(SBO)) return null;
