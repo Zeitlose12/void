@@ -398,6 +398,12 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 		}
 	}
 
+	/** Demon style B: one slot as a soft hollow - a dark square with a thin shadow along its top. */
+	private static void hollow(GuiGraphicsExtractor graphics, int sx, int sy) {
+		graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x40000000);
+		graphics.fill(sx + 1, sy + 1, sx + 17, sy + 2, 0x59000000);
+	}
+
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractBackground(graphics, mouseX, mouseY, a);
@@ -406,11 +412,25 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 			de.hysky.skyblocker.voidmod.Glass.floating(graphics, getLeftPos(), this.topPos, getLeftPos() + getWidth(), this.topPos + getHeight(), 1f);
 			int iy = this.topPos + getHeight() - 3;
 			de.hysky.skyblocker.voidmod.Glass.floating(graphics, this.leftPos, iy, this.leftPos + 176, iy + 90, 1f);
+			// style B: one dark field behind the inventory and one behind the hotbar (from the real slot places), slots as soft hollows
+			int[] main = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+			int[] bar = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+			for (Slot slot : this.menu.slots) {
+				if (!(slot.container instanceof Inventory) || slot.getContainerSlot() >= 36) continue;
+				int[] box = slot.getContainerSlot() < 9 ? bar : main;
+				box[0] = Math.min(box[0], slot.x);
+				box[1] = Math.min(box[1], slot.y);
+				box[2] = Math.max(box[2], slot.x + 16);
+				box[3] = Math.max(box[3], slot.y + 16);
+			}
+			for (int[] box : new int[][]{main, bar}) {
+				if (box[0] > box[2]) continue;
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, this.leftPos + box[0] - 2, this.topPos + box[1] - 2, this.leftPos + box[2] + 2, this.topPos + box[3] + 2,
+						de.hysky.skyblocker.voidmod.Glass.argb(0.22f, 0x000000));
+			}
 			for (Slot slot : this.menu.slots) {
 				if (!(slot.container instanceof Inventory)) continue;
-				int sx = this.leftPos + slot.x;
-				int sy = this.topPos + slot.y;
-				de.hysky.skyblocker.voidmod.Glass.round(graphics, sx - 1, sy - 1, sx + 17, sy + 17, de.hysky.skyblocker.voidmod.Glass.argb(0.07f, 0xFFFFFF));
+				hollow(graphics, this.leftPos + slot.x - 1, this.topPos + slot.y - 1);
 			}
 			return;
 		}
@@ -576,11 +596,11 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 						? de.hysky.skyblocker.voidmod.Glass.argb(0.16f, de.hysky.skyblocker.voidmod.Glass.accentRgb())
 						: de.hysky.skyblocker.voidmod.Glass.argb(0.06f, 0xFFFFFF));
 				de.hysky.skyblocker.voidmod.Glass.rim(graphics, x, y, x + w, y + h, 0.14f);
-				for (int i = 0; i < rows * columns; i++) {
-					int sx = x + EDGE_PADDING + i % columns * SLOT_SIZE;
-					int sy = y + HEADER_H + i / columns * SLOT_SIZE;
-					de.hysky.skyblocker.voidmod.Glass.round(graphics, sx, sy, sx + 18, sy + 18, de.hysky.skyblocker.voidmod.Glass.argb(0.07f, 0xFFFFFF));
-				}
+				// style B: one dark field per backpack, the slots as soft hollows
+				int gx = x + EDGE_PADDING;
+				int gy = y + HEADER_H;
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, gx - 1, gy - 1, gx + columns * SLOT_SIZE + 1, gy + rows * SLOT_SIZE + 1, de.hysky.skyblocker.voidmod.Glass.argb(0.22f, 0x000000));
+				for (int i = 0; i < rows * columns; i++) hollow(graphics, gx + i % columns * SLOT_SIZE, gy + i / columns * SLOT_SIZE);
 				return;
 			}
 			//top
