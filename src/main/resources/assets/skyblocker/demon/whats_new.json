@@ -1,8 +1,7 @@
 {
- "version": 99,
+ "version": 100,
  "lines": [
-  "Drop rate: open your inventory and move the mouse over a drop in the Slayer Profit tracker - a small panel right next to it shows how often it dropped and the rate.",
-  "Older totals count the rate from now on; \"Import from SkyHanni\" again gives you the full numbers.",
-  "What's new is easier to read (solid window) and can be opened again in Settings -> About."
+  "Slayer profit: the profit no longer drops for a moment while the price lists reload - the last known price stays until the new one is there.",
+  "Smoother: the slayer total is saved every 5 minutes instead of every minute (boss kills and leaving still save right away), item names are looked up only once."
  ]
 }

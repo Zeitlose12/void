@@ -65,5 +65,7 @@
   - **"X online"** next to the version in `/demon`: how many players use Demon right now. Switch off in Settings → About.
 - **Demon 99:** **Drop rate** in the slayer profit tracker: open your inventory and move the mouse over a drop - a small panel right next to the tracker shows how often it dropped and the rate. Totals from before count the rate from now on; "Import from SkyHanni" again gives the full numbers.
   - **What's new** is a solid window now (the menu no longer shines through) and can be opened again in Settings → About.
+- **Demon 100:** **Slayer profit** stays steady: while Skyblocker reloads its price lists, the last known price is kept instead of 0, so profit and coins per hour no longer drop for a minute.
+  - **Smoother**: the slayer total is saved every 5 minutes instead of every minute (boss kills and leaving still save right away); item names are looked up once.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
