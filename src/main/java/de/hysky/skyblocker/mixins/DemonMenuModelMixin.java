@@ -19,7 +19,7 @@ import de.hysky.skyblocker.voidmod.DemonNameScreen;
 public class DemonMenuModelMixin {
 	@ModifyReturnValue(method = "extractRenderState(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;", at = @At("RETURN"), require = 0)
 	private static EntityRenderState skyblocker$noNameTagInDemonMenu(EntityRenderState state, LivingEntity entity) {
-		if (state != null && Minecraft.getInstance().screen instanceof DemonNameScreen) {
+		if (state != null && Minecraft.getInstance().gui.screen() instanceof DemonNameScreen) {
 			state.nameTag = null;
 			state.scoreText = null;
 		}
