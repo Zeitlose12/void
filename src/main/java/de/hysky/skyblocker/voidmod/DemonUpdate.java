@@ -123,6 +123,12 @@ public final class DemonUpdate {
 			VoidSettings.save();
 		}
 		if (d.seenVersion >= mine) return List.of();
+		return lines();
+	}
+
+	/** This version's "What's new" lines from the jar (also for the button in Settings → About). */
+	public static List<String> lines() {
+		int mine = current();
 		List<String> lines = new ArrayList<>();
 		try (Reader r = Minecraft.getInstance().getResourceManager().openAsReader(SkyblockerMod.id("demon/whats_new.json"))) {
 			JsonObject o = JsonParser.parseReader(r).getAsJsonObject();

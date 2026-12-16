@@ -317,18 +317,23 @@ public class VoidMenuScreen extends Screen {
 				wrapped.add(sb.toString());
 			}
 		}
-		int h = 30 + wrapped.size() * 11 + 28;
+		int lh = this.ui.lineHeight + 3;
+		int h = 32 + wrapped.size() * lh + 32;
 		int x0 = (W - w) / 2;
 		int y0 = (H - h) / 2;
-		Glass.floating(g, x0, y0, x0 + w, y0 + h, 1f);
+		// solid, so the menu behind doesn't shine through the text
+		Glass.round(g, x0 + 1, y0 + 2, x0 + w + 1, y0 + h + 2, Glass.argb(0.35f, 0x000000));
+		Glass.round(g, x0, y0, x0 + w, y0 + h, 0xF5181A20);
+		Glass.rimColor(g, x0, y0, x0 + w, y0 + h, 0.55f, Glass.accentRgb());
 		g.text(this.ui, Component.literal("◆ What's new in Demon " + DemonUpdate.current()).withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 10, Glass.accent(), true);
 		boolean xh = DemonCanvas.over(mx, my, x0 + w - 20, y0 + 6, x0 + w - 6, y0 + 20);
 		g.text(this.ui, Component.literal("×"), x0 + w - 16, y0 + 9, xh ? Glass.TEXT : Glass.TEXT_DIM, false);
-		canvas.hit(x0 + w - 20, y0 + 6, x0 + w - 6, y0 + 20, this::closeWhatsNew);
-		int ly = y0 + 28;
+		canvas.hit(x0 + w - 20, y0 + 4, x0 + w - 4, y0 + 20, this::closeWhatsNew);
+		g.fill(x0 + 10, y0 + 24, x0 + w - 10, y0 + 25, Glass.argb(0.10f, 0xFFFFFF));
+		int ly = y0 + 32;
 		for (String line : wrapped) {
 			g.text(this.ui, Component.literal(line), x0 + 14, ly, Glass.TEXT, false);
-			ly += 11;
+			ly += lh;
 		}
 		int bw = this.ui.width("Got it") + 20;
 		canvas.button(g, this.ui, mx, my, x0 + w - 12 - bw, y0 + h - 22, bw, 16, "Got it", true, this::closeWhatsNew);
@@ -1265,6 +1270,8 @@ public class VoidMenuScreen extends Screen {
 			VoidSettings.save();
 		});
 		y += 6;
+		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Show What's new again", false, () -> whatsNew = DemonUpdate.lines());
+		y += 22;
 		y = section(g, l, r, y, "Other", "");
 		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
