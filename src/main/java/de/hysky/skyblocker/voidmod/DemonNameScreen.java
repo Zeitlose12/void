@@ -87,7 +87,12 @@ public class DemonNameScreen extends Screen {
 		// your skin on the stage, in screen pixels (after the window so it is on top of the stage background)
 		if (this.minecraft != null && this.minecraft.player != null) {
 			int size = Math.round(62 * canvas.scale);
-			InventoryScreen.extractEntityInInventoryFollowsMouse(g, stage[0], stage[1], stage[2], stage[3], size, 0.0625f, mx, my, this.minecraft.player);
+			// the skin turns towards the mouse only a little, so it doesn't stare up while you click the name tag
+			int cx = (stage[0] + stage[2]) / 2;
+			int cy = (stage[1] + stage[3]) / 2;
+			int lookX = cx + (mx - cx) / 3;
+			int lookY = cy + (my - cy) / 6;
+			InventoryScreen.extractEntityInInventoryFollowsMouse(g, stage[0], stage[1], stage[2], stage[3], size, 0.0625f, lookX, lookY, this.minecraft.player);
 		}
 	}
 
