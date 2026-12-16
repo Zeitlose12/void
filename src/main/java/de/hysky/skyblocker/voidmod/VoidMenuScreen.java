@@ -1156,6 +1156,13 @@ public class VoidMenuScreen extends Screen {
 	/** Settings → About: the classic menu and the credits. */
 	private int aboutSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y) {
 		// 4. other
+		y = section(g, l, r, y, "Online", "Players using Demon right now");
+		VoidSettings.Data od = VoidSettings.get();
+		y = switchRow(g, mx, my, l, r, y, "Count me as online (no name, only a hash, kept 1 hour)", od.countOnline, () -> {
+			od.countOnline = !od.countOnline;
+			VoidSettings.save();
+		});
+		y += 6;
 		y = section(g, l, r, y, "Other", "");
 		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));

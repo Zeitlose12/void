@@ -88,6 +88,8 @@ public final class VoidSettings {
 		public String storageStyle = "SKYBLOCKER";
 		/** Title screen stats card (data from the demon-stats worker). */
 		public boolean statsCard = true;
+		/** Say "I'm playing" to the Demon worker for the "X online" count (only a hash of the UUID is kept, 1 hour). */
+		public boolean countOnline = true;
 		/** Card look: A list, B tiles, C progress, D highlight. */
 		public String statsStyle = "A";
 		/** The lines on the card, in order (keys from DemonStats.OPTIONS; "none" = empty). */

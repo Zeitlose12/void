@@ -145,7 +145,8 @@ public class SkyblockerCreditsScreen extends Screen {
 			String[][] thanks = {
 					{"DyeAddons by Anlg", "dye data and formulas (Apache-2.0)"},
 					{"SBO by SkyblockOverhaul", "idea: Tracking from /stats (Apache-2.0)"},
-					{"SkyHanni", "idea for the RNG Meter"},
+					{"SkyHanni", "ideas for the RNG Meter and the slayer profit tracker"},
+					{"SkyHanni-REPO", "slayer profit item list (MIT)"},
 					{"SkyHelper-Networth", "where Hypixel keeps wardrobe and toolkits"}};
 			for (String[] t : thanks) {
 				this.addCreditsLine(Component.literal(t[0]).withStyle(ChatFormatting.WHITE), true, true);

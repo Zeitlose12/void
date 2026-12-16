@@ -63,6 +63,10 @@ public final class DemonFrame {
 			Component name = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
 			g.text(ui, name, 12, 11, Glass.accent(), true);
 			g.text(ui, Component.literal(version()), 16 + ui.width(name), 11, Glass.TEXT_DIM, true);
+			String on = DemonOnline.label();
+			if (!on.isEmpty() && 20 + ui.width(name) + ui.width(version()) + ui.width(on) < SIDE - 4) {
+				g.text(ui, Component.literal(on), 20 + ui.width(name) + ui.width(version()), 11, 0xFF97C459, true);
+			}
 			// header panel: page name and what it is
 			Glass.floating(g, SIDE + GAP, 0, W, HEADER + 8, 1f);
 			Component pageName = Component.literal(page).withStyle(ChatFormatting.BOLD);
@@ -82,6 +86,11 @@ public final class DemonFrame {
 			g.text(ui, title, 12, 10, Glass.accent(), true);
 			int vx = 16 + ui.width(title);
 			g.text(ui, Component.literal(version()), vx, 10, Glass.TEXT_DIM, true);
+			String on = DemonOnline.label();
+			if (!on.isEmpty()) {
+				g.text(ui, Component.literal(on), vx + ui.width(version()) + 4, 10, 0xFF97C459, true);
+				vx += ui.width(on) + 4;
+			}
 			int px = vx + ui.width(version()) + 8;
 			Component pageText = Component.literal("› " + page);
 			g.text(ui, pageText, px, 10, Glass.TEXT_DIM, true);

@@ -31,6 +31,7 @@ A fair question – SkyBlock mods are a common way to steal accounts ("RATs"). S
 |---|---|---|
 | **Skyblocker's services** (`hysky.de`, `api.azureaaron.net`), the item repo on GitHub, Modrinth | Everything Skyblocker does: item prices, item data, update check | Same as Skyblocker – unchanged |
 | **Demon Stats Worker** (`demon-stats.grundsteuer.workers.dev`) | Your stats for the title screen card, dyes and networth | Your UUID + a signature from Minecraft's own Mojang key (see below). Nothing else. |
+| **Demon Stats Worker** – "X online" (switch off: `/demon` → Settings → About) | Shows how many players use Demon right now | Every 5 minutes while you play on Hypixel: your UUID + signature. The worker keeps only a one-way hash of it and the time, for one hour. |
 | **Discord app on your PC** (only if you switch on Discord status) | Shows "Playing Demon" on your Discord profile | Only what you pick in the settings (island, SkyBlock level, purse, your own text) – handed to your own Discord app, which shows it on your profile |
 
 That's all. Demon has no analytics, no tracking and no ads.
@@ -63,7 +64,7 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 - **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
 - **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, per-drop on/off
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
-- **Slayer helpers** – Re-heated Gummy warning and timer
+- **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour) and Re-heated Gummy warning and timer
 
 Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).
 
@@ -111,6 +112,7 @@ and all [Skyblocker contributors](https://github.com/SkyblockerMod/Skyblocker/gr
 ### Third-party notices
 - **Dyes** (`voidmod/DemonDyes*.java`): drop rates, stat lists and progress formulas from [DyeAddons](https://github.com/AlexanderMartens/DyeAddons) by Anlg, licensed under the Apache License 2.0 (`licenses/DyeAddons-Apache-2.0.txt`). Rewritten in Java and changed for Demon (own UI, own data source, no party commands).
 - **Tracking / Magic Find from /stats**: the idea of reading them from the *Stats & Equipment* menu comes from [SBO](https://github.com/SkyblockOverhaul/SBO) (Apache License 2.0); Demon's code is its own.
+- **Slayer profit tracker**: the idea comes from [SkyHanni](https://github.com/hannibal002/SkyHanni); which items belong to which slayer is SkyHanni-REPO's `SlayerProfitTrackerItems.json` (MIT, `licenses/SkyHanni-REPO-MIT.txt`).
 - **Networth**: the places where Hypixel keeps wardrobe, equipment and toolkits follow [SkyHelper-Networth](https://github.com/Altpapier/SkyHelper-Networth); Demon's code is its own.
 
 ## 📄 License
