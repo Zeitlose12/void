@@ -63,5 +63,7 @@
   - **Update notice**: when a newer Demon is out, a line in chat with the link and a small panel top right (GitHub is asked once per start; switch off in Settings → About). After an update, `/demon` shows **What's new** once.
   - **Storage overlay**: smooth scrolling, and the slots as soft hollows on one dark field per backpack (less to draw).
   - **"X online"** next to the version in `/demon`: how many players use Demon right now. Switch off in Settings → About.
+- **Demon 99:** **Drop rate** in the slayer profit tracker: open your inventory and move the mouse over a drop - a small panel right next to the tracker shows how often it dropped and the rate. Totals from before count the rate from now on; "Import from SkyHanni" again gives the full numbers.
+  - **What's new** is a solid window now (the menu no longer shines through) and can be opened again in Settings → About.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

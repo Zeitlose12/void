@@ -127,6 +127,8 @@ public final class DemonSlayerProfit {
 		public Map<String, Integer> items = new LinkedHashMap<>();
 		/** How often each item dropped (one drop can be several items), for the drop rate. */
 		public Map<String, Integer> drops = new LinkedHashMap<>();
+		/** Bosses already done when drops started being counted (older saves and data from before): the rate uses the bosses after it. */
+		public int dropsFrom;
 
 		Session(String boss, String tier) {
 			this.boss = boss;
@@ -310,6 +312,11 @@ public final class DemonSlayerProfit {
 		mc.player.sendSystemMessage(msg);
 	}
 
+	/** How often this item dropped, counted from {@link Session#dropsFrom}, and in how many bosses. */
+	public static int[] dropCount(Session s, String neuId) {
+		return new int[]{s.drops.getOrDefault(neuId, 0), Math.max(0, s.bosses - s.dropsFrom)};
+	}
+
 	/** True when nothing was tracked for 60 s (standing around): the time and coins per hour stop. */
 	public static boolean paused() {
 		return System.currentTimeMillis() - lastTracked > AFK_MS;
@@ -350,6 +357,15 @@ public final class DemonSlayerProfit {
 					if (s != null && s.boss != null && s.tier != null) {
 						if (s.items == null) s.items = new LinkedHashMap<>();
 						if (s.drops == null) s.drops = new LinkedHashMap<>();
+						// saved before drops were counted: count the rate only from now on
+						boolean old = false;
+						for (Map.Entry<String, Integer> it : s.items.entrySet()) {
+							if (!MOB_COINS.equals(it.getKey()) && it.getValue() > 0 && s.drops.getOrDefault(it.getKey(), 0) <= 0) old = true;
+						}
+						if (old && s.dropsFrom == 0) {
+							s.drops.clear();
+							s.dropsFrom = s.bosses;
+						}
 						bosses.put(b.getKey(), s);
 					}
 				}

@@ -30,8 +30,8 @@ public class SlayerProfitWidget extends HudWidget {
 	private static final int GAP = 3;
 	private static final int MAX_ITEMS = 8;
 	private static final int SWITCH_H = 14;
-	/** Drop rate tooltip: off for now - counts from an import or from before drops were counted give wrong rates. */
-	private static final boolean SHOW_DROP_RATE = false;
+	/** Drop rate panel next to the tracker (switch to turn it off again). */
+	private static final boolean SHOW_DROP_RATE = true;
 	private static SlayerProfitWidget instance;
 	private static long drawnAt;
 	private static boolean onTop;
@@ -106,31 +106,40 @@ public class SlayerProfitWidget extends HudWidget {
 			g.text(font, Component.literal(label), (x0 + x1 - font.width(label)) / 2, sy + 3, on ? Glass.TEXT : Glass.TEXT_DIM, false);
 		}
 		g.pose().popMatrix();
-		// drop rate of the row under the mouse
+		// drop rate of the row under the mouse: a fixed panel right next to the tracker, at the height of that row
 		DemonSlayerProfit.Session session = DemonSlayerProfit.shown();
 		if (SHOW_DROP_RATE && instance.hoverRow >= 0 && session != null && instance.hoverRow < instance.rowIds.size()) {
 			String id = instance.rowIds.get(instance.hoverRow);
-			int amount = session.items.getOrDefault(id, 0);
-			int times = Math.max(session.drops.getOrDefault(id, 0), amount > 0 ? 1 : 0);
-			// our own small glass tooltip (works the same on 26.2 and 26.3, drawn on top of the inventory)
+			int[] dc = DemonSlayerProfit.dropCount(session, id);
 			List<Component> tip = new ArrayList<>();
 			tip.add(Component.literal(DemonSlayerProfit.name(id)).withStyle(ChatFormatting.BOLD));
-			tip.add(Component.literal("Dropped " + times + "× in " + session.bosses + (session.bosses == 1 ? " boss" : " bosses")).withStyle(ChatFormatting.GRAY));
-			if (session.bosses > 0) {
-				double rate = Math.min(1.0, times / (double) session.bosses) * 100;
-				String r = rate >= 10 ? String.format(java.util.Locale.ROOT, "%.0f %%", rate) : String.format(java.util.Locale.ROOT, "%.2f %%", rate);
+			if (dc[1] <= 0) {
+				tip.add(Component.literal("No drop rate yet - do a boss first").withStyle(ChatFormatting.GRAY));
+			} else {
+				tip.add(Component.literal("Dropped " + dc[0] + "× in " + dc[1] + (dc[1] == 1 ? " boss" : " bosses")).withStyle(ChatFormatting.GRAY));
+				double rate = Math.min(1.0, dc[0] / (double) dc[1]) * 100;
+				String r = rate >= 10 || rate == 0 ? String.format(java.util.Locale.ROOT, "%.0f %%", rate) : String.format(java.util.Locale.ROOT, "%.2f %%", rate);
 				tip.add(Component.literal("Drop rate: " + r).withColor(0xCECBF6));
+				if (session.dropsFrom > 0) tip.add(Component.literal("counted since boss " + session.dropsFrom).withStyle(ChatFormatting.DARK_GRAY));
 			}
-			tip.add(Component.literal("- / + changes it by one").withStyle(ChatFormatting.DARK_GRAY));
 			int tw = 0;
 			for (Component c : tip) tw = Math.max(tw, font.width(c));
+			int pw = tw + 10;
 			int th = tip.size() * 10 + 6;
-			int tx = mx + 12;
-			int ty = my - 12;
-			if (tx + tw + 12 > Minecraft.getInstance().getWindow().getGuiScaledWidth()) tx = mx - tw - 16;
-			ty = Math.max(2, Math.min(ty, Minecraft.getInstance().getWindow().getGuiScaledHeight() - th - 2));
-			Glass.floating(g, tx, ty, tx + tw + 10, ty + th, 1f);
-			for (int k = 0; k < tip.size(); k++) g.text(font, tip.get(k), tx + 5, ty + 4 + k * 10, k == 0 ? Glass.TEXT : 0xFFFFFFFF, false);
+			float s2 = hudScale();
+			float ws2 = instance.voidScale();
+			// widget coordinates: right of the tracker, or left of it when there is no room on the right
+			int px = W + 4;
+			if ((instance.getX() + (W + 4 + pw) * ws2) * s2 > Minecraft.getInstance().getWindow().getGuiScaledWidth()) px = -4 - pw;
+			int py = instance.rowsTop + instance.hoverRow * 10 - 4;
+			g.pose().pushMatrix();
+			g.pose().scale(s2, s2);
+			g.pose().translate(instance.getX(), instance.getY());
+			g.pose().scale(ws2, ws2);
+			Glass.round(g, px, py, px + pw, py + th, 0xF5181A20);
+			Glass.rim(g, px, py, px + pw, py + th, 0.18f);
+			for (int k = 0; k < tip.size(); k++) g.text(font, tip.get(k), px + 5, py + 4 + k * 10, k == 0 ? Glass.TEXT : 0xFFFFFFFF, false);
+			g.pose().popMatrix();
 		}
 	}
 
