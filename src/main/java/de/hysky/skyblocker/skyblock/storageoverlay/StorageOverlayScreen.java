@@ -501,6 +501,11 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 		}
 
 		@Override
+		protected boolean smoothScroll() {
+			return de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED;
+		}
+
+		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 			super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
 

@@ -141,6 +141,11 @@ public abstract class SearchableGridWidget extends AbstractContainerWidget {
 
 	protected abstract Collection<? extends AbstractWidget> filterWidgets(String input);
 
+	/** Demon: glide to the new scroll position instead of jumping (the storage overlay uses it). */
+	protected boolean smoothScroll() {
+		return false;
+	}
+
 	@Override
 	public List<? extends GuiEventListener> children() {
 		return List.of(searchField, widgetsContainer);
@@ -154,6 +159,10 @@ public abstract class SearchableGridWidget extends AbstractContainerWidget {
 
 	private class WidgetsContainer extends AbstractContainerWidget {
 		protected GridLayout grid = new GridLayout();
+		/** Demon smooth scrolling: where the scroll is gliding to (-1 = not gliding). */
+		private double target = -1;
+		private long lastNanos;
+		private boolean gliding;
 
 		private WidgetsContainer() {
 			super(0, 0, SearchableGridWidget.this.getWidth(), SearchableGridWidget.this.getHeight() - TEXT_FIELD_HEIGHT, Component.literal("Grid"), AbstractScrollArea.defaultSettings(8));
@@ -202,6 +211,31 @@ public abstract class SearchableGridWidget extends AbstractContainerWidget {
 		public void setScrollAmount(double scrollY) {
 			super.setScrollAmount(scrollY);
 			grid.setY(getY() - (int) scrollAmount());
+			// scrollbar drag or a jump from code: stop gliding
+			if (!gliding) target = -1;
+		}
+
+		@Override
+		public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+			if (!smoothScroll() || !scrollable() || scrollY == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+			if (target < 0) target = scrollAmount();
+			target = Math.max(0, Math.min(maxScrollAmount(), target - scrollY * scrollRate()));
+			return true;
+		}
+
+		/** Moves the scroll a part of the way to the target, by frame time, so it feels the same at any FPS. */
+		private void glide() {
+			long now = System.nanoTime();
+			float dt = lastNanos == 0 ? 0.016f : Math.min(0.1f, (now - lastNanos) / 1_000_000_000f);
+			lastNanos = now;
+			if (target < 0) return;
+			double cur = scrollAmount();
+			double next = cur + (target - cur) * Math.min(1f, dt * 16f);
+			if (Math.abs(target - next) < 0.5) next = target;
+			gliding = true;
+			setScrollAmount(next);
+			gliding = false;
+			if (next == target) target = -1;
 		}
 
 		private boolean isVisible(AbstractWidget widget) {
@@ -210,6 +244,7 @@ public abstract class SearchableGridWidget extends AbstractContainerWidget {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
+			glide();
 			context.enableScissor(getX(), getY(), getRight(), getBottom());
 			for (AbstractWidget widget : filteredWidgets) {
 				if (isVisible(widget)) widget.extractRenderState(context, mouseX, mouseY, deltaTicks);
