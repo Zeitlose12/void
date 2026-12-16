@@ -231,13 +231,14 @@ public class VoidDropsScreen extends Screen {
 		int vx = x + 14 + this.ui.width("Vol");
 		g.text(this.ui, Component.literal("Vol"), x + 10, y + 4, Glass.TEXT_DIM, true);
 		canvas.button(g, this.ui, mx, my, vx, y, 16, 16, "−", false, () -> {
-			d.volume = Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
+			// 10 % steps up to 100 %, then 50 % steps up to 500 %
+			d.volume = d.volume > 1.01f ? Math.max(1f, Math.round((d.volume - 0.5f) * 10) / 10f) : Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
 			VoidDrops.save();
 		});
 		Glass.tile(g, vx + 18, y, vx + 58, y + 16, 1f, false);
 		g.centeredText(this.ui, Component.literal(d.volume < 0.01f ? "off" : vol), vx + 38, y + 4, Glass.TEXT);
 		canvas.button(g, this.ui, mx, my, vx + 60, y, 16, 16, "+", false, () -> {
-			d.volume = Math.min(1f, Math.round((d.volume + 0.1f) * 10) / 10f);
+			d.volume = d.volume >= 0.99f ? Math.min(5f, Math.round((d.volume + 0.5f) * 10) / 10f) : Math.min(1f, Math.round((d.volume + 0.1f) * 10) / 10f);
 			VoidDrops.save();
 		});
 

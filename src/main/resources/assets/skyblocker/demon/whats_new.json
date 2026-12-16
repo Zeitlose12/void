@@ -1,6 +1,7 @@
 {
- "version": "102",
+ "version": "103",
  "lines": [
-  "Slayer profit counts every shard again (Packmaster Shard and others) - before, only the first one of a kind was counted."
+  "Slayer profit: the count stands in front and big counts are short, like SkyHanni - \"3.6k× Wolf Tooth\".",
+  "Drop sound: louder (Master volume) and up to 500 % in /demon -> RNG Drops."
  ]
 }

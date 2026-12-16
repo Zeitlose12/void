@@ -197,7 +197,7 @@ public class SlayerProfitWidget extends HudWidget {
 					.sorted((a, b) -> Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue()))
 					.limit(MAX_ITEMS)
 					.peek(e -> ids.add(e.getKey()))
-					.forEach(e -> rows.add(new String[]{DemonSlayerProfit.name(e.getKey()) + (DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : " ×" + e.getValue()),
+					.forEach(e -> rows.add(new String[]{(DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : (e.getValue() >= 1000 ? DemonValuePanel.coins(e.getValue()) : String.valueOf(e.getValue())) + "× ") + DemonSlayerProfit.name(e.getKey()),
 							DemonValuePanel.coins(DemonSlayerProfit.price(e.getKey()) * e.getValue())}));
 			// shorten the names here (4 times a second) instead of in every frame
 			Font f = Minecraft.getInstance().font;
@@ -212,7 +212,7 @@ public class SlayerProfitWidget extends HudWidget {
 
 	@Override
 	protected void extractWidgetRenderStateForConfig(GuiGraphicsExtractor g, float delta) {
-		List<String[]> rows = List.of(new String[]{"Wolf Tooth ×412", "2.1M"}, new String[]{"Hamster Wheel ×18", "3.4M"},
+		List<String[]> rows = List.of(new String[]{"412× Wolf Tooth", "2.1M"}, new String[]{"18× Hamster Wheel", "3.4M"},
 				new String[]{"Sven Fragment ×2", "17.8M"});
 		rowIds = List.of();
 		draw(g, "Sven V", 24, 22_100_000, 54 * 60_000L + 12_000L, rows, 1_200_000, false);
@@ -264,7 +264,15 @@ public class SlayerProfitWidget extends HudWidget {
 				vr = W - 33;
 			}
 			String left = DemonCanvas.fit(font, r[0], vr - 10 - font.width(r[1]));
-			g.text(font, Component.literal(left), 6, ly, Glass.TEXT, false);
+			// the count in front a bit dimmer, the name in white (like SkyHanni)
+			int cut = left.indexOf("× ");
+			if (cut > 0 && Character.isDigit(left.charAt(0))) {
+				String count = left.substring(0, cut + 2);
+				g.text(font, Component.literal(count), 6, ly, 0xFFB8BDC8, false);
+				g.text(font, Component.literal(left.substring(cut + 2)), 6 + font.width(count), ly, Glass.TEXT, false);
+			} else {
+				g.text(font, Component.literal(left), 6, ly, Glass.TEXT, false);
+			}
 			g.text(font, Component.literal(r[1]), vr - font.width(r[1]), ly, Glass.GOLD, false);
 			ly += 10;
 		}

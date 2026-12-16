@@ -72,5 +72,7 @@
   - **Smoother**: the tracker shortens its names 4 times a second instead of every frame; the chat prefix colours are worked out once.
   - From now on small updates are 101.1, 101.2, ... and big ones 102.
 - **Demon 102:** **Slayer profit** counts every shard again: Hypixel moves shards straight on to the Hunting Box, and Demon took that for "thrown away" and skipped the next drop of the same shard. Now every new item counts, like SkyHanni.
+- **Demon 103:** **Slayer profit** shows the count in front, short for big numbers, like SkyHanni: "3.6k× Wolf Tooth" instead of "Wolf Tooth ×3634".
+  - **Drop sound** is louder and goes up to **500 %**: it plays as a menu sound now (Master volume) - above 100 % it is played several times at once. 10 % steps up to 100 %, then 50 % steps.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
