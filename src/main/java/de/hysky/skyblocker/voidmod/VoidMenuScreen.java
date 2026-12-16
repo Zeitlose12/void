@@ -483,8 +483,7 @@ public class VoidMenuScreen extends Screen {
 		int green = 0x97C459;
 		Object[][] rows = {
 				{"Show slayer profit tracker", d.slayerProfit, (Runnable) () -> d.slayerProfit = !d.slayerProfit},
-				{"Count mob kill coins (like SkyHanni)", d.slayerProfitMobCoins, (Runnable) () -> d.slayerProfitMobCoins = !d.slayerProfitMobCoins},
-				{"Show the saved total instead of this session", d.slayerProfitTotal, (Runnable) () -> d.slayerProfitTotal = !d.slayerProfitTotal}};
+				{"Count mob kill coins (like SkyHanni)", d.slayerProfitMobCoins, (Runnable) () -> d.slayerProfitMobCoins = !d.slayerProfitMobCoins}};
 		int h = 22 + rows.length * 18 + 22;
 		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
 		Glass.rimColor(g, x, y, r, y + h, 0.55f, green);

@@ -95,6 +95,9 @@ public final class DemonSlayerProfit {
 	private static final Map<String, Integer> DROPPED = new HashMap<>();
 	private static long droppedAt;
 	private static long ignoreUntil;
+	/** Last time something was tracked (drop, mob coins, boss): like SkyHanni the time pauses after 60 s without. */
+	private static long lastTracked;
+	private static final long AFK_MS = 60_000;
 	private static long sackMenuUntil;
 	private static @Nullable Screen lastScreen;
 	private static @Nullable ClientLevel lastLevel;
@@ -164,6 +167,11 @@ public final class DemonSlayerProfit {
 					}
 					return 1;
 				}))))));
+	}
+
+	/** True when nothing was tracked for 60 s (standing around): the time and coins per hour stop. */
+	public static boolean paused() {
+		return System.currentTimeMillis() - lastTracked > AFK_MS;
 	}
 
 	/** − / + in the inventory: corrects a drop by one, in the session and the saved total. */
@@ -311,7 +319,7 @@ public final class DemonSlayerProfit {
 			inArea = checkArea();
 		}
 		boolean counting = inQuest && inArea;
-		if (counting) each(s -> s.activeMs += 50);
+		if (counting && !paused()) each(s -> s.activeMs += 50);
 
 		// spawn cost: the purse drop a moment after "SLAYER QUEST STARTED!"
 		if (costTicks >= 0 && --costTicks < 0) {
@@ -340,7 +348,10 @@ public final class DemonSlayerProfit {
 		double purse = Utils.getPurse();
 		if (lastPurse >= 0 && purse > lastPurse && counting && screen == null && now - screenClosedAt > 2000 && VoidSettings.get().slayerProfitMobCoins) {
 			double gain = purse - lastPurse;
-			if (gain != 1 && gain < 100_000) each(x -> x.items.merge(MOB_COINS, (int) Math.round(gain), Integer::sum));
+			if (gain != 1 && gain < 100_000) {
+				each(x -> x.items.merge(MOB_COINS, (int) Math.round(gain), Integer::sum));
+				lastTracked = now;
+			}
 		}
 		lastPurse = purse;
 
@@ -408,10 +419,12 @@ public final class DemonSlayerProfit {
 		switch (text.trim()) {
 			case "SLAYER QUEST STARTED!" -> {
 				costTicks = 40;
+				lastTracked = System.currentTimeMillis();
 				return;
 			}
 			case "SLAYER QUEST COMPLETE!" -> {
 				each(x -> x.bosses++);
+				lastTracked = System.currentTimeMillis();
 				save();
 				return;
 			}
@@ -445,6 +458,7 @@ public final class DemonSlayerProfit {
 		Set<String> allowed = ALLOWED.get(currentBoss);
 		if (allowed == null || !allowed.contains(neuId)) return;
 		each(x -> x.items.merge(neuId, amount, Integer::sum));
+		lastTracked = System.currentTimeMillis();
 	}
 
 	/** Bazaar sell price or lowest BIN of one item, refreshed once a minute. */

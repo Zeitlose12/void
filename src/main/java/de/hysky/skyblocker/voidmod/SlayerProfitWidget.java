@@ -152,7 +152,7 @@ public class SlayerProfitWidget extends HudWidget {
 			cachedProfit = DemonSlayerProfit.total(s) - s.spawnCost;
 		}
 		rowIds = cachedIds;
-		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, cachedRows, s.spawnCost);
+		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, cachedRows, s.spawnCost, true);
 	}
 
 	@Override
@@ -160,10 +160,10 @@ public class SlayerProfitWidget extends HudWidget {
 		List<String[]> rows = List.of(new String[]{"Wolf Tooth ×412", "2.1M"}, new String[]{"Hamster Wheel ×18", "3.4M"},
 				new String[]{"Sven Fragment ×2", "17.8M"});
 		rowIds = List.of();
-		draw(g, "Sven V", 24, 22_100_000, 54 * 60_000L + 12_000L, rows, 1_200_000);
+		draw(g, "Sven V", 24, 22_100_000, 54 * 60_000L + 12_000L, rows, 1_200_000, false);
 	}
 
-	private void draw(GuiGraphicsExtractor g, String boss, int bosses, double profit, long ms, List<String[]> rows, double cost) {
+	private void draw(GuiGraphicsExtractor g, String boss, int bosses, double profit, long ms, List<String[]> rows, double cost, boolean live) {
 		Font font = Minecraft.getInstance().font;
 		int y = 0;
 		// 1. title with the boss as a chip
@@ -175,14 +175,15 @@ public class SlayerProfitWidget extends HudWidget {
 		y += 16 + GAP;
 		// 2. three small panels
 		double hours = ms / 3_600_000.0;
+		boolean paused = live && DemonSlayerProfit.paused();
 		String[][] stats = {{"Bosses", String.valueOf(bosses)},
 				{"Per hour", hours >= 1 / 60.0 ? DemonValuePanel.coins(profit / hours) : "-"},
-				{"Time", time(ms)}};
+				{paused ? "Paused" : "Time", time(ms)}};
 		int tw = (W - 2 * GAP) / 3;
 		for (int i = 0; i < 3; i++) {
 			int x = i * (tw + GAP);
 			Glass.floating(g, x, y, x + tw, y + 22, 1f);
-			g.text(font, Component.literal(stats[i][0]), x + 5, y + 3, Glass.TEXT_DIM, false);
+			g.text(font, Component.literal(stats[i][0]), x + 5, y + 3, paused && i == 2 ? 0xFFF09595 : Glass.TEXT_DIM, false);
 			g.text(font, Component.literal(stats[i][1]), x + 5, y + 12, Glass.TEXT, true);
 		}
 		y += 22 + GAP;
@@ -220,7 +221,8 @@ public class SlayerProfitWidget extends HudWidget {
 		String p = (profit >= 0 ? "+" : "-") + DemonValuePanel.coins(Math.abs(profit));
 		String label = DemonSlayerProfit.showingTotal() ? "Total profit" : "Profit";
 		g.text(font, Component.literal(label).withStyle(ChatFormatting.BOLD), 6, y + 4, Glass.TEXT, true);
-		g.text(font, Component.literal(p).withStyle(ChatFormatting.BOLD), W - 6 - font.width(p) - 1, y + 4, profit >= 0 ? 0xFF97C459 : 0xFFF09595, true);
+		Component pc = Component.literal(p).withStyle(ChatFormatting.BOLD);
+		g.text(font, pc, W - 7 - font.width(pc), y + 4, profit >= 0 ? 0xFF97C459 : 0xFFF09595, true);
 		y += 16;
 		this.w = W;
 		this.h = y;
