@@ -64,7 +64,11 @@ public final class DemonFrame {
 			g.text(ui, name, 12, 11, Glass.accent(), true);
 			g.text(ui, Component.literal(version()), 16 + ui.width(name), 11, Glass.TEXT_DIM, true);
 			String on = DemonOnline.label();
-			if (!on.isEmpty() && 20 + ui.width(name) + ui.width(version()) + ui.width(on) < SIDE - 4) {
+			int room = SIDE - 6 - (20 + ui.width(name) + ui.width(version()));
+			// "· 1 online", or shorter "· 1 on" / "· 1" when the version is long (v100, v100.1)
+			if (!on.isEmpty() && ui.width(on) > room) on = on.replace(" online", " on");
+			if (!on.isEmpty() && ui.width(on) > room) on = on.replace(" on", "");
+			if (!on.isEmpty() && ui.width(on) <= room) {
 				g.text(ui, Component.literal(on), 20 + ui.width(name) + ui.width(version()), 11, 0xFF97C459, true);
 			}
 			// header panel: page name and what it is

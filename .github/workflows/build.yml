@@ -48,7 +48,7 @@ jobs:
         id: clean
         run: |
           V=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          N=$(echo "$V" | sed -n 's/.*+demon\.\([0-9]*\)$/\1/p')
+          N=$(echo "$V" | sed -n 's/.*+demon\.\([0-9][0-9.]*\)$/\1/p')
           BASE=${V%%+*}
           echo "n=$N" >> "$GITHUB_OUTPUT"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"

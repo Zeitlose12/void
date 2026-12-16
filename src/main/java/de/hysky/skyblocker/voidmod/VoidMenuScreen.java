@@ -325,7 +325,7 @@ public class VoidMenuScreen extends Screen {
 		Glass.round(g, x0 + 1, y0 + 2, x0 + w + 1, y0 + h + 2, Glass.argb(0.35f, 0x000000));
 		Glass.round(g, x0, y0, x0 + w, y0 + h, 0xF5181A20);
 		Glass.rimColor(g, x0, y0, x0 + w, y0 + h, 0.55f, Glass.accentRgb());
-		g.text(this.ui, Component.literal("◆ What's new in Demon " + DemonUpdate.current()).withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 10, Glass.accent(), true);
+		g.text(this.ui, Component.literal("◆ What's new in Demon " + DemonUpdate.currentName()).withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 10, Glass.accent(), true);
 		boolean xh = DemonCanvas.over(mx, my, x0 + w - 20, y0 + 6, x0 + w - 6, y0 + 20);
 		g.text(this.ui, Component.literal("×"), x0 + w - 16, y0 + 9, xh ? Glass.TEXT : Glass.TEXT_DIM, false);
 		canvas.hit(x0 + w - 20, y0 + 4, x0 + w - 4, y0 + 20, this::closeWhatsNew);

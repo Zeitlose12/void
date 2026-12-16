@@ -38,6 +38,7 @@ public final class DemonUpdate {
 	private static final long SHOW_MS = 8000;
 	private static boolean checked;
 	private static int newer = -1;
+	private static String newerName = "";
 	private static long shownAt;
 
 	private DemonUpdate() {}
@@ -52,18 +53,37 @@ public final class DemonUpdate {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.DEMO_TIMER, SkyblockerMod.id("demon_update"), (g, _) -> draw(g));
 	}
 
-	/** This Demon's number (98 for …+demon.98+26.3), or -1. */
+	/**
+	 * This Demon's version as one number to compare: 100 -> 100000, 100.1 -> 100001, 101 -> 101000 (-1 if unknown).
+	 * Small updates are 100.1, 100.2, ...; big ones 101.
+	 */
 	public static int current() {
 		return number(SkyblockerMod.VERSION);
 	}
 
-	private static int number(String v) {
+	/** "100.1" from the mod version, for showing it. */
+	public static String currentName() {
+		return name(SkyblockerMod.VERSION);
+	}
+
+	/** "100.1" from "...demon.100.1+26.3" or a tag "v...demon.100.1", or "" if there is none. */
+	static String name(String v) {
 		int i = v.lastIndexOf("demon.");
-		if (i < 0) return -1;
+		if (i < 0) return "";
 		StringBuilder n = new StringBuilder();
-		for (int k = i + 6; k < v.length() && Character.isDigit(v.charAt(k)); k++) n.append(v.charAt(k));
+		for (int k = i + 6; k < v.length() && (Character.isDigit(v.charAt(k)) || v.charAt(k) == '.'); k++) n.append(v.charAt(k));
+		while (!n.isEmpty() && n.charAt(n.length() - 1) == '.') n.setLength(n.length() - 1);
+		return n.toString();
+	}
+
+	static int number(String v) {
+		String n = name(v);
+		if (n.isEmpty()) return -1;
+		String[] parts = n.split("\\.");
 		try {
-			return n.isEmpty() ? -1 : Integer.parseInt(n.toString());
+			int major = Integer.parseInt(parts[0]);
+			int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+			return major * 1000 + Math.min(999, minor);
 		} catch (NumberFormatException _) {
 			return -1;
 		}
@@ -72,7 +92,9 @@ public final class DemonUpdate {
 	private static void check() {
 		try {
 			JsonObject release = JsonParser.parseString(Http.sendGetRequest(LATEST)).getAsJsonObject();
-			int latest = number(release.get("tag_name").getAsString());
+			String tag = release.get("tag_name").getAsString();
+			int latest = number(tag);
+			String latestName = name(tag);
 			String url = release.get("html_url").getAsString();
 			int mine = current();
 			if (latest <= 0 || mine <= 0 || latest <= mine || !url.startsWith("https://github.com/Zeitlose12/void/")) return;
@@ -80,10 +102,11 @@ public final class DemonUpdate {
 			mc.execute(() -> {
 				if (mc.player == null) return;
 				newer = latest;
+				newerName = latestName;
 				shownAt = System.currentTimeMillis();
 				Component link = Component.literal("[Get it]").withStyle(s -> s.withColor(ChatFormatting.LIGHT_PURPLE).withUnderlined(true)
 						.withClickEvent(new ClickEvent.OpenUrl(URI.create(url))));
-				mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal("Demon " + latest + " is out - you have " + mine + ". ").withStyle(ChatFormatting.WHITE)).append(link));
+				mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal("Demon " + latestName + " is out - you have " + currentName() + ". ").withStyle(ChatFormatting.WHITE)).append(link));
 			});
 		} catch (Exception e) {
 			LOGGER.warn("[Demon] Update check failed (no internet or GitHub busy) - trying again next start", e);
@@ -100,8 +123,8 @@ public final class DemonUpdate {
 		Minecraft mc = Minecraft.getInstance();
 		Font font = mc.font;
 		float a = t < 300 ? t / 300f : t > SHOW_MS - 500 ? (SHOW_MS - t) / 500f : 1f;
-		String title = "Demon " + newer + " is out";
-		String sub = "You have " + current() + " · link in chat";
+		String title = "Demon " + newerName + " is out";
+		String sub = "You have " + currentName() + " · link in chat";
 		int w = Math.max(font.width(title), font.width(sub)) + 30;
 		int x1 = g.guiWidth() - 6;
 		int x0 = x1 - w;
@@ -117,6 +140,11 @@ public final class DemonUpdate {
 		VoidSettings.Data d = VoidSettings.get();
 		int mine = current();
 		if (mine <= 0) return List.of();
+		// saved by 98-100 as the plain number (100): now 100 -> 100000
+		if (d.seenVersion > 0 && d.seenVersion < 1000) {
+			d.seenVersion *= 1000;
+			VoidSettings.save();
+		}
 		if (d.seenVersion < 0) {
 			// first start with this setting: an update when Demon's settings were there before, else a new install
 			d.seenVersion = VoidSettings.existedBefore() ? mine - 1 : mine;
@@ -132,7 +160,7 @@ public final class DemonUpdate {
 		List<String> lines = new ArrayList<>();
 		try (Reader r = Minecraft.getInstance().getResourceManager().openAsReader(SkyblockerMod.id("demon/whats_new.json"))) {
 			JsonObject o = JsonParser.parseReader(r).getAsJsonObject();
-			if (o.get("version").getAsInt() != mine) return List.of();
+			if (number("demon." + o.get("version").getAsString()) != mine) return List.of();
 			for (JsonElement e : o.getAsJsonArray("lines")) lines.add(e.getAsString());
 		} catch (Exception _) {
 			return List.of();

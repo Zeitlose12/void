@@ -1,7 +1,8 @@
 {
- "version": 100,
+ "version": "100.1",
  "lines": [
-  "Slayer profit: the profit no longer drops for a moment while the price lists reload - the last known price stays until the new one is there.",
-  "Smoother: the slayer total is saved every 5 minutes instead of every minute (boss kills and leaving still save right away), item names are looked up only once."
+  "Slayer profit: books show their enchantment (\"Critical VI\" instead of \"Enchanted Book\"), pets their rarity - like SkyHanni.",
+  "\"X online\" fits next to longer versions again (v100 and up).",
+  "A bit less work per frame for the tracker and the chat."
  ]
 }
