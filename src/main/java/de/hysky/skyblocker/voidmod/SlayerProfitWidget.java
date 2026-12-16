@@ -26,7 +26,7 @@ import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
  */
 @RegisterWidget
 public class SlayerProfitWidget extends HudWidget {
-	private static final int W = 162;
+	private static final int W = 174;
 	private static final int GAP = 3;
 	private static final int MAX_ITEMS = 8;
 	/** Extra room between the last drop and the spawn costs. */
@@ -199,11 +199,13 @@ public class SlayerProfitWidget extends HudWidget {
 					.sorted((a, b) -> Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue()))
 					.limit(MAX_ITEMS)
 					.peek(e -> ids.add(e.getKey()))
-					.forEach(e -> rows.add(new String[]{(DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : (e.getValue() >= 1000 ? DemonValuePanel.coins(e.getValue()) : String.valueOf(e.getValue())) + "× ") + DemonSlayerProfit.name(e.getKey()),
-							DemonValuePanel.coins(DemonSlayerProfit.price(e.getKey()) * e.getValue())}));
+					// {count, name, value}: the count in its own column (left aligned like SkyHanni), the names in one line
+					.forEach(e -> rows.add(new String[]{DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : (e.getValue() >= 1000 ? DemonValuePanel.coins(e.getValue()) : String.valueOf(e.getValue())),
+							DemonSlayerProfit.name(e.getKey()), DemonValuePanel.coins(DemonSlayerProfit.price(e.getKey()) * e.getValue())}));
 			// shorten the names here (4 times a second) instead of in every frame
 			Font f = Minecraft.getInstance().font;
-			for (String[] r : rows) r[0] = DemonCanvas.fit(f, r[0], W - 16 - f.width(r[1]));
+			int nameX = nameX(f, rows);
+			for (String[] r : rows) r[1] = DemonCanvas.fit(f, r[1], W - 14 - f.width(r[2]) - nameX);
 			cachedRows = rows;
 			cachedIds = ids;
 			cachedProfit = DemonSlayerProfit.total(s) - s.spawnCost;
@@ -214,10 +216,17 @@ public class SlayerProfitWidget extends HudWidget {
 
 	@Override
 	protected void extractWidgetRenderStateForConfig(GuiGraphicsExtractor g, float delta) {
-		List<String[]> rows = List.of(new String[]{"412× Wolf Tooth", "2.1M"}, new String[]{"18× Hamster Wheel", "3.4M"},
-				new String[]{"Sven Fragment ×2", "17.8M"});
+		List<String[]> rows = List.of(new String[]{"412", "Wolf Tooth", "2.1M"}, new String[]{"18", "Hamster Wheel", "3.4M"},
+				new String[]{"2", "Sven Fragment", "17.8M"});
 		rowIds = List.of();
 		draw(g, "Sven V", 24, 22_100_000, 54 * 60_000L + 12_000L, rows, 1_200_000, false);
+	}
+
+	/** Where the names start: behind the widest count and its "×". */
+	private static int nameX(Font font, List<String[]> rows) {
+		int cw = 0;
+		for (String[] r : rows) cw = Math.max(cw, font.width(r[0]));
+		return cw == 0 ? 6 : 6 + cw + 4 + font.width("×") + 5;
 	}
 
 	private void draw(GuiGraphicsExtractor g, String boss, int bosses, double profit, long ms, List<String[]> rows, double cost, boolean live) {
@@ -254,6 +263,7 @@ public class SlayerProfitWidget extends HudWidget {
 			ly += 10;
 		}
 		rowsTop = ly;
+		int nameX = nameX(font, rows);
 		for (int i = 0; i < rows.size(); i++) {
 			String[] r = rows.get(i);
 			// in the inventory: the row under the mouse gets − and + to correct a drop by one (not mob kill coins)
@@ -266,17 +276,14 @@ public class SlayerProfitWidget extends HudWidget {
 				g.text(font, Component.literal("+"), W - 14, ly, 0xFF97C459, false);
 				vr = W - 33;
 			}
-			String left = DemonCanvas.fit(font, r[0], vr - 10 - font.width(r[1]));
-			// the count in front in the accent colour of the title, the name in white
-			int cut = left.indexOf("× ");
-			if (cut > 0 && Character.isDigit(left.charAt(0))) {
-				String count = left.substring(0, cut + 2);
-				g.text(font, Component.literal(count), 6, ly, Glass.accent(), false);
-				g.text(font, Component.literal(left.substring(cut + 2)), 6 + font.width(count), ly, Glass.TEXT, false);
-			} else {
-				g.text(font, Component.literal(left), 6, ly, Glass.TEXT, false);
+			// count left aligned in the accent colour, "×", then the name - every name starts on the same line
+			if (!r[0].isEmpty()) {
+				g.text(font, Component.literal(r[0]), 6, ly, Glass.accent(), false);
+				g.text(font, Component.literal("×"), nameX - 5 - font.width("×"), ly, Glass.accent(), false);
 			}
-			g.text(font, Component.literal(r[1]), vr - font.width(r[1]), ly, Glass.GOLD, false);
+			String name = DemonCanvas.fit(font, r[1], vr - 8 - font.width(r[2]) - nameX);
+			g.text(font, Component.literal(name), nameX, ly, Glass.TEXT, false);
+			g.text(font, Component.literal(r[2]), vr - font.width(r[2]), ly, Glass.GOLD, false);
 			ly += 10;
 		}
 		String c = "-" + DemonValuePanel.coins(cost);
