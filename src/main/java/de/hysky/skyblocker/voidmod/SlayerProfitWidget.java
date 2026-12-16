@@ -199,6 +199,9 @@ public class SlayerProfitWidget extends HudWidget {
 					.peek(e -> ids.add(e.getKey()))
 					.forEach(e -> rows.add(new String[]{DemonSlayerProfit.name(e.getKey()) + (DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : " ×" + e.getValue()),
 							DemonValuePanel.coins(DemonSlayerProfit.price(e.getKey()) * e.getValue())}));
+			// shorten the names here (4 times a second) instead of in every frame
+			Font f = Minecraft.getInstance().font;
+			for (String[] r : rows) r[0] = DemonCanvas.fit(f, r[0], W - 16 - f.width(r[1]));
 			cachedRows = rows;
 			cachedIds = ids;
 			cachedProfit = DemonSlayerProfit.total(s) - s.spawnCost;
