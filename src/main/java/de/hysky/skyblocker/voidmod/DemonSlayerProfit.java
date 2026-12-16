@@ -109,6 +109,9 @@ public final class DemonSlayerProfit {
 	private static final int[] COUNTS = new int[36];
 	private static int areaTicks;
 	private static final Map<String, Double> PRICES = new HashMap<>();
+	private static final Map<String, Double> LAST_PRICES = new HashMap<>();
+	/** Item names, looked up once (they don't change). */
+	private static final Map<String, String> NAMES = new HashMap<>();
 	private static long pricesAt;
 
 	private static @Nullable String current;
@@ -639,19 +642,28 @@ public final class DemonSlayerProfit {
 		if (MOB_COINS.equals(neuId)) return 1;
 		return PRICES.computeIfAbsent(neuId, id -> {
 			FlexibleItemStack stack = ItemRepository.filesImported() ? ItemRepository.getItemStack(id) : null;
-			if (stack == null) return 0d;
 			// Bazaar "instant buy" (= sell offer) like SkyHanni's default, else lowest BIN
-			OptionalDouble p = ItemUtils.getItemPrice(stack.getStackOrThrow().getSkyblockApiId(), true);
-			return p.isPresent() ? p.getAsDouble() : 0d;
+			OptionalDouble p = stack == null ? OptionalDouble.empty() : ItemUtils.getItemPrice(stack.getStackOrThrow().getSkyblockApiId(), true);
+			// while Skyblocker reloads its price lists an item has no price for a moment: keep the last one instead of 0,
+			// so the profit doesn't jump down for a minute
+			if (p.isPresent() && p.getAsDouble() > 0) {
+				LAST_PRICES.put(id, p.getAsDouble());
+				return p.getAsDouble();
+			}
+			return LAST_PRICES.getOrDefault(id, 0d);
 		});
 	}
 
 	/** Display name of an item (from the item repo), or the id. */
 	public static String name(String neuId) {
 		if (MOB_COINS.equals(neuId)) return "Mob kill coins";
+		String known = NAMES.get(neuId);
+		if (known != null) return known;
 		FlexibleItemStack stack = ItemRepository.filesImported() ? ItemRepository.getItemStack(neuId) : null;
 		if (stack == null) return neuId;
-		return ChatFormatting.stripFormatting(stack.getStackOrThrow().getHoverName().getString());
+		String n = ChatFormatting.stripFormatting(stack.getStackOrThrow().getHoverName().getString());
+		NAMES.put(neuId, n);
+		return n;
 	}
 
 	public static double total(Session s) {
