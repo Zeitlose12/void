@@ -39,6 +39,8 @@ public class SlayerProfitWidget extends HudWidget {
 	private List<String> cachedIds = List.of();
 	/** Where the drop rows were drawn last (widget coordinates), for the − / + buttons in the inventory. */
 	private int rowsTop = -1000;
+	/** Drop row under the mouse while the inventory is open (-1 = none): it gets − and +. */
+	private int hoverRow = -1;
 	private List<String> rowIds = List.of();
 	private double cachedProfit;
 
@@ -74,6 +76,9 @@ public class SlayerProfitWidget extends HudWidget {
 		if (!visible()) return;
 		float s = hudScale();
 		float ws = instance.voidScale();
+		float hx = (mx / s - instance.getX()) / ws;
+		float hy = (my / s - instance.getY()) / ws;
+		instance.hoverRow = rowAt(hx, hy);
 		g.pose().pushMatrix();
 		g.pose().scale(s, s);
 		g.pose().translate(instance.getX(), instance.getY());
@@ -81,8 +86,8 @@ public class SlayerProfitWidget extends HudWidget {
 		instance.extractRenderState(g, 0);
 		onTop = false;
 		g.pose().scale(ws, ws);
-		float lx = (mx / s - instance.getX()) / ws;
-		float ly = (my / s - instance.getY()) / ws;
+		float lx = hx;
+		float ly = hy;
 		int sy = switchY();
 		Font font = Minecraft.getInstance().font;
 		int sw = 110;
@@ -101,18 +106,24 @@ public class SlayerProfitWidget extends HudWidget {
 		g.pose().popMatrix();
 	}
 
+	/** The drop row (not mob kill coins) at these widget coordinates, or -1. */
+	private static int rowAt(float lx, float ly) {
+		if (lx < 0 || lx >= W || ly < instance.rowsTop - 1) return -1;
+		int row = (int) Math.floor((ly - instance.rowsTop + 1) / 10f);
+		if (row < 0 || row >= instance.rowIds.size() || DemonSlayerProfit.MOB_COINS.equals(instance.rowIds.get(row))) return -1;
+		return row;
+	}
+
 	private static boolean clickSwitch(double mx, double my) {
 		if (!visible()) return false;
 		float s = hudScale();
 		float ws = instance.voidScale();
 		double lx = (mx / s - instance.getX()) / ws;
 		double ly = (my / s - instance.getY()) / ws;
-		// − / + next to a drop
-		int row = (int) Math.floor((ly - instance.rowsTop + 1) / 10.0);
-		if (ly >= instance.rowsTop - 1 && row >= 0 && row < instance.rowIds.size() && lx >= 4 && lx < 24) {
-			String id = instance.rowIds.get(row);
-			if (DemonSlayerProfit.MOB_COINS.equals(id)) return false;
-			DemonSlayerProfit.adjust(id, lx < 14 ? -1 : 1);
+		// − / + in the drop row under the mouse
+		int row = rowAt((float) lx, (float) ly);
+		if (row >= 0 && lx >= W - 30 && lx < W - 6) {
+			DemonSlayerProfit.adjust(instance.rowIds.get(row), lx < W - 18 ? -1 : 1);
 			instance.cachedAt = 0;
 			return true;
 		}
@@ -133,7 +144,11 @@ public class SlayerProfitWidget extends HudWidget {
 		DemonSlayerProfit.Session s = DemonSlayerProfit.shown();
 		if (s == null) return;
 		long now = System.currentTimeMillis();
-		if (!onTop) drawnAt = now;
+		if (!onTop) {
+			drawnAt = now;
+			// with the inventory open the tracker is drawn on top of it; the HUD copy below would shine through
+			if (Minecraft.getInstance().gui.screen() instanceof InventoryScreen) return;
+		}
 		// the rows (names, prices, sorting) are worked out 4 times a second, not every frame
 		if (s != cachedFor || now - cachedAt > 250) {
 			cachedFor = s;
@@ -198,18 +213,19 @@ public class SlayerProfitWidget extends HudWidget {
 		rowsTop = ly;
 		for (int i = 0; i < rows.size(); i++) {
 			String[] r = rows.get(i);
-			// in the inventory: − and + to correct a drop by one (not for mob kill coins)
-			int nx = 6;
-			if (onTop && i < rowIds.size() && !DemonSlayerProfit.MOB_COINS.equals(rowIds.get(i))) {
-				Glass.round(g, 4, ly - 1, 13, ly + 8, Glass.argb(0.16f, 0xFFFFFF));
-				g.text(font, Component.literal("-"), 7, ly, 0xFFF09595, false);
-				Glass.round(g, 15, ly - 1, 24, ly + 8, Glass.argb(0.16f, 0xFFFFFF));
-				g.text(font, Component.literal("+"), 17, ly, 0xFF97C459, false);
-				nx = 28;
+			// in the inventory: the row under the mouse gets − and + to correct a drop by one (not mob kill coins)
+			int vr = W - 6;
+			if (onTop && i == hoverRow) {
+				g.fill(3, ly - 1, W - 3, ly + 9, Glass.argb(0.08f, 0xFFFFFF));
+				Glass.round(g, W - 30, ly - 1, W - 19, ly + 9, Glass.argb(0.18f, 0xFFFFFF));
+				g.text(font, Component.literal("-"), W - 26, ly, 0xFFF09595, false);
+				Glass.round(g, W - 17, ly - 1, W - 6, ly + 9, Glass.argb(0.18f, 0xFFFFFF));
+				g.text(font, Component.literal("+"), W - 14, ly, 0xFF97C459, false);
+				vr = W - 33;
 			}
-			String left = DemonCanvas.fit(font, r[0], W - nx - 10 - font.width(r[1]));
-			g.text(font, Component.literal(left), nx, ly, Glass.TEXT, false);
-			g.text(font, Component.literal(r[1]), W - 6 - font.width(r[1]), ly, Glass.GOLD, false);
+			String left = DemonCanvas.fit(font, r[0], vr - 10 - font.width(r[1]));
+			g.text(font, Component.literal(left), 6, ly, Glass.TEXT, false);
+			g.text(font, Component.literal(r[1]), vr - font.width(r[1]), ly, Glass.GOLD, false);
 			ly += 10;
 		}
 		String c = "-" + DemonValuePanel.coins(cost);
