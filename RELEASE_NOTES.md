@@ -58,5 +58,7 @@
   - **Fixed since 89:** Kismet Feather and other Catacombs Misc. Bazaar pages, Air flash on category clicks, typing and keys on 26.3, RNG Meter bosses left, `/demon credits`.
 - **Demon 97:** credits screen wider, the "=====" lines are now soft accent bars, three contributors per line, no double gaps.
 - **Demon 98:** without Demon's API access, the dyes, stats and networth point you to `/pv <your name>` - with the SkyBlock Profile Viewer mod, that loads all your data into Demon for everyone, no API key needed.
+  - **Slayer profit tracker** (HUD widget "Slayer Profit", floating glass): drops, spawn costs, bosses, coins per hour and profit per boss tier. Shown in the area of your slayer; /gfs, sack menus and items you pick up again don't count. Open your inventory to switch between Session and Total (Total is saved per profile). Reset: `/demon slayerprofit reset` (session) or `... reset total`.
+  - **"X online"** next to the version in `/demon`: how many players use Demon right now. Switch off in Settings → About.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

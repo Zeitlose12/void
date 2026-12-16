@@ -90,6 +90,8 @@ public final class VoidSettings {
 		public boolean statsCard = true;
 		/** Say "I'm playing" to the Demon worker for the "X online" count (only a hash of the UUID is kept, 1 hour). */
 		public boolean countOnline = true;
+		/** Slayer profit tracker shows the saved total instead of this session. */
+		public boolean slayerProfitTotal = false;
 		/** Card look: A list, B tiles, C progress, D highlight. */
 		public String statsStyle = "A";
 		/** The lines on the card, in order (keys from DemonStats.OPTIONS; "none" = empty). */

@@ -1,6 +1,9 @@
 package de.hysky.skyblocker.voidmod;
 
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -8,9 +11,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -20,8 +28,12 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.world.item.ItemStack;
@@ -40,13 +52,50 @@ import de.hysky.skyblocker.utils.Utils;
  * that comes into your inventory or sacks is counted; the spawn cost is the purse drop when a quest starts; a boss is
  * counted at "SLAYER QUEST COMPLETE!". Which items belong to which slayer comes from SkyHanni-REPO's
  * SlayerProfitTrackerItems.json (MIT). Only chat, scoreboard purse and your own inventory are read - nothing is sent.
- * Counts are for this session (since the game started) and per boss tier; {@code /demon slayerprofit reset} clears them.
+ * Like SkyHanni it only counts while you are in the area of the slayer you are doing (Ruins/Howling Cave for Sven,
+ * Void Sepulture for Voidgloom, ...), and items that come from somewhere else are skipped: /gfs and other sack-to-inventory
+ * moves, /pickupstash, anything taken out of a menu, the first seconds after a world change, and items you dropped and
+ * picked up again. Counts per boss tier, twice: "Session" (since the game started) and "Total" (saved per profile in
+ * demon_slayer_profit.json). {@code /demon slayerprofit reset} clears the session, {@code ... reset total} the saved total
+ * of the slayer you are doing.
  */
 public final class DemonSlayerProfit {
 	private static final Pattern SACK_CHANGE = Pattern.compile("([+-])([\\d,]+) (.+) \\((.+)\\)");
 	private static final Pattern AUTO_SLAYER_BANK = Pattern.compile("Took ([\\d.,]+[kKmM]?) coins from your bank for auto-slayer");
 	private static final Map<String, Set<String>> ALLOWED = new HashMap<>();
+	private static final Pattern SACK_TO_INVENTORY = Pattern.compile("^Moved [\\d,]+ .+ from your Sacks to your inventory");
+	private static final Path FILE = SkyblockerMod.CONFIG_DIR.resolve("demon_slayer_profit.json");
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	/** Scoreboard area → boss whose items count there (SkyHanni's list). */
+	private static final Map<String, String> AREAS = Map.ofEntries(
+			Map.entry("Graveyard", "Revenant Horror"), Map.entry("Revenant Cave", "Revenant Horror"), Map.entry("Crypts", "Revenant Horror"),
+			Map.entry("Spider Mound", "Tarantula Broodfather"), Map.entry("Arachne's Burrow", "Tarantula Broodfather"),
+			Map.entry("Arachne's Sanctuary", "Tarantula Broodfather"), Map.entry("Burning Desert", "Tarantula Broodfather"),
+			Map.entry("Ruins", "Sven Packmaster"), Map.entry("Howling Cave", "Sven Packmaster"), Map.entry("Soul Cave", "Sven Packmaster"),
+			Map.entry("Spirit Cave", "Sven Packmaster"), Map.entry("Restless Cave", "Sven Packmaster"),
+			Map.entry("Void Sepulture", "Voidgloom Seraph"), Map.entry("Zealot Bruiser Hideout", "Voidgloom Seraph"),
+			Map.entry("Dragon's Nest", "Voidgloom Seraph"), Map.entry("The End", "Voidgloom Seraph"),
+			Map.entry("Stronghold", "Inferno Demonlord"), Map.entry("The Wasteland", "Inferno Demonlord"), Map.entry("Smoldering Tomb", "Inferno Demonlord"),
+			Map.entry("Stillgore Château", "Riftstalker Bloodfiend"), Map.entry("Oubliette", "Riftstalker Bloodfiend"));
 	private static final Map<String, Session> SESSIONS = new LinkedHashMap<>();
+	/** profile id → boss tier → saved total. */
+	private static Map<String, Map<String, Session>> totals = new HashMap<>();
+	private static final ExecutorService SAVER = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "Demon slayer profit save");
+		t.setDaemon(true);
+		return t;
+	});
+	private static boolean dirty;
+	private static long savedAt;
+	/** Items you dropped (or used up) lately: picking them up again is not a drop. */
+	private static final Map<String, Integer> DROPPED = new HashMap<>();
+	private static long droppedAt;
+	private static long ignoreUntil;
+	private static long sackMenuUntil;
+	private static @Nullable Screen lastScreen;
+	private static @Nullable ClientLevel lastLevel;
+	private static boolean inArea;
+	private static int areaTicks;
 	private static final Map<String, Double> PRICES = new HashMap<>();
 	private static long pricesAt;
 
@@ -55,16 +104,15 @@ public final class DemonSlayerProfit {
 	private static @Nullable Map<String, Integer> lastInventory;
 	private static double purseBefore = -1;
 	private static int costTicks = -1;
-	private static long lastActivity;
 
-	/** One boss tier ("Sven Packmaster V"). */
+	/** One boss tier ("Sven Packmaster V"), for the session or the saved total. */
 	public static final class Session {
-		public final String boss;
-		public final String tier;
+		public String boss;
+		public String tier;
 		public int bosses;
 		public double spawnCost;
 		public long activeMs;
-		public final Map<String, Integer> items = new LinkedHashMap<>();
+		public Map<String, Integer> items = new LinkedHashMap<>();
 
 		Session(String boss, String tier) {
 			this.boss = boss;
@@ -77,7 +125,16 @@ public final class DemonSlayerProfit {
 	@Init
 	public static void init() {
 		loadAllowed();
+		load();
 		ClientTickEvents.END_CLIENT_TICK.register(DemonSlayerProfit::tick);
+		ClientPlayConnectionEvents.DISCONNECT.register((_, _) -> save());
+		// /gfs and friends put sack or stash items into the inventory: not a drop
+		ClientSendMessageEvents.COMMAND.register(command -> {
+			String c = command.toLowerCase(Locale.ROOT);
+			if (c.startsWith("gfs") || c.startsWith("getfromsacks") || c.startsWith("pickupstash") || c.startsWith("pickstash")) {
+				ignoreUntil = System.currentTimeMillis() + 3000;
+			}
+		});
 		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
 			if (!overlay) onChat(message);
 			return true;
@@ -85,11 +142,108 @@ public final class DemonSlayerProfit {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(ClientCommands.literal(SkyblockerMod.NAMESPACE)
 				.then(ClientCommands.literal("slayerprofit").then(ClientCommands.literal("reset").executes(_ -> {
 					SESSIONS.clear();
-					lastInventory = null;
-					Minecraft mc = Minecraft.getInstance();
-					if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Demon] Slayer profit tracker reset.").withStyle(ChatFormatting.LIGHT_PURPLE));
+					say("Slayer profit session reset. The saved total stays.");
 					return 1;
-				})))));
+				}).then(ClientCommands.literal("total").executes(_ -> {
+					Map<String, Session> mine = totals.get(Utils.getProfileId());
+					if (current == null || mine == null || mine.remove(current) == null) {
+						say("No saved total for the slayer you are doing.");
+					} else {
+						dirty = true;
+						save();
+						say("Saved total for " + current + " reset.");
+					}
+					return 1;
+				}))))));
+	}
+
+	private static void say(String text) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Demon] " + text).withStyle(ChatFormatting.LIGHT_PURPLE));
+	}
+
+	private static void load() {
+		try {
+			if (!Files.exists(FILE)) return;
+			JsonObject root = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject();
+			Map<String, Map<String, Session>> read = new HashMap<>();
+			for (Map.Entry<String, JsonElement> p : root.getAsJsonObject("profiles").entrySet()) {
+				Map<String, Session> bosses = new LinkedHashMap<>();
+				for (Map.Entry<String, JsonElement> b : p.getValue().getAsJsonObject().entrySet()) {
+					Session s = GSON.fromJson(b.getValue(), Session.class);
+					if (s != null && s.boss != null && s.tier != null) {
+						if (s.items == null) s.items = new LinkedHashMap<>();
+						bosses.put(b.getKey(), s);
+					}
+				}
+				read.put(p.getKey(), bosses);
+			}
+			totals = read;
+		} catch (Exception e) {
+			SkyblockerMod.LOGGER.warn("[Demon] Could not read demon_slayer_profit.json, the saved totals start empty", e);
+		}
+	}
+
+	/** Writes the totals in the background (only when something changed). */
+	private static void save() {
+		if (!dirty) return;
+		dirty = false;
+		savedAt = System.currentTimeMillis();
+		JsonObject root = new JsonObject();
+		root.add("profiles", GSON.toJsonTree(totals));
+		String json = GSON.toJson(root);
+		// one writer thread, so the saves land in order
+		SAVER.execute(() -> {
+			try {
+				Files.createDirectories(FILE.getParent());
+				Path tmp = FILE.resolveSibling("demon_slayer_profit.json.tmp");
+				Files.writeString(tmp, json, StandardCharsets.UTF_8);
+				Files.move(tmp, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+			} catch (Exception e) {
+				SkyblockerMod.LOGGER.warn("[Demon] Could not save demon_slayer_profit.json", e);
+			}
+		});
+	}
+
+	/** Runs the change on the session and on the saved total of the current boss tier. */
+	private static void each(Consumer<Session> change) {
+		if (current == null) return;
+		Session s = SESSIONS.get(current);
+		if (s != null) change.accept(s);
+		Session t = total();
+		if (t != null) {
+			change.accept(t);
+			dirty = true;
+		}
+	}
+
+	private static @Nullable Session total() {
+		String profile = Utils.getProfileId();
+		if (current == null || currentBoss == null || profile == null || profile.isEmpty()) return null;
+		Session s = SESSIONS.get(current);
+		String tier = s != null ? s.tier : "";
+		return totals.computeIfAbsent(profile, _ -> new LinkedHashMap<>()).computeIfAbsent(current, _ -> new Session(currentBoss, tier));
+	}
+
+	/** True when "Total" is shown instead of "Session". */
+	public static boolean showingTotal() {
+		return VoidSettings.get().slayerProfitTotal;
+	}
+
+	public static void toggleTotal() {
+		VoidSettings.get().slayerProfitTotal = !VoidSettings.get().slayerProfitTotal;
+		VoidSettings.save();
+	}
+
+	/** You are in the area of the slayer you are doing (Ruins for Sven, Void Sepulture for Voidgloom, ...). */
+	public static boolean inArea() {
+		return inArea;
+	}
+
+	@SuppressWarnings("deprecation")
+	private static boolean checkArea() {
+		String area = Utils.getIslandArea().replaceFirst("^[^\\p{L}]+", "").strip();
+		return currentBoss != null && currentBoss.equals(AREAS.get(area));
 	}
 
 	private static void loadAllowed() {
@@ -107,18 +261,20 @@ public final class DemonSlayerProfit {
 		}
 	}
 
-	/** The session of the boss you are doing now (or did last), for the HUD. */
+	/** The session or the saved total (see {@link #showingTotal()}) of the boss you are doing now, for the HUD. */
 	public static @Nullable Session shown() {
-		return current == null ? null : SESSIONS.get(current);
+		if (current == null) return null;
+		return showingTotal() ? total() : SESSIONS.get(current);
 	}
 
-	/** Show the HUD while a quest runs or up to 5 minutes after the last boss. */
+	/** Show the HUD in the area of your slayer, like SkyHanni. */
 	public static boolean active() {
-		return SlayerManager.isInSlayerQuest() || shown() != null && System.currentTimeMillis() - lastActivity < 300_000;
+		return inArea && current != null;
 	}
 
 	private static void tick(Minecraft mc) {
 		if (!Utils.isOnSkyblock() || mc.player == null) return;
+		long now = System.currentTimeMillis();
 		SlayerManager.SlayerQuest quest = SlayerManager.getSlayerQuest();
 		boolean inQuest = quest != null && SlayerManager.isInSlayerQuest();
 		if (quest != null && quest.slayerType != null && quest.slayerTier != null) {
@@ -126,26 +282,52 @@ public final class DemonSlayerProfit {
 			current = currentBoss + " " + quest.slayerTier.name;
 			SESSIONS.computeIfAbsent(current, _ -> new Session(currentBoss, quest.slayerTier.name));
 		}
-		Session s = shown();
-		if (inQuest && s != null) s.activeMs += 50;
+		if (++areaTicks >= 10) {
+			areaTicks = 0;
+			inArea = checkArea();
+		}
+		boolean counting = inQuest && inArea;
+		if (counting) each(s -> s.activeMs += 50);
 
 		// spawn cost: the purse drop a moment after "SLAYER QUEST STARTED!"
 		if (costTicks >= 0 && --costTicks < 0) {
 			double paid = purseBefore - Utils.getPurse();
-			if (s != null && paid > 0 && paid <= 350_000) s.spawnCost += paid;
+			if (paid > 0 && paid <= 350_000) each(s -> s.spawnCost += paid);
 			purseBefore = -1;
 		}
 		if (costTicks < 0) purseBefore = Utils.getPurse();
 
-		// new slayer items in your inventory (not while a menu is open, so moving items from chests doesn't count)
-		Map<String, Integer> now = inventory(mc);
-		if (mc.gui.screen() == null && inQuest && s != null && lastInventory != null) {
-			for (Map.Entry<String, Integer> e : now.entrySet()) {
-				int before = lastInventory.getOrDefault(e.getKey(), 0);
-				if (e.getValue() > before) add(s, e.getKey(), e.getValue() - before);
+		// world change: the inventory is sent again, nothing of that is a drop
+		if (mc.level != lastLevel) {
+			lastLevel = mc.level;
+			ignoreUntil = Math.max(ignoreUntil, now + 3000);
+		}
+		// a menu was open (chest, sacks, Bazaar, ...): what came out of it is not a drop
+		Screen screen = mc.gui.screen();
+		if (screen != null && screen.getTitle().getString().contains("Sack")) sackMenuUntil = now + 10_000;
+		if (screen == null && lastScreen != null) ignoreUntil = Math.max(ignoreUntil, now + 750);
+		lastScreen = screen;
+		if (now - droppedAt > 120_000) DROPPED.clear();
+
+		Map<String, Integer> inv = inventory(mc);
+		if (screen == null && lastInventory != null) {
+			for (Map.Entry<String, Integer> e : lastInventory.entrySet()) {
+				int less = e.getValue() - inv.getOrDefault(e.getKey(), 0);
+				if (less > 0) {
+					DROPPED.merge(e.getKey(), less, Integer::sum);
+					droppedAt = now;
+				}
+			}
+			for (Map.Entry<String, Integer> e : inv.entrySet()) {
+				int more = e.getValue() - lastInventory.getOrDefault(e.getKey(), 0);
+				if (more <= 0) continue;
+				int back = Math.min(more, DROPPED.getOrDefault(e.getKey(), 0));
+				if (back > 0) DROPPED.merge(e.getKey(), -back, Integer::sum);
+				if (counting && now >= ignoreUntil) add(e.getKey(), more - back);
 			}
 		}
-		lastInventory = now;
+		lastInventory = inv;
+		if (dirty && now - savedAt > 60_000) save();
 	}
 
 	private static Map<String, Integer> inventory(Minecraft mc) {
@@ -165,27 +347,32 @@ public final class DemonSlayerProfit {
 	private static void onChat(Component message) {
 		String text = ChatFormatting.stripFormatting(message.getString());
 		if (text == null) return;
-		Session s = shown();
+		if (SACK_TO_INVENTORY.matcher(text.trim()).find()) {
+			ignoreUntil = Math.max(ignoreUntil, System.currentTimeMillis() + 1500);
+			return;
+		}
 		switch (text.trim()) {
 			case "SLAYER QUEST STARTED!" -> {
 				costTicks = 40;
-				lastActivity = System.currentTimeMillis();
 				return;
 			}
 			case "SLAYER QUEST COMPLETE!" -> {
-				if (s != null) s.bosses++;
-				lastActivity = System.currentTimeMillis();
+				each(x -> x.bosses++);
+				save();
 				return;
 			}
 			default -> { }
 		}
 		Matcher bank = AUTO_SLAYER_BANK.matcher(text);
-		if (bank.find() && s != null) {
-			s.spawnCost += number(bank.group(1));
+		if (bank.find()) {
+			double paid = number(bank.group(1));
+			each(x -> x.spawnCost += paid);
 			return;
 		}
 		// "[Sacks] +12 items" - the items are in the hover text
-		if (text.startsWith("[Sacks]") && SlayerManager.isInSlayerQuest() && s != null && !message.getSiblings().isEmpty()) {
+		// not while a sack menu is open or just closed (taking out / putting in by hand), like SkyHanni
+		if (text.startsWith("[Sacks]") && SlayerManager.isInSlayerQuest() && inArea && System.currentTimeMillis() >= sackMenuUntil
+				&& !message.getSiblings().isEmpty()) {
 			HoverEvent hover = message.getSiblings().getFirst().getStyle().getHoverEvent();
 			if (!(hover instanceof HoverEvent.ShowText show)) return;
 			Matcher m = SACK_CHANGE.matcher(ChatFormatting.stripFormatting(show.value().getString()));
@@ -193,18 +380,17 @@ public final class DemonSlayerProfit {
 				if (!m.group(1).equals("+")) continue;
 				String id = NEURepoManager.getItemByName(m.group(3)).stream().filter(java.util.Objects::nonNull)
 						.map(io.github.moulberry.repo.data.NEUItem::getSkyblockItemId).findFirst().orElse(null);
-				if (id != null) add(s, id, (int) number(m.group(2)));
+				if (id != null) add(id, (int) number(m.group(2)));
 			}
 		}
 	}
 
-	private static void add(Session s, String neuId, int amount) {
-		if (amount <= 0) return;
+	private static void add(String neuId, int amount) {
+		if (amount <= 0 || currentBoss == null) return;
 		if (ALLOWED.isEmpty()) loadAllowed();
-		Set<String> allowed = ALLOWED.get(s.boss);
+		Set<String> allowed = ALLOWED.get(currentBoss);
 		if (allowed == null || !allowed.contains(neuId)) return;
-		s.items.merge(neuId, amount, Integer::sum);
-		lastActivity = System.currentTimeMillis();
+		each(x -> x.items.merge(neuId, amount, Integer::sum));
 	}
 
 	/** Bazaar sell price or lowest BIN of one item, refreshed once a minute. */

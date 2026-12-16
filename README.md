@@ -64,7 +64,7 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 - **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
 - **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, per-drop on/off
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
-- **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour) and Re-heated Gummy warning and timer
+- **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour; Session / Total, saved per profile) and Re-heated Gummy warning and timer
 
 Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).
 
