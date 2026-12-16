@@ -100,6 +100,7 @@ public final class DemonSlayerProfit {
 	private static final long AFK_MS = 60_000;
 	private static long sackMenuUntil;
 	private static @Nullable Screen lastScreen;
+	private static boolean sackScreen;
 	private static @Nullable ClientLevel lastLevel;
 	private static boolean inArea;
 	public static final String MOB_COINS = "SKYBLOCK_COIN";
@@ -505,7 +506,8 @@ public final class DemonSlayerProfit {
 		}
 		// a menu was open (chest, sacks, Bazaar, ...): what came out of it is not a drop
 		Screen screen = mc.gui.screen();
-		if (screen != null && screen.getTitle().getString().contains("Sack")) sackMenuUntil = now + 10_000;
+		if (screen != lastScreen) sackScreen = screen != null && screen.getTitle().getString().contains("Sack");
+		if (sackScreen) sackMenuUntil = now + 10_000;
 		if (screen == null && lastScreen != null) {
 			ignoreUntil = Math.max(ignoreUntil, now + 750);
 			screenClosedAt = now;
@@ -526,7 +528,7 @@ public final class DemonSlayerProfit {
 
 		// the inventory is only read again when a slot changed (cheap check first)
 		if (!inventoryChanged(mc) && lastInventory != null) {
-			if (dirty && now - savedAt > 60_000) save();
+			if (dirty && now - savedAt > 300_000) save();
 			return;
 		}
 		Map<String, Integer> inv = inventory(mc);
@@ -547,7 +549,7 @@ public final class DemonSlayerProfit {
 			}
 		}
 		lastInventory = inv;
-		if (dirty && now - savedAt > 60_000) save();
+		if (dirty && now - savedAt > 300_000) save();
 	}
 
 	private static boolean inventoryChanged(Minecraft mc) {
