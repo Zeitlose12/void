@@ -102,7 +102,7 @@ public final class DemonStats {
 
 	/** The worker's "not open yet" answers, said plainly. */
 	public static String friendly(String error) {
-		return error.contains("not open") || error.contains("not allowed") ? "Waiting for Hypixel's API key - stats come soon" : error;
+		return error.contains("not open") || error.contains("not allowed") ? "No API yet - use /pv <your name> (Profile Viewer mod)" : error;
 	}
 
 	/** Asks the worker in the background if the data is older than an hour (never blocks the game). */

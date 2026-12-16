@@ -298,7 +298,7 @@ public class DemonDyesScreen extends Screen {
 			if (f.legacy() && !showLegacy) continue;
 			shown.add(f);
 		}
-		g.text(this.ui, Component.literal("API = filled by Grab from API · the rest you only type in if you know it"), 14, y + 20, 0xFF6E7380, false);
+		g.text(this.ui, Component.literal("API = filled by Grab from API or /pv <your name> · the rest only if you know it"), 14, y + 20, 0xFF6E7380, false);
 		int top = 86;
 		int bottom = ch - 62;
 		java.util.Set<String> api = DemonDyes.apiFields(d);

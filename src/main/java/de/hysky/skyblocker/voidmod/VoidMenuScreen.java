@@ -1104,7 +1104,7 @@ public class VoidMenuScreen extends Screen {
 		y += 6;
 		y = switchRow(g, mx, my, l, r, y, "Stats card (left of the menu)", d.statsCard, () -> d.statsCard = !d.statsCard);
 		// stats, networth and the dye API need Hypixel's production key, which is still being reviewed
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "Stats, networth and dye data: limited for now - waiting for Hypixel's production API key", r - l - 12)),
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "Until Hypixel's API key is ready: open /pv <your name> (SkyBlock Profile Viewer) to load stats", r - l - 12)),
 				l + 6, y + 1, 0xFFFAC775, false);
 		y += 13;
 		if (d.statsCard) {
