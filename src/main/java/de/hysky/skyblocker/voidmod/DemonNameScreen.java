@@ -1,0 +1,531 @@
+package de.hysky.skyblocker.voidmod;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+
+/**
+ * /demon → Settings → Customize name: your custom name in Demon's floating panels. The stage in the middle shows your
+ * skin with your name over it - click a part of the name (symbol, level, rank, name) to edit it on the right. Looks on
+ * the left, previews of chat and tab at the bottom. Nothing is used before Save; Undo goes back to the saved state.
+ */
+public class DemonNameScreen extends Screen {
+	private static final int GLFW_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+	private static final int W = 640;
+	private static final int H = 400;
+	private static final String[] PART_TITLES = {"Level", "Rank", "Name", "Symbol"};
+	private static final String[][] EFFECTS = {{"NONE", "None"}, {"WAVE", "Wave"}, {"SHIMMER", "Shimmer"}, {"PULSE", "Pulse"}};
+
+	private final @Nullable Screen parent;
+	private final DemonCanvas canvas = new DemonCanvas(W, H);
+	private Font ui = net.minecraft.client.Minecraft.getInstance().font;
+	private boolean failed;
+
+	/** Working copy - only written to the settings on Save. */
+	private List<DemonNameLook.Look> work;
+	private int active;
+	/** 0 level, 1 rank, 2 name, 3 symbol. */
+	private int part = 2;
+	private @Nullable DemonColorPicker picker;
+	private String status = "";
+	private int statusColor = Glass.TEXT_DIM;
+	private boolean saving;
+	/** The stage in screen pixels (the skin is drawn there after the window). */
+	private int[] stage = new int[4];
+	private int mouseX;
+	private int mouseY;
+
+	public DemonNameScreen(@Nullable Screen parent) {
+		super(Component.literal("Demon · Customize name"));
+		this.parent = parent;
+		loadSaved();
+	}
+
+	private void loadSaved() {
+		work = new ArrayList<>();
+		for (DemonNameLook.Look l : DemonNames.looks()) work.add(l.copy());
+		active = Math.max(0, Math.min(work.size() - 1, VoidSettings.get().nameLook));
+	}
+
+	private DemonNameLook.Look look() {
+		return work.get(active);
+	}
+
+	@Override
+	protected void init() {
+		canvas.layout(this.width, this.height);
+	}
+
+	// ---- drawing -----------------------------------------------------------------------------------------
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		super.extractRenderState(g, mx, my, delta);
+		if (failed) return;
+		mouseX = mx;
+		mouseY = my;
+		ui = DemonFont.get(DemonFont.pixels(canvas));
+		if (!canvas.safe(g, () -> draw(g, mx, my)) && this.minecraft != null) {
+			failed = true;
+			this.minecraft.execute(this::onClose);
+			return;
+		}
+		// your skin on the stage, in screen pixels (after the window so it is on top of the stage background)
+		if (this.minecraft != null && this.minecraft.player != null) {
+			int size = Math.round(62 * canvas.scale);
+			InventoryScreen.extractEntityInInventoryFollowsMouse(g, stage[0], stage[1], stage[2], stage[3], size, 0.0625f, mx, my, this.minecraft.player);
+		}
+	}
+
+	private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		int mx = canvas.x(mouseX);
+		int my = canvas.y(mouseY);
+		canvas.begin(g);
+		long now = System.currentTimeMillis();
+
+		// title pill
+		String t1 = "◆ Demon";
+		String t2 = "Customize name";
+		int tw = ui.width(t1) + ui.width(t2) + ui.width("free") + 34;
+		int tx = (W - tw) / 2;
+		Glass.floating(g, tx, 4, tx + tw, 24, 1f);
+		g.text(ui, Component.literal(t1).withStyle(ChatFormatting.BOLD), tx + 8, 10, Glass.accent(), true);
+		g.text(ui, Component.literal(t2), tx + 14 + ui.width(t1), 10, Glass.TEXT, true);
+		int fx = tx + tw - ui.width("free") - 12;
+		Glass.round(g, fx - 4, 7, fx + ui.width("free") + 4, 21, Glass.argb(0.25f, 0x97C459));
+		g.text(ui, Component.literal("free"), fx, 10, 0xFFC0DD97, false);
+		g.text(ui, Component.literal("✕"), W - 14, 10, DemonCanvas.over(mx, my, W - 18, 4, W - 4, 22) ? Glass.TEXT : Glass.TEXT_DIM, false);
+		canvas.hit(W - 18, 4, W - 4, 22, this::onClose);
+
+		looksPanel(g, mx, my, 6, 32, 146, 298, now);
+		stagePanel(g, mx, my, 152, 32, 450, 298, now);
+		editorPanel(g, mx, my, 456, 32, 634, 298, now);
+		bottomPanels(g, mx, my, now);
+		if (picker != null) picker.draw(g, ui, canvas, mx, my, 456 - DemonColorPicker.W - 4, 60);
+		canvas.end(g);
+	}
+
+	private void looksPanel(GuiGraphicsExtractor g, int mx, int my, int x0, int y0, int x1, int y1, long now) {
+		Glass.floating(g, x0, y0, x1, y1, 1f);
+		g.text(ui, Component.literal("Looks").withStyle(ChatFormatting.BOLD), x0 + 8, y0 + 7, Glass.accent(), true);
+		int y = y0 + 22;
+		for (int i = 0; i < work.size(); i++) {
+			final int index = i;
+			DemonNameLook.Look l = work.get(i);
+			boolean on = i == active;
+			boolean hover = DemonCanvas.over(mx, my, x0 + 6, y, x1 - 6, y + 26);
+			Glass.round(g, x0 + 6, y, x1 - 6, y + 26, on ? Glass.argb(0.28f, Glass.accentRgb()) : Glass.argb(hover ? 0.10f : 0.05f, 0xFFFFFF));
+			if (on) Glass.rimColor(g, x0 + 6, y, x1 - 6, y + 26, 0.7f, Glass.accentRgb());
+			// colour swatch of the name part
+			int[] cols = DemonNameLook.colors(l.name);
+			for (int k = 0; k < 16; k++) g.fill(x0 + 10 + k, y + 5, x0 + 11 + k, y + 21, 0xFF000000 | DemonNameLook.at(cols, k / 15f));
+			g.text(ui, Component.literal(DemonCanvas.fit(ui, l.title, x1 - x0 - 46)), x0 + 32, y + 4, Glass.TEXT, false);
+			g.text(this.font, DemonNameLook.paint(playerName(), l.name, now, Style.EMPTY), x0 + 32, y + 15, 0xFFFFFFFF, false);
+			canvas.hit(x0 + 6, y, x1 - 6, y + 26, () -> {
+				active = index;
+				picker = null;
+			});
+			if (hover && work.size() > 1) {
+				boolean xh = DemonCanvas.over(mx, my, x1 - 18, y + 2, x1 - 8, y + 12);
+				g.text(ui, Component.literal("x"), x1 - 15, y + 3, xh ? 0xFFF09595 : Glass.TEXT_DIM, false);
+				canvas.hit(x1 - 18, y + 2, x1 - 8, y + 12, () -> {
+					work.remove(index);
+					active = Math.max(0, Math.min(active, work.size() - 1));
+				});
+			}
+			y += 30;
+		}
+		if (work.size() < 8) {
+			boolean h = DemonCanvas.over(mx, my, x0 + 6, y, x1 - 6, y + 18);
+			Glass.round(g, x0 + 6, y, x1 - 6, y + 18, Glass.argb(h ? 0.10f : 0.04f, 0xFFFFFF));
+			g.text(ui, Component.literal("+ New look"), x0 + 12, y + 5, Glass.TEXT_DIM, false);
+			canvas.hit(x0 + 6, y, x1 - 6, y + 18, () -> {
+				DemonNameLook.Look copy = look().copy();
+				copy.title = "Look " + (work.size() + 1);
+				work.add(copy);
+				active = work.size() - 1;
+			});
+			y += 24;
+		}
+		int half = (x1 - x0 - 16) / 2;
+		canvas.button(g, ui, mx, my, x0 + 6, y1 - 22, half, 16, "Share code", false, () -> {
+			if (this.minecraft == null) return;
+			this.minecraft.keyboardHandler.setClipboard(DemonNameLook.shareCode(look()));
+			say("Code copied - send it to a friend", 0xFF97C459);
+		});
+		canvas.button(g, ui, mx, my, x0 + 10 + half, y1 - 22, half, 16, "Paste code", false, () -> {
+			if (this.minecraft == null) return;
+			DemonNameLook.Look l = DemonNameLook.fromShareCode(this.minecraft.keyboardHandler.getClipboard());
+			if (l == null) {
+				say("No Demon look code in your clipboard", 0xFFF09595);
+				return;
+			}
+			if (work.size() >= 8) work.remove(work.size() - 1);
+			work.add(l);
+			active = work.size() - 1;
+			say("Look added: " + l.title, 0xFF97C459);
+		});
+	}
+
+	private void stagePanel(GuiGraphicsExtractor g, int mx, int my, int x0, int y0, int x1, int y1, long now) {
+		Glass.floating(g, x0, y0, x1, y1, 1f);
+		// sky
+		g.fillGradient(x0 + 5, y0 + 5, x1 - 5, y1 - 14, 0xFF4C77AD, 0xFF8DB7E4);
+		g.fill(x0 + 5, y1 - 14, x1 - 5, y1 - 5, 0xFF5E8F3A);
+		stage = new int[]{sx(x0 + 5), sy(y0 + 60), sx(x1 - 5), sy(y1 - 8)};
+		String hint = this.minecraft != null && this.minecraft.player != null ? "Click a part of your name to edit it" : "Join a world to see your skin";
+		g.centeredText(ui, Component.literal(hint), (x0 + x1) / 2, y1 - 24, 0xFFEEF0F5);
+
+		// the name tag over the head: symbol, level, rank, name - each part can be clicked
+		Component tag = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.HEAD, now);
+		String text = tag.getString();
+		DemonNames.Spots spots = DemonNames.find(text, playerName());
+		int width = this.font.width(tag);
+		int nx = (x0 + x1) / 2 - width / 2;
+		int ny = y0 + 34;
+		g.fill(nx - 3, ny - 2, nx + width + 3, ny + 10, 0x40000000);
+		g.text(this.font, tag, nx, ny, 0xFFFFFFFF, true);
+		int[][] ranges = {{spots.levelFrom(), spots.levelTo()}, {spots.rankFrom(), spots.rankTo()}, {spots.nameFrom(), spots.nameTo()},
+				{look().symbol.isEmpty() ? -1 : 0, look().symbol.isEmpty() ? -1 : look().symbol.length()}};
+		for (int k = 0; k < 4; k++) {
+			final int index = k;
+			int[] r = ranges[k];
+			if (k == 3 && r[0] < 0) {
+				// no symbol yet: a small "+" in front of the tag to add one
+				boolean h = DemonCanvas.over(mx, my, nx - 16, ny - 2, nx - 5, ny + 10);
+				g.text(ui, Component.literal("+"), nx - 13, ny + 1, h || part == 3 ? Glass.accent() : Glass.TEXT_DIM, false);
+				canvas.hit(nx - 16, ny - 2, nx - 5, ny + 10, () -> select(index));
+				if (part == 3) Glass.rimColor(g, nx - 17, ny - 4, nx - 4, ny + 12, 1f, Glass.accentRgb());
+				continue;
+			}
+			if (r[0] < 0) continue;
+			int a = nx + widthTo(tag, r[0]);
+			int b = nx + widthTo(tag, r[1]);
+			boolean h = DemonCanvas.over(mx, my, a - 1, ny - 3, b + 1, ny + 11);
+			if (h || part == k) Glass.rimColor(g, a - 2, ny - 4, b + 2, ny + 12, part == k ? 1f : 0.45f, Glass.accentRgb());
+			if (part == k) {
+				int lw = ui.width("editing") + 8;
+				int lx = (a + b) / 2 - lw / 2;
+				Glass.round(g, lx, ny - 18, lx + lw, ny - 6, Glass.argb(0.75f, Glass.accentRgb()));
+				g.text(ui, Component.literal("editing"), lx + 4, ny - 16, Glass.TEXT, false);
+			}
+			canvas.hit(a - 1, ny - 3, b + 1, ny + 11, () -> select(index));
+		}
+	}
+
+	private void select(int k) {
+		part = k;
+		picker = null;
+	}
+
+	/** Width of the first {@code chars} letters of a component, each with its own style. */
+	private int widthTo(Component c, int chars) {
+		int[] w = {0};
+		int[] n = {0};
+		c.visit((style, s) -> {
+			for (int i = 0; i < s.length() && n[0] < chars; i++, n[0]++) w[0] += this.font.width(Component.literal(s.substring(i, i + 1)).withStyle(style));
+			return n[0] >= chars ? Optional.of(Boolean.TRUE) : Optional.empty();
+		}, Style.EMPTY);
+		return w[0];
+	}
+
+	private void editorPanel(GuiGraphicsExtractor g, int mx, int my, int x0, int y0, int x1, int y1, long now) {
+		Glass.floating(g, x0, y0, x1, y1, 1f);
+		g.text(ui, Component.literal(PART_TITLES[part]).withStyle(ChatFormatting.BOLD), x0 + 8, y0 + 7, Glass.accent(), true);
+		if (part == 3) {
+			symbols(g, mx, my, x0, y0 + 24, x1);
+			return;
+		}
+		DemonNameLook.Part p = look().part(part);
+		int y = y0 + 22;
+		g.text(ui, Component.literal(p.colors.isEmpty() ? "Colours - none: Hypixel's colour" : "Colours"), x0 + 8, y, Glass.TEXT_DIM, false);
+		y += 11;
+		for (int i = 0; i < p.colors.size(); i++) {
+			final int index = i;
+			Integer c = VoidNameStyle.color(p.colors.get(i));
+			int rgb = c == null ? 0xFFFFFF : c;
+			Glass.round(g, x0 + 6, y, x1 - 6, y + 16, Glass.argb(0.05f, 0xFFFFFF));
+			g.fill(x0 + 10, y + 3, x0 + 20, y + 13, 0xFF000000 | rgb);
+			Glass.rim(g, x0 + 9, y + 2, x0 + 21, y + 14, 0.5f);
+			g.text(ui, Component.literal(p.colors.get(i)), x0 + 26, y + 4, Glass.TEXT, false);
+			canvas.hit(x0 + 6, y, x1 - 22, y + 16, () -> picker = new DemonColorPicker(rgb, nc -> p.colors.set(index, String.format(Locale.ROOT, "#%06X", nc & 0xFFFFFF)), () -> picker = null));
+			boolean xh = DemonCanvas.over(mx, my, x1 - 20, y, x1 - 6, y + 16);
+			g.text(ui, Component.literal("x"), x1 - 15, y + 4, xh ? 0xFFF09595 : Glass.TEXT_DIM, false);
+			canvas.hit(x1 - 20, y, x1 - 6, y + 16, () -> {
+				p.colors.remove(index);
+				picker = null;
+			});
+			y += 18;
+		}
+		if (p.colors.size() < 5) {
+			boolean h = DemonCanvas.over(mx, my, x0 + 6, y, x1 - 6, y + 14);
+			Glass.round(g, x0 + 6, y, x1 - 6, y + 14, Glass.argb(h ? 0.10f : 0.03f, 0xFFFFFF));
+			g.text(ui, Component.literal("+ add colour"), x0 + 12, y + 3, Glass.TEXT_DIM, false);
+			canvas.hit(x0 + 6, y, x1 - 6, y + 14, () -> p.colors.add(p.colors.isEmpty() ? "#FF6AD5" : p.colors.get(p.colors.size() - 1)));
+			y += 18;
+		}
+		y += 2;
+		g.text(ui, Component.literal("Effect"), x0 + 8, y, Glass.TEXT_DIM, false);
+		y += 11;
+		int tw = (x1 - x0 - 16) / 2;
+		for (int i = 0; i < EFFECTS.length; i++) {
+			String[] e = EFFECTS[i];
+			int ex = x0 + 6 + (i % 2) * (tw + 4);
+			int ey = y + (i / 2) * 22;
+			boolean on = e[0].equals(p.effect);
+			boolean h = DemonCanvas.over(mx, my, ex, ey, ex + tw, ey + 18);
+			Glass.round(g, ex, ey, ex + tw, ey + 18, on ? Glass.argb(0.30f, Glass.accentRgb()) : Glass.argb(h ? 0.10f : 0.05f, 0xFFFFFF));
+			if (on) Glass.rimColor(g, ex, ey, ex + tw, ey + 18, 0.7f, Glass.accentRgb());
+			g.text(ui, Component.literal(e[1]), ex + 5, ey + 5, on ? Glass.TEXT : Glass.TEXT_DIM, false);
+			// the effect live on a short word
+			DemonNameLook.Part sample = p.copy();
+			sample.effect = e[0];
+			if (sample.colors.isEmpty()) sample.colors = new ArrayList<>(List.of("#FF6AD5", "#9B6BFF"));
+			Component word = DemonNameLook.paint("Demon", sample, now, Style.EMPTY);
+			g.text(this.font, word, ex + tw - this.font.width(word) - 5, ey + 5, 0xFFFFFFFF, false);
+			canvas.hit(ex, ey, ex + tw, ey + 18, () -> p.effect = e[0]);
+		}
+		y += 46;
+		g.text(ui, Component.literal("Speed"), x0 + 8, y + 2, Glass.TEXT_DIM, false);
+		int sx0 = x0 + 50;
+		int sx1 = x1 - 10;
+		g.fill(sx0, y + 5, sx1, y + 7, Glass.argb(0.18f, 0xFFFFFF));
+		int knob = sx0 + (sx1 - sx0) * (p.speed - 1) / 4;
+		g.fill(sx0, y + 5, knob, y + 7, Glass.accent());
+		Glass.round(g, knob - 4, y + 2, knob + 4, y + 10, 0xFFF0F0F5);
+		for (int s = 1; s <= 5; s++) {
+			final int speed = s;
+			int px = sx0 + (sx1 - sx0) * (s - 1) / 4;
+			canvas.hit(px - 8, y, px + 8, y + 12, () -> p.speed = speed);
+		}
+		y += 18;
+		g.text(ui, Component.literal("Style"), x0 + 8, y + 4, Glass.TEXT_DIM, false);
+		String[] st = {"B", "I", "U", "S"};
+		boolean[] on = {p.bold, p.italic, p.underline, p.strike};
+		for (int i = 0; i < 4; i++) {
+			final int index = i;
+			int bx = x0 + 50 + i * 22;
+			boolean h = DemonCanvas.over(mx, my, bx, y, bx + 18, y + 16);
+			Glass.round(g, bx, y, bx + 18, y + 16, on[i] ? Glass.argb(0.34f, Glass.accentRgb()) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
+			MutableComponent label = Component.literal(st[i]);
+			if (i == 0) label.withStyle(ChatFormatting.BOLD);
+			if (i == 1) label.withStyle(ChatFormatting.ITALIC);
+			if (i == 2) label.withStyle(ChatFormatting.UNDERLINE);
+			if (i == 3) label.withStyle(ChatFormatting.STRIKETHROUGH);
+			g.text(this.font, label, bx + 6, y + 4, on[i] ? Glass.TEXT : Glass.TEXT_DIM, false);
+			canvas.hit(bx, y, bx + 18, y + 16, () -> {
+				if (index == 0) p.bold = !p.bold;
+				if (index == 1) p.italic = !p.italic;
+				if (index == 2) p.underline = !p.underline;
+				if (index == 3) p.strike = !p.strike;
+			});
+		}
+		y += 22;
+		canvas.button(g, ui, mx, my, x0 + 6, Math.min(y, y1 - 22), x1 - x0 - 12, 16, "Use for all parts", false, () -> {
+			for (int k = 0; k < 3; k++) {
+				if (k == part) continue;
+				DemonNameLook.Part o = look().part(k);
+				DemonNameLook.Part c = p.copy();
+				c.head = o.head;
+				c.tab = o.tab;
+				c.chat = o.chat;
+				if (k == 0) look().level = c;
+				if (k == 1) look().rank = c;
+				if (k == 2) look().name = c;
+			}
+			say("All parts use these colours now", 0xFF97C459);
+		});
+	}
+
+	private void symbols(GuiGraphicsExtractor g, int mx, int my, int x0, int y, int x1) {
+		g.text(ui, Component.literal("In front of your name"), x0 + 8, y, Glass.TEXT_DIM, false);
+		y += 12;
+		int cols = 5;
+		int cw = (x1 - x0 - 12) / cols;
+		for (int i = 0; i < DemonNameLook.SYMBOLS.size(); i++) {
+			String sym = DemonNameLook.SYMBOLS.get(i);
+			int bx = x0 + 6 + (i % cols) * cw;
+			int by = y + (i / cols) * 24;
+			boolean on = sym.equals(look().symbol);
+			boolean h = DemonCanvas.over(mx, my, bx, by, bx + cw - 4, by + 20);
+			Glass.round(g, bx, by, bx + cw - 4, by + 20, on ? Glass.argb(0.32f, Glass.accentRgb()) : Glass.argb(h ? 0.12f : 0.05f, 0xFFFFFF));
+			String label = sym.isEmpty() ? "none" : sym;
+			Font f = sym.isEmpty() ? ui : this.font;
+			int col = sym.isEmpty() ? Glass.TEXT_DIM : 0xFF000000 | DemonNameLook.colors(look().name)[0];
+			g.centeredText(f, Component.literal(label), bx + (cw - 4) / 2, by + 6, col);
+			canvas.hit(bx, by, bx + cw - 4, by + 20, () -> look().symbol = sym);
+		}
+		g.text(ui, Component.literal("Uses the first colour of your name"), x0 + 8, y + 4 * 24 + 6, Glass.TEXT_DIM, false);
+	}
+
+	private void bottomPanels(GuiGraphicsExtractor g, int mx, int my, long now) {
+		int y0 = 304;
+		int y1 = 396;
+		// chat
+		Glass.floating(g, 6, y0, 268, y1, 1f);
+		g.text(ui, Component.literal("Chat"), 14, y0 + 7, Glass.TEXT_DIM, false);
+		Component line = DemonNames.restyle(baseChat(), playerName(), look(), DemonNameLook.Where.CHAT, 0);
+		g.fill(10, y0 + 22, 264, y0 + 36, 0x55000000);
+		g.text(this.font, DemonCanvas.fitComponent(this.font, line, 250), 14, y0 + 25, 0xFFFFFFFF, true);
+		g.text(ui, Component.literal("Chat stays still - effects move in tab and over heads"), 14, y0 + 44, Glass.TEXT_DIM, false);
+		// tab
+		Glass.floating(g, 274, y0, 420, y1, 1f);
+		g.text(ui, Component.literal("Tab list"), 282, y0 + 7, Glass.TEXT_DIM, false);
+		Component tab = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.TAB, now);
+		g.fill(278, y0 + 22, 416, y0 + 36, 0x55000000);
+		g.text(this.font, DemonCanvas.fitComponent(this.font, tab, 134), 282, y0 + 25, 0xFFFFFFFF, true);
+		// show this part in + save
+		Glass.floating(g, 426, y0, 634, y1, 1f);
+		int p = part == 3 ? 2 : part;
+		DemonNameLook.Part pt = look().part(p);
+		g.text(ui, Component.literal(part == 3 ? "Show symbol + name in" : "Show this part in"), 434, y0 + 7, Glass.TEXT_DIM, false);
+		String[] where = {"Head", "Tab", "Chat"};
+		boolean[] on = {pt.head, pt.tab, pt.chat};
+		int x = 434;
+		for (int i = 0; i < 3; i++) {
+			final int index = i;
+			String label = (on[i] ? "✓ " : "") + where[i];
+			int w = this.font.width(label) + 14;
+			boolean h = DemonCanvas.over(mx, my, x, y0 + 20, x + w, y0 + 36);
+			Glass.round(g, x, y0 + 20, x + w, y0 + 36, on[i] ? Glass.argb(0.32f, Glass.accentRgb()) : Glass.argb(h ? 0.12f : 0.05f, 0xFFFFFF));
+			g.text(this.font, Component.literal(label), x + 7, y0 + 24, on[i] ? Glass.TEXT : Glass.TEXT_DIM, false);
+			canvas.hit(x, y0 + 20, x + w, y0 + 36, () -> {
+				if (index == 0) pt.head = !pt.head;
+				if (index == 1) pt.tab = !pt.tab;
+				if (index == 2) pt.chat = !pt.chat;
+			});
+			x += w + 5;
+		}
+		g.text(ui, Component.literal(DemonCanvas.fit(ui, status, 196)), 434, y0 + 46, statusColor, false);
+		canvas.button(g, ui, mx, my, 520, y1 - 24, 50, 16, "Undo", false, () -> {
+			loadSaved();
+			picker = null;
+			say("Back to your saved look", Glass.TEXT_DIM);
+		});
+		canvas.button(g, ui, mx, my, 576, y1 - 24, 50, 16, saving ? "..." : "Save", true, this::save);
+	}
+
+	private void save() {
+		if (saving) return;
+		VoidSettings.Data d = VoidSettings.get();
+		List<DemonNameLook.Look> clean = new ArrayList<>();
+		for (DemonNameLook.Look l : work) {
+			DemonNameLook.Look c = DemonNameLook.clean(l.copy());
+			if (c != null) clean.add(c);
+		}
+		if (clean.isEmpty()) return;
+		d.nameLooks = clean;
+		d.nameLook = Math.max(0, Math.min(clean.size() - 1, active));
+		VoidSettings.save();
+		VoidNameStyle.invalidate();
+		DemonNames.refresh();
+		saving = true;
+		say("Saving ...", Glass.TEXT_DIM);
+		DemonNames.upload(error -> {
+			saving = false;
+			if (error == null) say("Saved - other Demon players see it within a few minutes", 0xFF97C459);
+			else say("Saved for you. " + error, 0xFFFAC775);
+		});
+	}
+
+	private void say(String text, int color) {
+		status = text;
+		statusColor = color;
+	}
+
+	// ---- your name tag as Hypixel shows it (the base the look is painted on) ----
+
+	private String playerName() {
+		return this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getGameProfile().name()
+				: this.minecraft != null ? this.minecraft.getUser().getName() : "Player";
+	}
+
+	/** "[545] [MVP+] Name" with Hypixel's colours: level from the tab list, rank from your name tag. */
+	private Component baseTag() {
+		VoidSettings.Data d = VoidSettings.get();
+		MutableComponent out = Component.empty();
+		if (d.lastLevel > 0) {
+			out.append(Component.literal("[").withColor(d.lastBracketColor));
+			out.append(Component.literal(String.valueOf(d.lastLevel)).withColor(VoidTitle.levelColor(d.lastLevel)));
+			out.append(Component.literal("] ").withColor(d.lastBracketColor));
+		}
+		Component shown = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getDisplayName() : null;
+		String name = playerName();
+		if (shown != null && shown.getString().contains(name) && shown.getString().length() > name.length()) {
+			out.append(shown);
+		} else {
+			out.append(Component.literal("[MVP+] ").withStyle(ChatFormatting.AQUA));
+			out.append(Component.literal(name).withStyle(ChatFormatting.AQUA));
+		}
+		return out;
+	}
+
+	private Component baseChat() {
+		return Component.empty().append(baseTag()).append(Component.literal(": anyone up for Sven?").withStyle(ChatFormatting.WHITE));
+	}
+
+	private int sx(int x) {
+		return Math.round(canvas.ox + x * canvas.scale);
+	}
+
+	private int sy(int y) {
+		return Math.round(canvas.oy + y * canvas.scale);
+	}
+
+	// ---- input -------------------------------------------------------------------------------------------
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+		int mx = canvas.x(event.x());
+		int my = canvas.y(event.y());
+		if (picker != null && picker.contains(mx, my) && picker.mouse(mx, my, true)) return true;
+		if (picker != null && !picker.contains(mx, my)) picker = null;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
+		return canvas.click(event.x(), event.y()) || super.mouseClicked(event, doubled);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (picker != null && picker.mouse(canvas.x(event.x()), canvas.y(event.y()), false)) return true;
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		if (picker != null) picker.release();
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (event.key() == GLFW_ESCAPE && picker != null) {
+			picker = null;
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	@Override
+	public void onClose() {
+		if (this.minecraft != null) this.minecraft.gui.setScreen(this.parent);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}

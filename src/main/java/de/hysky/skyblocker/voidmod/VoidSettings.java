@@ -43,6 +43,17 @@ public final class VoidSettings {
 		public java.util.List<String> nameColors = new java.util.ArrayList<>(java.util.List.of("#C77DFF", "#5DCAA5"));
 		public boolean nameBold = true;
 		public boolean nameWave = true;
+		/** Custom names: your saved looks (made from the colours above on first use) and the one you use. */
+		public java.util.List<DemonNameLook.Look> nameLooks = null;
+		public int nameLook = 0;
+		/** Use your custom name (chat, tab, over your head - for you and for other Demon players). */
+		public boolean nameCustom = true;
+		/** Show other Demon players' custom names in chat, the tab list and over their heads. */
+		public boolean namesOthersChat = true;
+		public boolean namesOthersTab = true;
+		public boolean namesOthersHead = true;
+		/** The look last sent to the Demon server (so it is only sent again when it changed). */
+		public String nameSent = "";
 		/** How dark the glass behind HUD widgets is, 0 = clear, 1 = black. */
 		public float hudBackground = 0.55f;
 		/** HUD editor: compact mode puts every widget into tidy columns. */

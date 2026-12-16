@@ -1,0 +1,372 @@
+package de.hysky.skyblocker.voidmod;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.logging.LogUtils;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+
+import de.hysky.skyblocker.SkyblockerMod;
+import de.hysky.skyblocker.annotations.Init;
+import de.hysky.skyblocker.utils.Http;
+import de.hysky.skyblocker.utils.Utils;
+
+/**
+ * Custom names: your own look from /demon → Settings → Customize name, and the looks of other Demon players, drawn in
+ * chat, the tab list and over heads. Only colours and style are changed, the text stays exactly as Hypixel sends it (a
+ * symbol in front is only added where it is drawn, never in the data other features read).
+ *
+ * <p>Looks of other players come from the Demon worker: the UUIDs of real players in your lobby are sent in one request
+ * when new players show up, answers are kept for 10 minutes. Your own look is sent once when you press Save (signed with
+ * Minecraft's Mojang key, like the stats). If a name already has several colours (another mod such as SBO paints it),
+ * Demon leaves it alone.
+ */
+public final class DemonNames {
+	private static final Logger LOGGER = LogUtils.getLogger();
+	private static final String BASE = "https://demon-stats.grundsteuer.workers.dev";
+	private static final long KEEP_MS = 10 * 60_000L;
+	private static final Pattern RANK = Pattern.compile("\\[[A-Z]{2,10}\\+{0,3}\\] ?$");
+	private static final Pattern LEVEL = Pattern.compile("\\[\\d{1,3}\\]");
+
+	/** uuid → look (null = this player has no Demon look) and when it was asked. */
+	private static final Map<UUID, Entry> LOOKS = new HashMap<>();
+	/** player name → uuid, for chat lines (rebuilt every 2 seconds from the tab list). */
+	private static Map<String, UUID> byName = Map.of();
+	private static volatile boolean busy;
+	private static long lastAsk;
+	private static int ticks;
+	private static boolean sentThisStart;
+
+	private record Entry(DemonNameLook.@Nullable Look look, long at) {}
+
+	/** Where the parts are in a line of text, worked out once per line (the same line is drawn every frame). */
+	record Spots(int levelFrom, int levelTo, int rankFrom, int rankTo, int nameFrom, int nameTo) {}
+
+	private static final Map<String, Spots> SPOTS = new LinkedHashMap<>(256, 0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, Spots> eldest) {
+			return size() > 400;
+		}
+	};
+
+	private DemonNames() {}
+
+	@Init
+	public static void init() {
+		ClientTickEvents.END_CLIENT_TICK.register(DemonNames::tick);
+		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : chat(message));
+	}
+
+	// ---- your own look ----
+
+	/** Your saved looks (made on first use from the title screen colours you had). */
+	public static List<DemonNameLook.Look> looks() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (d.nameLooks == null || d.nameLooks.isEmpty()) {
+			VoidNameStyle.takeOverSbo(d);
+			d.nameLooks = DemonNameLook.defaults(d.nameColors, d.nameBold, d.nameWave);
+			d.nameLook = 0;
+			VoidSettings.save();
+		}
+		return d.nameLooks;
+	}
+
+	/** The look you have chosen, or null when custom names are off for you. */
+	public static DemonNameLook.@Nullable Look mine() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (!d.nameCustom) return null;
+		List<DemonNameLook.Look> l = looks();
+		return l.get(Math.max(0, Math.min(l.size() - 1, d.nameLook)));
+	}
+
+	/**
+	 * Sends your look to the worker so other Demon players see it (or removes it when custom names are off). Runs in the
+	 * background; {@code done} gets null on success or a short reason.
+	 */
+	public static void upload(java.util.function.Consumer<@Nullable String> done) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) {
+			done.accept("Join a server first");
+			return;
+		}
+		String uuid = mc.player.getUUID().toString().replace("-", "");
+		DemonNameLook.Look look = mine();
+		JsonElement style = look == null ? com.google.gson.JsonNull.INSTANCE : DemonNameLook.toServer(look);
+		CompletableFuture.runAsync(() -> {
+			String error = null;
+			String sent = null;
+			try {
+				String auth = DemonAuth.body(uuid);
+				if (auth == null) {
+					error = "Your account has no Mojang key (offline?) - saved only for you";
+				} else {
+					JsonObject body = JsonParser.parseString(auth).getAsJsonObject();
+					sent = style.isJsonNull() ? "off" : style.toString();
+					body.add("style", style);
+					String answer = Http.sendPostRequest(BASE + "/name?uuid=" + uuid, body.toString(), "application/json");
+					JsonObject o = JsonParser.parseString(answer).getAsJsonObject();
+					if (o.has("error")) error = o.get("error").getAsString();
+				}
+			} catch (Exception e) {
+				LOGGER.warn("[Demon] Could not send your custom name", e);
+				error = "No connection to the Demon server";
+			}
+			String err = error;
+			String ok = error == null ? sent : null;
+			mc.execute(() -> {
+				if (ok != null) {
+					VoidSettings.get().nameSent = ok;
+					VoidSettings.save();
+				}
+				done.accept(err);
+			});
+		}, SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
+	}
+
+	// ---- looks of the players around you ----
+
+	/** The look for this player (your own from the settings), or null. */
+	public static DemonNameLook.@Nullable Look lookFor(@Nullable UUID uuid) {
+		if (uuid == null) return null;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null && uuid.equals(mc.player.getUUID())) return mine();
+		Entry e = LOOKS.get(uuid);
+		return e == null ? null : e.look;
+	}
+
+	private static void tick(Minecraft mc) {
+		if (++ticks % 40 != 0) return;
+		ClientPacketListener net = mc.getConnection();
+		if (net == null || mc.player == null || !Utils.isOnHypixel()) return;
+		VoidSettings.Data d = VoidSettings.get();
+		Map<String, UUID> names = new HashMap<>();
+		List<UUID> ask = new ArrayList<>();
+		long now = System.currentTimeMillis();
+		for (PlayerInfo info : net.getOnlinePlayers()) {
+			UUID id = info.getProfile().id();
+			// real players only (Hypixel's tab list lines are fake players with other UUID versions)
+			if (id == null || id.version() != 4) continue;
+			names.put(info.getProfile().name(), id);
+			Entry e = LOOKS.get(id);
+			if ((e == null || now - e.at > KEEP_MS) && !id.equals(mc.player.getUUID()) && ask.size() < 100) ask.add(id);
+		}
+		byName = names;
+		// once per start: send your look if it changed since the last time (or was never sent)
+		if (!sentThisStart && ticks > 600) {
+			sentThisStart = true;
+			DemonNameLook.Look mine = mine();
+			String json = mine == null ? "off" : DemonNameLook.toServer(mine).toString();
+			if (!json.equals(d.nameSent)) upload(_ -> { });
+		}
+		boolean wanted = d.namesOthersChat || d.namesOthersTab || d.namesOthersHead;
+		if (!wanted || ask.isEmpty() || busy || now - lastAsk < 5000) return;
+		lastAsk = now;
+		busy = true;
+		JsonObject body = new JsonObject();
+		JsonArray arr = new JsonArray();
+		for (UUID id : ask) arr.add(id.toString().replace("-", ""));
+		body.add("uuids", arr);
+		CompletableFuture.runAsync(() -> {
+			Map<UUID, Entry> got = new HashMap<>();
+			try {
+				String answer = Http.sendPostRequest(BASE + "/names", body.toString(), "application/json");
+				JsonObject styles = JsonParser.parseString(answer).getAsJsonObject().getAsJsonObject("styles");
+				long at = System.currentTimeMillis();
+				for (UUID id : ask) {
+					String key = id.toString().replace("-", "");
+					got.put(id, new Entry(styles != null && styles.has(key) ? DemonNameLook.fromServer(styles.get(key)) : null, at));
+				}
+			} catch (Exception _) {
+				// no connection or the server has no names yet: ask again later
+				long at = System.currentTimeMillis() - KEEP_MS + 60_000;
+				for (UUID id : ask) got.put(id, new Entry(null, at));
+			} finally {
+				Minecraft.getInstance().execute(() -> {
+					LOOKS.putAll(got);
+					busy = false;
+				});
+			}
+		}, SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
+	}
+
+	// ---- drawing ----
+
+	/** Name over a player's head (called every frame, so effects move smoothly). */
+	public static @Nullable Component head(Entity entity, @Nullable Component original) {
+		if (original == null || !(entity instanceof Player p)) return original;
+		if (!showOthers(p.getUUID(), VoidSettings.get().namesOthersHead)) return original;
+		DemonNameLook.Look look = lookFor(p.getUUID());
+		return look == null ? original : restyle(original, p.getGameProfile().name(), look, DemonNameLook.Where.HEAD, System.currentTimeMillis());
+	}
+
+	/** A player's line in the tab list (vanilla and Demon's tab). */
+	public static Component tab(PlayerInfo info, Component original) {
+		UUID id = info.getProfile().id();
+		if (!showOthers(id, VoidSettings.get().namesOthersTab)) return original;
+		DemonNameLook.Look look = lookFor(id);
+		return look == null ? original : restyle(original, info.getProfile().name(), look, DemonNameLook.Where.TAB, System.currentTimeMillis());
+	}
+
+	private static boolean showOthers(@Nullable UUID id, boolean setting) {
+		Minecraft mc = Minecraft.getInstance();
+		return setting || mc.player != null && mc.player.getUUID().equals(id);
+	}
+
+	private static Component chat(Component message) {
+		if (byName.isEmpty()) return message;
+		String text = message.getString();
+		int colon = text.indexOf(": ");
+		if (colon < 0 || colon > 80) return message;
+		VoidSettings.Data d = VoidSettings.get();
+		Minecraft mc = Minecraft.getInstance();
+		for (Map.Entry<String, UUID> e : byName.entrySet()) {
+			int at = text.indexOf(e.getKey());
+			if (at < 0 || at > colon) continue;
+			boolean me = mc.player != null && e.getValue().equals(mc.player.getUUID());
+			if (!me && !d.namesOthersChat) return message;
+			DemonNameLook.Look look = lookFor(e.getValue());
+			// chat lines stay as they are once written, so the still version of the colours
+			return look == null ? message : restyle(message, e.getKey(), look, DemonNameLook.Where.CHAT, 0);
+		}
+		return message;
+	}
+
+	/**
+	 * The line with level, rank and name in the look's colours. Everything else (and every letter of the text) stays as it
+	 * was; if the name already has several colours, another mod paints it and the line is returned unchanged.
+	 */
+	public static Component restyle(Component original, String name, DemonNameLook.Look look, DemonNameLook.Where where, long now) {
+		List<Style> styles = new ArrayList<>();
+		StringBuilder text = new StringBuilder();
+		original.visit((style, part) -> {
+			for (int i = 0; i < part.length(); i++) styles.add(style);
+			text.append(part);
+			return Optional.empty();
+		}, Style.EMPTY);
+		String s = text.toString();
+		Spots spots;
+		synchronized (SPOTS) {
+			spots = SPOTS.computeIfAbsent(name + "|" + s, _ -> find(s, name));
+		}
+		if (spots.nameFrom < 0) return original;
+		// another mod already paints this name (several colours): leave it to that mod
+		Integer first = null;
+		for (int i = spots.nameFrom; i < spots.nameTo; i++) {
+			Integer c = styles.get(i).getColor() == null ? null : styles.get(i).getColor().getValue();
+			if (i == spots.nameFrom) first = c;
+			else if (c != null && !c.equals(first)) return original;
+		}
+
+		DemonNameLook.Part[] parts = {look.level, look.rank, look.name};
+		int[][] ranges = {{spots.levelFrom, spots.levelTo}, {spots.rankFrom, spots.rankTo}, {spots.nameFrom, spots.nameTo}};
+		MutableComponent out = Component.empty();
+		int start = firstStart(ranges);
+		int i = 0;
+		while (i < s.length()) {
+			if (i == start && !look.symbol.isEmpty() && shown(look.name, where)) {
+				int col = DemonNameLook.colors(look.name)[0];
+				out.append(Component.literal(look.symbol + " ").withStyle(Style.EMPTY.withColor(col)));
+			}
+			int part = -1;
+			for (int k = 0; k < 3; k++) {
+				if (ranges[k][0] == i && ranges[k][1] > i && parts[k].active() && shown(parts[k], where)) part = k;
+			}
+			if (part >= 0) {
+				int to = ranges[part][1];
+				out.append(DemonNameLook.paint(s.substring(i, to), parts[part], now, styles.get(i)));
+				i = to;
+				continue;
+			}
+			// copy the next run of unchanged letters with their own style
+			int j = i + 1;
+			while (j < s.length() && styles.get(j).equals(styles.get(i)) && !startsAny(j, ranges) && j != start) j++;
+			out.append(Component.literal(s.substring(i, j)).withStyle(styles.get(i)));
+			i = j;
+		}
+		return out;
+	}
+
+	private static boolean shown(DemonNameLook.Part p, DemonNameLook.Where where) {
+		return switch (where) {
+			case HEAD -> p.head;
+			case TAB -> p.tab;
+			case CHAT -> p.chat;
+		};
+	}
+
+	private static int firstStart(int[][] ranges) {
+		for (int k = 0; k < 3; k++) if (ranges[k][0] >= 0) return ranges[k][0];
+		return -1;
+	}
+
+	private static boolean startsAny(int j, int[][] ranges) {
+		for (int[] r : ranges) if (r[0] == j) return true;
+		return false;
+	}
+
+	/** Finds "[545]", "[MVP+]" and the name in a line like "[545] [MVP+] Grundsteuer: hi". */
+	static Spots find(String s, String name) {
+		int at = -1;
+		int from = 0;
+		while ((from = s.indexOf(name, from)) >= 0) {
+			boolean before = from == 0 || !Character.isLetterOrDigit(s.charAt(from - 1)) && s.charAt(from - 1) != '_';
+			int end = from + name.length();
+			boolean after = end >= s.length() || !Character.isLetterOrDigit(s.charAt(end)) && s.charAt(end) != '_';
+			if (before && after) {
+				at = from;
+				break;
+			}
+			from++;
+		}
+		if (at < 0) return new Spots(-1, -1, -1, -1, -1, -1);
+		int rankFrom = -1;
+		int rankTo = -1;
+		String head = s.substring(Math.max(0, at - 16), at);
+		Matcher m = RANK.matcher(head);
+		if (m.find()) {
+			rankFrom = at - head.length() + m.start();
+			rankTo = rankFrom + m.group().stripTrailing().length();
+		}
+		int levelFrom = -1;
+		int levelTo = -1;
+		int searchEnd = rankFrom >= 0 ? rankFrom : at;
+		String before = s.substring(Math.max(0, searchEnd - 12), searchEnd);
+		Matcher lm = LEVEL.matcher(before);
+		while (lm.find()) {
+			levelFrom = searchEnd - before.length() + lm.start();
+			levelTo = levelFrom + lm.group().length();
+		}
+		return new Spots(levelFrom, levelTo, rankFrom, rankTo, at, at + name.length());
+	}
+
+	/** Forget cached lines and looks (e.g. after changing your own look). */
+	public static void refresh() {
+		synchronized (SPOTS) {
+			SPOTS.clear();
+		}
+	}
+}

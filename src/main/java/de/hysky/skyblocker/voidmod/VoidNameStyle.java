@@ -41,7 +41,21 @@ public final class VoidNameStyle {
 		long now = System.currentTimeMillis();
 		if (cache != null && now - cacheAt < 5000) return cache;
 		VoidSettings.Data d = VoidSettings.get();
-		if (d.nameFromSbo) {
+		takeOverSbo(d);
+		// the title screen uses the name part of your custom name look (/demon → Settings → Customize name)
+		DemonNameLook.Look look = DemonNames.mine();
+		VoidNameStyle style = look != null && look.name.active()
+				? new VoidNameStyle(parse(look.name.colors.size() >= 2 ? look.name.colors : List.of(look.name.colors.get(0), look.name.colors.get(0))), look.name.bold, !"NONE".equals(look.name.effect), false)
+				: new VoidNameStyle(parse(d.nameColors), d.nameBold, d.nameWave, false);
+		cache = style;
+		cacheAt = now;
+		return style;
+	}
+
+	/** Once: takes over the colours you had in SBO as your own Demon colours, then never reads SBO again. */
+	static void takeOverSbo(VoidSettings.Data d) {
+		if (!d.nameFromSbo) return;
+		{
 			// once: take over the colours you had in SBO as your own Demon colours, then never read SBO again
 			VoidNameStyle sbo = readSbo();
 			if (sbo != null) {
@@ -54,10 +68,6 @@ public final class VoidNameStyle {
 			d.nameFromSbo = false;
 			VoidSettings.save();
 		}
-		VoidNameStyle style = new VoidNameStyle(parse(d.nameColors), d.nameBold, d.nameWave, false);
-		cache = style;
-		cacheAt = now;
-		return style;
 	}
 
 	public static void invalidate() {

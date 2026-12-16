@@ -1168,37 +1168,31 @@ public class VoidMenuScreen extends Screen {
 		y += 50;
 		y = switchRow(g, mx, my, l, r, y, "Custom title screen", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
 
-		g.text(this.ui, Component.literal("Name colors"), l + 6, y + 4, Glass.TEXT, true);
-		int sx = r - 6;
-		if (d.nameColors.size() > 2) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "−", false, () -> {
-			d.nameColors.remove(d.nameColors.size() - 1);
-			saveTitle();
-		}) - 14 - 4;
-		if (d.nameColors.size() < 5) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "+", false, () -> {
-			d.nameColors.add(d.nameColors.get(d.nameColors.size() - 1));
-			saveTitle();
-		}) - 14 - 4;
-		for (int i = d.nameColors.size() - 1; i >= 0; i--) {
-			final int index = i;
-			Integer c = VoidNameStyle.color(d.nameColors.get(i));
-			int rgb = c == null ? 0xFFFFFF : c;
-			int x = sx - 18;
-			g.fill(x, y + 2, x + 16, y + 14, 0xFF000000 | rgb);
-			Glass.rim(g, x - 1, y + 1, x + 17, y + 15, 0.6f);
-			canvas.hit(x, y, x + 16, y + 16, () -> picker = new DemonColorPicker(rgb, nc -> {
-				d.nameColors.set(index, String.format(Locale.ROOT, "#%06X", nc));
-				saveTitle();
-			}, () -> picker = null));
-			sx = x - 4;
-		}
-		y += ROW + 2;
-		y = switchRow(g, mx, my, l, r, y, "Bold", d.nameBold, () -> {
-			d.nameBold = !d.nameBold;
+		// custom name: its own menu (colours, effects, symbol) - seen by you and by other Demon players
+		y += 4;
+		y = section(g, l, r, y, "Custom name", "Free - other Demon players see it in chat, tab and over your head");
+		int bw = this.ui.width("Customize name ›") + 18;
+		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Customize name ›", true,
+				() -> this.minecraft.gui.setScreen(new DemonNameScreen(this)));
+		g.text(this.ui, Component.literal("Colours, effects and a symbol for your name"), l + 6, y + 4, Glass.TEXT_DIM, false);
+		y += 22;
+		y = switchRow(g, mx, my, l, r, y, "Use my custom name", d.nameCustom, () -> {
+			d.nameCustom = !d.nameCustom;
+			VoidSettings.save();
 			VoidNameStyle.invalidate();
+			DemonNames.upload(_ -> { });
 		});
-		y = switchRow(g, mx, my, l, r, y, "Wave (colors run through)", d.nameWave, () -> {
-			d.nameWave = !d.nameWave;
-			VoidNameStyle.invalidate();
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names in chat", d.namesOthersChat, () -> {
+			d.namesOthersChat = !d.namesOthersChat;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names in the tab list", d.namesOthersTab, () -> {
+			d.namesOthersTab = !d.namesOthersTab;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names over their heads", d.namesOthersHead, () -> {
+			d.namesOthersHead = !d.namesOthersHead;
+			VoidSettings.save();
 		});
 
 		// stats card on the title screen (values from your demon-stats worker)
@@ -1449,11 +1443,6 @@ public class VoidMenuScreen extends Screen {
 			VoidSettings.save();
 		});
 		return y + ROW + 2;
-	}
-
-	private static void saveTitle() {
-		VoidSettings.save();
-		VoidNameStyle.invalidate();
 	}
 
 	// ---- input --------------------------------------------------------------------------------------------

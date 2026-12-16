@@ -66,6 +66,8 @@ public class EntityRendererMixin {
 	@ModifyReturnValue(method = "getNameTag", at = @At("RETURN"))
 	private <T extends Entity> @Nullable Component skyblocker$applyCustomName(@Nullable Component original, T entity) {
 		Component customName = entity.skyblocker$getCustomName();
-		return customName != null ? customName : original;
+		if (customName != null) return customName;
+		// Demon custom names over players' heads
+		return de.hysky.skyblocker.voidmod.DemonNames.head(entity, original);
 	}
 }

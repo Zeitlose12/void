@@ -19,6 +19,9 @@ public class PlayerElement extends Element {
 
 	private static final int SKIN_ICO_DIM = 8;
 	private final Component name;
+	private final PlayerInfo info;
+	/** true = the line is read again every frame (so animated names - Demon's or SBO's - move smoothly). */
+	private final boolean live;
 	private final Identifier tex;
 	private final int iconDim;
 	private final int textYOffset;
@@ -29,18 +32,26 @@ public class PlayerElement extends Element {
 
 	public PlayerElement(PlayerInfo ple, @Nullable Component name, boolean large) {
 		this.name = name != null ? name : ple.getTabListDisplayName() != null ? ple.getTabListDisplayName() : Component.literal("No data").withStyle(ChatFormatting.GRAY);
+		this.info = ple;
+		this.live = name == null && ple.getTabListDisplayName() != null;
 		this.tex = ple.getSkin().body().texturePath();
 
 		this.iconDim = large ? ICO_DIM.get() : SKIN_ICO_DIM;
 		this.textYOffset = large ? (SkyblockerConfigManager.get().uiAndVisuals.tabHud.compactWidgets ? 2 : 4) : 0;
 
-		this.width = this.iconDim + PAD_S + txtRend.width(this.name);
+		// width with the custom name (bold or a symbol can make it wider; the colours moving don't change it)
+		this.width = this.iconDim + PAD_S + txtRend.width(live ? de.hysky.skyblocker.voidmod.DemonNames.tab(ple, this.name) : this.name);
 		this.height = Math.max(this.iconDim, txtRend.lineHeight);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y) {
 		PlayerFaceExtractor.extractRenderState(graphics, tex, x, y, iconDim, true, false, -1);
-		graphics.text(txtRend, name, x + iconDim + PAD_S, y + textYOffset, CommonColors.WHITE, false);
+		Component line = name;
+		if (live) {
+			Component now = info.getTabListDisplayName();
+			line = de.hysky.skyblocker.voidmod.DemonNames.tab(info, now != null ? now : name);
+		}
+		graphics.text(txtRend, line, x + iconDim + PAD_S, y + textYOffset, CommonColors.WHITE, false);
 	}
 }
