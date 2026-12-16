@@ -20,11 +20,20 @@ public interface Constants {
 	 */
 	Pattern PLAYER_NAME = Pattern.compile("(?:\\[[0-9]+\\] )?(?:[" + Constants.LEVEL_EMBLEMS + "] )?(?:\\[[A-Z+]+\\] )?([A-Za-z0-9_]+)");
 
-	/** Demon: every chat message of the mod starts with "[Demon]" (Skyblocker's original said "[Skyblocker]"). */
+	/** Demon's chat prefix for every message: "◆ Demon » " with "Demon" bold in a pink → purple gradient. */
 	Supplier<MutableComponent> PREFIX = () -> Component.empty()
-			.append(Component.literal("[").withStyle(ChatFormatting.GRAY))
-			.append(Component.literal("Demon").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD))
-			.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
+			.append(demonGradient("◆ Demon").withStyle(ChatFormatting.BOLD))
+			.append(Component.literal(" » ").withStyle(ChatFormatting.DARK_GRAY));
+
+	/** Text in Demon's pink → purple gradient (one colour per letter). */
+	static MutableComponent demonGradient(String string) {
+		MutableComponent component = Component.empty();
+		int n = Math.max(1, string.length() - 1);
+		for (int i = 0; i < string.length(); i++) {
+			component.append(Component.literal(string.substring(i, i + 1)).withColor(OkLabColor.interpolate(0xFF6AD5, 0x9B6BFF, (float) i / n)));
+		}
+		return component;
+	}
 
 	static Component createSkyblockerGradient(String string) {
 		MutableComponent component = Component.empty();

@@ -270,7 +270,7 @@ public class VoidMenuScreen extends Screen {
 			picker = null;
 			this.minecraft.execute(() -> this.minecraft.gui.setScreen(this.parent));
 			if (this.minecraft.player != null) {
-				this.minecraft.player.sendSystemMessage(Component.literal("◆ Demon: the menu hit an error – closed the window instead of crashing.").withStyle(ChatFormatting.RED));
+				this.minecraft.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal("The menu hit an error – closed the window instead of crashing.").withStyle(ChatFormatting.RED)));
 			}
 		}
 	}

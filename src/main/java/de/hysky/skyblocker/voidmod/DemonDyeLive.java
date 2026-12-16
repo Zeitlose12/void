@@ -156,7 +156,7 @@ public final class DemonDyeLive {
 			String since = before > 0 ? " · last one " + DemonDyes.ago(System.currentTimeMillis() - before) : "";
 			mc.execute(() -> {
 				if (mc.player == null) return;
-				mc.player.sendSystemMessage(Component.literal("◆ Demon » ").withColor(Glass.accentRgb())
+				mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get()
 						.append(Component.literal(dye.name() + " Dye").withColor(dye.color()))
 						.append(Component.literal(" at ").withStyle(ChatFormatting.GRAY))
 						.append(Component.literal(DemonDyes.percent(s.progress)).withStyle(ChatFormatting.WHITE))

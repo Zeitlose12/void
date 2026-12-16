@@ -83,7 +83,7 @@ public final class DemonUpdate {
 				shownAt = System.currentTimeMillis();
 				Component link = Component.literal("[Get it]").withStyle(s -> s.withColor(ChatFormatting.LIGHT_PURPLE).withUnderlined(true)
 						.withClickEvent(new ClickEvent.OpenUrl(URI.create(url))));
-				mc.player.sendSystemMessage(Component.literal("◆ Demon " + latest + " is out - you have " + mine + ". ").withStyle(ChatFormatting.LIGHT_PURPLE).append(link));
+				mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal("Demon " + latest + " is out - you have " + mine + ". ").withStyle(ChatFormatting.WHITE)).append(link));
 			});
 		} catch (Exception e) {
 			LOGGER.warn("[Demon] Update check failed (no internet or GitHub busy) - trying again next start", e);

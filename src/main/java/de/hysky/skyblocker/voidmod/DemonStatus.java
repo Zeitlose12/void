@@ -64,7 +64,7 @@ public final class DemonStatus {
 			Scheduler.INSTANCE.schedule(DemonStatus::report, CHECK_TICKS);
 			return;
 		}
-		MutableComponent line = Component.literal("◆ Demon ").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD);
+		MutableComponent line = de.hysky.skyblocker.utils.Constants.PREFIX.get();
 		if (missing.isEmpty()) {
 			line.append(Component.literal("✔ All loaded – settings, item locks, item database and prices are ready.").withStyle(ChatFormatting.GREEN));
 		} else {

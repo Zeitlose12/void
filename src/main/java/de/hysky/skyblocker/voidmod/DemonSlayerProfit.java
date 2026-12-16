@@ -293,10 +293,21 @@ public final class DemonSlayerProfit {
 		SUMMED.put(current, s.bosses);
 		double profit = total(s) - s.spawnCost;
 		double hours = s.activeMs / 3_600_000.0;
-		String perHour = hours >= 1 / 60.0 ? " · " + DemonValuePanel.coins(profit / hours) + "/h" : "";
-		String sign = profit >= 0 ? "+" : "-";
-		say("Slayer session · " + s.boss + " " + s.tier + ": " + s.bosses + (s.bosses == 1 ? " boss · " : " bosses · ")
-				+ sign + DemonValuePanel.coins(Math.abs(profit)) + perHour + " · " + SlayerProfitWidget.time(s.activeMs));
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		Component dot = Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY);
+		// line 1: ◆ Demon » Slayer session  Sven Packmaster V / line 2: Bosses 2 · Profit +234.5k · 10.2M/h · 1m 22s
+		var msg = de.hysky.skyblocker.utils.Constants.PREFIX.get()
+				.append(Component.literal("Slayer session ").withStyle(ChatFormatting.WHITE))
+				.append(Component.literal(s.boss + " " + s.tier).withColor(0xCECBF6))
+				.append(Component.literal("\n  Bosses ").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal(String.valueOf(s.bosses)).withStyle(ChatFormatting.WHITE))
+				.append(dot)
+				.append(Component.literal("Profit ").withStyle(ChatFormatting.GRAY))
+				.append(Component.literal((profit >= 0 ? "+" : "-") + DemonValuePanel.coins(Math.abs(profit))).withStyle(profit >= 0 ? ChatFormatting.GREEN : ChatFormatting.RED));
+		if (hours >= 1 / 60.0) msg.append(dot).append(Component.literal(DemonValuePanel.coins(profit / hours) + "/h").withStyle(ChatFormatting.GOLD));
+		msg.append(dot).append(Component.literal(SlayerProfitWidget.time(s.activeMs)).withStyle(ChatFormatting.GRAY));
+		mc.player.sendSystemMessage(msg);
 	}
 
 	/** True when nothing was tracked for 60 s (standing around): the time and coins per hour stop. */
@@ -324,7 +335,7 @@ public final class DemonSlayerProfit {
 
 	private static void say(String text) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[Demon] " + text).withStyle(ChatFormatting.LIGHT_PURPLE));
+		if (mc.player != null) mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal(text).withStyle(ChatFormatting.GRAY)));
 	}
 
 	private static void load() {
