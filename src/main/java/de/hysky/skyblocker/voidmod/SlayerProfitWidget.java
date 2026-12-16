@@ -29,6 +29,8 @@ public class SlayerProfitWidget extends HudWidget {
 	private static final int W = 162;
 	private static final int GAP = 3;
 	private static final int MAX_ITEMS = 8;
+	/** Extra room between the last drop and the spawn costs. */
+	private static final int SPACE = 5;
 	private static final int SWITCH_H = 14;
 	/** Drop rate panel next to the tracker (switch to turn it off again). */
 	private static final boolean SHOW_DROP_RATE = true;
@@ -244,7 +246,8 @@ public class SlayerProfitWidget extends HudWidget {
 		y += 22 + GAP;
 		// 3. drops (grows with what you got)
 		int lines = Math.max(1, rows.size()) + 1;
-		Glass.floating(g, 0, y, W, y + lines * 10 + 6, 1f);
+		// a little more room above the spawn costs, with a fine line, so they stand apart from the drops
+		Glass.floating(g, 0, y, W, y + lines * 10 + 6 + SPACE, 1f);
 		int ly = y + 4;
 		if (rows.isEmpty()) {
 			g.text(font, Component.literal("No drops yet"), 6, ly, Glass.TEXT_DIM, false);
@@ -264,11 +267,11 @@ public class SlayerProfitWidget extends HudWidget {
 				vr = W - 33;
 			}
 			String left = DemonCanvas.fit(font, r[0], vr - 10 - font.width(r[1]));
-			// the count in front a bit dimmer, the name in white (like SkyHanni)
+			// the count in front in the accent colour of the title, the name in white
 			int cut = left.indexOf("× ");
 			if (cut > 0 && Character.isDigit(left.charAt(0))) {
 				String count = left.substring(0, cut + 2);
-				g.text(font, Component.literal(count), 6, ly, 0xFFB8BDC8, false);
+				g.text(font, Component.literal(count), 6, ly, Glass.accent(), false);
 				g.text(font, Component.literal(left.substring(cut + 2)), 6 + font.width(count), ly, Glass.TEXT, false);
 			} else {
 				g.text(font, Component.literal(left), 6, ly, Glass.TEXT, false);
@@ -277,9 +280,11 @@ public class SlayerProfitWidget extends HudWidget {
 			ly += 10;
 		}
 		String c = "-" + DemonValuePanel.coins(cost);
+		g.fill(6, ly + SPACE / 2 - 2, W - 6, ly + SPACE / 2 - 1, Glass.argb(0.10f, 0xFFFFFF));
+		ly += SPACE;
 		g.text(font, Component.literal("Spawn costs"), 6, ly, Glass.TEXT_DIM, false);
 		g.text(font, Component.literal(c), W - 6 - font.width(c), ly, 0xFFF09595, false);
-		y += lines * 10 + 6 + GAP;
+		y += lines * 10 + 6 + SPACE + GAP;
 		// 4. profit
 		Glass.floating(g, 0, y, W, y + 16, 1f);
 		String p = (profit >= 0 ? "+" : "-") + DemonValuePanel.coins(Math.abs(profit));
