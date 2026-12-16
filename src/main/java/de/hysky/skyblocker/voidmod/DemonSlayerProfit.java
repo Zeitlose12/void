@@ -54,8 +54,7 @@ import de.hysky.skyblocker.utils.Utils;
  * SlayerProfitTrackerItems.json (MIT). Only chat, scoreboard purse and your own inventory are read - nothing is sent.
  * Like SkyHanni it only counts while you are in the area of the slayer you are doing (Ruins/Howling Cave for Sven,
  * Void Sepulture for Voidgloom, ...), and items that come from somewhere else are skipped: /gfs and other sack-to-inventory
- * moves, /pickupstash, anything taken out of a menu, the first seconds after a world change, and items you dropped and
- * picked up again. Counts per boss tier, twice: "Session" (since the game started) and "Total" (saved per profile in
+ * moves, /pickupstash, anything taken out of a menu, and the first seconds after a world change. Counts per boss tier, twice: "Session" (since the game started) and "Total" (saved per profile in
  * demon_slayer_profit.json). {@code /demon slayerprofit reset} clears the session, {@code ... reset total} the saved total
  * of the slayer you are doing.
  */
@@ -91,9 +90,6 @@ public final class DemonSlayerProfit {
 	});
 	private static boolean dirty;
 	private static long savedAt;
-	/** Items you dropped (or used up) lately: picking them up again is not a drop. */
-	private static final Map<String, Integer> DROPPED = new HashMap<>();
-	private static long droppedAt;
 	private static long ignoreUntil;
 	/** Last time something was tracked (drop, mob coins, boss): like SkyHanni the time pauses after 60 s without. */
 	private static long lastTracked;
@@ -513,7 +509,6 @@ public final class DemonSlayerProfit {
 			screenClosedAt = now;
 		}
 		lastScreen = screen;
-		if (now - droppedAt > 120_000) DROPPED.clear();
 
 		// mob kill coins: purse goes up with no menu open (SkyHanni's rule; not 1 coin = Talisman, not 100k+)
 		double purse = Utils.getPurse();
@@ -533,19 +528,12 @@ public final class DemonSlayerProfit {
 		}
 		Map<String, Integer> inv = inventory(mc);
 		if (screen == null && lastInventory != null) {
-			for (Map.Entry<String, Integer> e : lastInventory.entrySet()) {
-				int less = e.getValue() - inv.getOrDefault(e.getKey(), 0);
-				if (less > 0) {
-					DROPPED.merge(e.getKey(), less, Integer::sum);
-					droppedAt = now;
-				}
-			}
 			for (Map.Entry<String, Integer> e : inv.entrySet()) {
 				int more = e.getValue() - lastInventory.getOrDefault(e.getKey(), 0);
 				if (more <= 0) continue;
-				int back = Math.min(more, DROPPED.getOrDefault(e.getKey(), 0));
-				if (back > 0) DROPPED.merge(e.getKey(), -back, Integer::sum);
-				if (counting && now >= ignoreUntil) add(e.getKey(), more - back);
+				// like SkyHanni: every new item counts (Hypixel moves shards on to the Hunting Box right away - that must not
+				// block the next drop of the same item)
+				if (counting && now >= ignoreUntil) add(e.getKey(), more);
 			}
 		}
 		lastInventory = inv;

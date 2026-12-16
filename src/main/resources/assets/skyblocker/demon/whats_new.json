@@ -1,8 +1,6 @@
 {
- "version": "101",
+ "version": "101.1",
  "lines": [
-  "Slayer profit: books show their enchantment (\"Critical VI\" instead of \"Enchanted Book\"), pets their rarity - like SkyHanni.",
-  "\"X online\" fits next to longer versions again (v100 and up).",
-  "A bit less work per frame for the tracker and the chat."
+  "Slayer profit counts every shard again (Packmaster Shard and others) - before, only the first one of a kind was counted."
  ]
 }
