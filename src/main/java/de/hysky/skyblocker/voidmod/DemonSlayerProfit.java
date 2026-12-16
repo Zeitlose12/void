@@ -664,8 +664,45 @@ public final class DemonSlayerProfit {
 		FlexibleItemStack stack = ItemRepository.filesImported() ? ItemRepository.getItemStack(neuId) : null;
 		if (stack == null) return neuId;
 		String n = ChatFormatting.stripFormatting(stack.getStackOrThrow().getHoverName().getString());
+		n = readable(neuId, n);
 		NAMES.put(neuId, n);
 		return n;
+	}
+
+	private static final String[] ROMAN = {"0", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+	private static final String[] RARITY = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"};
+
+	/**
+	 * Like SkyHanni: books show their enchantment ("Critical VI" instead of "Enchanted Book"), pets their rarity
+	 * ("Enderman (Legendary)" instead of "[Lvl {LVL}] Enderman").
+	 */
+	static String readable(String neuId, String repoName) {
+		int cut = neuId.lastIndexOf(';');
+		if (cut < 0) return repoName;
+		int level;
+		try {
+			level = Integer.parseInt(neuId.substring(cut + 1));
+		} catch (NumberFormatException _) {
+			return repoName;
+		}
+		if (repoName.contains("{LVL}")) {
+			String pet = repoName.replace("[Lvl {LVL}]", "").strip();
+			return level >= 0 && level < RARITY.length ? pet + " (" + RARITY[level] + ")" : pet;
+		}
+		if (!repoName.equalsIgnoreCase("Enchanted Book")) return repoName;
+		String base = neuId.substring(0, cut);
+		if (base.equals("ULTIMATE_REITERATE")) base = "DUPLEX";
+		if (base.startsWith("ULTIMATE_")) base = base.substring(9);
+		StringBuilder sb = new StringBuilder();
+		for (String w : base.toLowerCase(Locale.ROOT).split("_")) {
+			if (w.isEmpty()) continue;
+			if (!sb.isEmpty()) sb.append(' ');
+			// "Bane of Arthropods", like in game
+			if (!sb.isEmpty() && (w.equals("of") || w.equals("the"))) sb.append(w);
+			else sb.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+		}
+		String lvl = level >= 0 && level < ROMAN.length ? ROMAN[level] : String.valueOf(level);
+		return sb + " " + lvl;
 	}
 
 	public static double total(Session s) {
