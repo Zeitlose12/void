@@ -191,7 +191,7 @@ public class DemonNameScreen extends Screen {
 		g.centeredText(ui, Component.literal(hint), (x0 + x1) / 2, y1 - 24, 0xFFEEF0F5);
 
 		// the name tag over the head: symbol, level, rank, name - each part can be clicked
-		Component tag = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.HEAD, now);
+		Component tag = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.HEAD, now, true);
 		String text = tag.getString();
 		DemonNames.Spots spots = DemonNames.find(text, playerName());
 		int width = this.font.width(tag);
@@ -378,14 +378,14 @@ public class DemonNameScreen extends Screen {
 		// chat
 		Glass.floating(g, 6, y0, 268, y1, 1f);
 		g.text(ui, Component.literal("Chat"), 14, y0 + 7, Glass.TEXT_DIM, false);
-		Component line = DemonNames.restyle(baseChat(), playerName(), look(), DemonNameLook.Where.CHAT, 0);
+		Component line = DemonNames.restyle(baseChat(), playerName(), look(), DemonNameLook.Where.CHAT, 0, true);
 		g.fill(10, y0 + 22, 264, y0 + 36, 0x55000000);
 		g.text(this.font, DemonCanvas.fitComponent(this.font, line, 250), 14, y0 + 25, 0xFFFFFFFF, true);
 		g.text(ui, Component.literal("Chat stays still - effects move in tab and over heads"), 14, y0 + 44, Glass.TEXT_DIM, false);
 		// tab
 		Glass.floating(g, 274, y0, 420, y1, 1f);
 		g.text(ui, Component.literal("Tab list"), 282, y0 + 7, Glass.TEXT_DIM, false);
-		Component tab = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.TAB, now);
+		Component tab = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.TAB, now, true);
 		g.fill(278, y0 + 22, 416, y0 + 36, 0x55000000);
 		g.text(this.font, DemonCanvas.fitComponent(this.font, tab, 134), 282, y0 + 25, 0xFFFFFFFF, true);
 		// show this part in + save
@@ -458,19 +458,37 @@ public class DemonNameScreen extends Screen {
 	private Component baseTag() {
 		VoidSettings.Data d = VoidSettings.get();
 		MutableComponent out = Component.empty();
+		Component shown = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getDisplayName() : null;
+		String name = playerName();
+		String plain = shown == null ? "" : shown.getString();
+		int end = plain.indexOf(name);
+		if (shown != null && end > 0) {
+			// your name tag up to the end of your name (what other mods put behind it, e.g. SBO's symbol, stays out)
+			int stop = end + name.length();
+			int[] n = {0};
+			shown.visit((style, s) -> {
+				if (n[0] >= stop) return Optional.of(Boolean.TRUE);
+				String part = s.substring(0, Math.min(s.length(), stop - n[0]));
+				out.append(Component.literal(part).withStyle(style));
+				n[0] += part.length();
+				return Optional.empty();
+			}, Style.EMPTY);
+			// Hypixel already shows the level in the name tag: don't add it a second time
+			if (java.util.regex.Pattern.compile("\\[\\d{1,3}\\]").matcher(plain.substring(0, end)).find()) return out;
+			MutableComponent withLevel = Component.empty();
+			if (d.lastLevel > 0) {
+				withLevel.append(Component.literal("[").withColor(d.lastBracketColor));
+				withLevel.append(Component.literal(String.valueOf(d.lastLevel)).withColor(VoidTitle.levelColor(d.lastLevel)));
+				withLevel.append(Component.literal("] ").withColor(d.lastBracketColor));
+			}
+			return withLevel.append(out);
+		}
 		if (d.lastLevel > 0) {
 			out.append(Component.literal("[").withColor(d.lastBracketColor));
 			out.append(Component.literal(String.valueOf(d.lastLevel)).withColor(VoidTitle.levelColor(d.lastLevel)));
 			out.append(Component.literal("] ").withColor(d.lastBracketColor));
 		}
-		Component shown = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getDisplayName() : null;
-		String name = playerName();
-		if (shown != null && shown.getString().contains(name) && shown.getString().length() > name.length()) {
-			out.append(shown);
-		} else {
-			out.append(Component.literal("[MVP+] ").withStyle(ChatFormatting.AQUA));
-			out.append(Component.literal(name).withStyle(ChatFormatting.AQUA));
-		}
+		out.append(Component.literal(name).withStyle(ChatFormatting.GRAY));
 		return out;
 	}
 

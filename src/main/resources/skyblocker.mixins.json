@@ -47,6 +47,7 @@
 		"OptionsMixin",
 		"PingDebugMonitorMixin",
 		"PlayerTabOverlayMixin",
+		"DemonChatNameMixin",
 		"QuickNavMixin",
 		"QuickNavScreenMixin",
 		"RenderFishMixin",

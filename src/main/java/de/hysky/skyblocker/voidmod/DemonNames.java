@@ -20,7 +20,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -78,7 +77,6 @@ public final class DemonNames {
 	@Init
 	public static void init() {
 		ClientTickEvents.END_CLIENT_TICK.register(DemonNames::tick);
-		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : chat(message));
 	}
 
 	// ---- your own look ----
@@ -236,6 +234,16 @@ public final class DemonNames {
 		return setting || mc.player != null && mc.player.getUUID().equals(id);
 	}
 
+	/** A chat line (called by DemonChatNameMixin after SBO); never throws, the line is never lost. */
+	public static Component chatLine(Component message) {
+		try {
+			return chat(message);
+		} catch (RuntimeException e) {
+			LOGGER.warn("[Demon] Custom name in chat failed", e);
+			return message;
+		}
+	}
+
 	private static Component chat(Component message) {
 		if (byName.isEmpty()) return message;
 		String text = message.getString();
@@ -260,6 +268,11 @@ public final class DemonNames {
 	 * was; if the name already has several colours, another mod paints it and the line is returned unchanged.
 	 */
 	public static Component restyle(Component original, String name, DemonNameLook.Look look, DemonNameLook.Where where, long now) {
+		return restyle(original, name, look, where, now, false);
+	}
+
+	/** {@code preview}: the Customize menu - always shows the Demon look, even over a name SBO paints in the game. */
+	public static Component restyle(Component original, String name, DemonNameLook.Look look, DemonNameLook.Where where, long now, boolean preview) {
 		List<Style> styles = new ArrayList<>();
 		StringBuilder text = new StringBuilder();
 		original.visit((style, part) -> {
@@ -273,13 +286,9 @@ public final class DemonNames {
 			spots = SPOTS.computeIfAbsent(name + "|" + s, _ -> find(s, name));
 		}
 		if (spots.nameFrom < 0) return original;
-		// another mod already paints this name (several colours): leave it to that mod
-		Integer first = null;
-		for (int i = spots.nameFrom; i < spots.nameTo; i++) {
-			Integer c = styles.get(i).getColor() == null ? null : styles.get(i).getColor().getValue();
-			if (i == spots.nameFrom) first = c;
-			else if (c != null && !c.equals(first)) return original;
-		}
+		// another mod (SBO) already paints this name, level or rank: leave the whole line exactly as that mod made it
+		if (!preview && painted(styles, spots.nameFrom, spots.nameTo) || painted(styles, spots.levelFrom, spots.levelTo)
+				|| painted(styles, spots.rankFrom, spots.rankTo)) return original;
 
 		DemonNameLook.Part[] parts = {look.level, look.rank, look.name};
 		int[][] ranges = {{spots.levelFrom, spots.levelTo}, {spots.rankFrom, spots.rankTo}, {spots.nameFrom, spots.nameTo}};
@@ -308,6 +317,66 @@ public final class DemonNames {
 			i = j;
 		}
 		return out;
+	}
+
+	/** The 16 colours Hypixel uses; any other colour (a hex one, or several) means another mod painted these letters. */
+	private static final java.util.Set<Integer> HYPIXEL_COLORS = new java.util.HashSet<>();
+
+	static {
+		for (net.minecraft.ChatFormatting f : net.minecraft.ChatFormatting.values()) if (f.getColor() != null) HYPIXEL_COLORS.add(f.getColor());
+	}
+
+	private static boolean painted(List<Style> styles, int from, int to) {
+		if (from < 0) return false;
+		Integer first = null;
+		for (int i = from; i < to && i < styles.size(); i++) {
+			Integer c = styles.get(i).getColor() == null ? null : styles.get(i).getColor().getValue();
+			if (c == null) continue;
+			if (!HYPIXEL_COLORS.contains(c)) return true;
+			if (first == null) first = c;
+			else if (!c.equals(first)) return true;
+		}
+		return false;
+	}
+
+	// ---- SBO's tab look, read every frame so it moves as smoothly as above the head ----
+
+	private static java.lang.invoke.@Nullable MethodHandle sboTab;
+	private static boolean sboChecked;
+
+	/** Whether the tab list may read its line every frame: SBO is not there, or its tab look can be asked for. */
+	public static boolean tabLive() {
+		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sbo")) return true;
+		return sbo() != null;
+	}
+
+	private static java.lang.invoke.@Nullable MethodHandle sbo() {
+		if (sboChecked) return sboTab;
+		sboChecked = true;
+		try {
+			Class<?> c = Class.forName("net.sbo.mod.customizer.SboCustomizer");
+			Object instance = c.getField("INSTANCE").get(null);
+			sboTab = java.lang.invoke.MethodHandles.publicLookup()
+					.findVirtual(c, "decorateTab", java.lang.invoke.MethodType.methodType(Component.class, PlayerInfo.class, Component.class))
+					.bindTo(instance);
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError _) {
+			sboTab = null;
+		}
+		return sboTab;
+	}
+
+	/** The tab line with SBO's look on it (when SBO is there), then Demon's look (which leaves SBO-painted names alone). */
+	public static Component tabLine(PlayerInfo info, Component raw) {
+		Component line = raw;
+		java.lang.invoke.MethodHandle h = sbo();
+		if (h != null) {
+			try {
+				line = (Component) h.invoke(info, raw);
+			} catch (Throwable _) {
+				line = raw;
+			}
+		}
+		return tab(info, line);
 	}
 
 	private static boolean shown(DemonNameLook.Part p, DemonNameLook.Where where) {

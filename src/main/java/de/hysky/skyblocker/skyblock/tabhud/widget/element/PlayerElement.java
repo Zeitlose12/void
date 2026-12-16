@@ -33,14 +33,15 @@ public class PlayerElement extends Element {
 	public PlayerElement(PlayerInfo ple, @Nullable Component name, boolean large) {
 		this.name = name != null ? name : ple.getTabListDisplayName() != null ? ple.getTabListDisplayName() : Component.literal("No data").withStyle(ChatFormatting.GRAY);
 		this.info = ple;
-		this.live = name == null && ple.getTabListDisplayName() != null;
+		// SBO decorates this.name above (its mixin on the second getTabListDisplayName); read live only when SBO's look can be asked again every frame
+		this.live = name == null && ple.getTabListDisplayName() != null && de.hysky.skyblocker.voidmod.DemonNames.tabLive();
 		this.tex = ple.getSkin().body().texturePath();
 
 		this.iconDim = large ? ICO_DIM.get() : SKIN_ICO_DIM;
 		this.textYOffset = large ? (SkyblockerConfigManager.get().uiAndVisuals.tabHud.compactWidgets ? 2 : 4) : 0;
 
 		// width with the custom name (bold or a symbol can make it wider; the colours moving don't change it)
-		this.width = this.iconDim + PAD_S + txtRend.width(live ? de.hysky.skyblocker.voidmod.DemonNames.tab(ple, this.name) : this.name);
+		this.width = this.iconDim + PAD_S + txtRend.width(de.hysky.skyblocker.voidmod.DemonNames.tab(ple, this.name));
 		this.height = Math.max(this.iconDim, txtRend.lineHeight);
 	}
 
@@ -50,7 +51,9 @@ public class PlayerElement extends Element {
 		Component line = name;
 		if (live) {
 			Component now = info.getTabListDisplayName();
-			line = de.hysky.skyblocker.voidmod.DemonNames.tab(info, now != null ? now : name);
+			line = now != null ? de.hysky.skyblocker.voidmod.DemonNames.tabLine(info, now) : de.hysky.skyblocker.voidmod.DemonNames.tab(info, name);
+		} else {
+			line = de.hysky.skyblocker.voidmod.DemonNames.tab(info, name);
 		}
 		graphics.text(txtRend, line, x + iconDim + PAD_S, y + textYOffset, CommonColors.WHITE, false);
 	}
