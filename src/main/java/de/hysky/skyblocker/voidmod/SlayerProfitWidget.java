@@ -41,6 +41,10 @@ public class SlayerProfitWidget extends HudWidget {
 	private long cachedAt;
 	private List<String[]> cachedRows = List.of();
 	private List<String> cachedIds = List.of();
+	/** First drop row shown while the inventory is open (mouse wheel over the tracker). */
+	private static int scroll;
+	/** {first shown, all} while the list can be scrolled, else null - for the small scroll bar. */
+	private static int @org.jspecify.annotations.Nullable [] scrollInfo;
 	/** Where the drop rows were drawn last (widget coordinates), for the − / + buttons in the inventory. */
 	private int rowsTop = -1000;
 	/** Drop row under the mouse while the inventory is open (-1 = none): it gets − and +. */
@@ -59,6 +63,13 @@ public class SlayerProfitWidget extends HudWidget {
 			if (!(screen instanceof InventoryScreen)) return;
 			ScreenEvents.afterExtract(screen).register((_, g, mx, my, _) -> drawOnInventory(g, mx, my));
 			ScreenMouseEvents.allowMouseClick(screen).register((_, e) -> !(e.button() == InputConstants.MOUSE_BUTTON_LEFT && clickSwitch(e.x(), e.y())));
+			// mouse wheel over the drop list: scroll down to the cheaper drops
+			ScreenMouseEvents.allowMouseScroll(screen).register((_, mx, my, _, v) -> {
+				if (!visible() || scrollInfo == null || !overDrops(mx, my)) return true;
+				scroll = Math.max(0, Math.min(scrollInfo[1] - MAX_ITEMS, scroll - (int) Math.signum(v)));
+				instance.hoverRow = -1;
+				return false;
+			});
 		});
 	}
 
@@ -145,6 +156,14 @@ public class SlayerProfitWidget extends HudWidget {
 		}
 	}
 
+	private static boolean overDrops(double mx, double my) {
+		float s = hudScale();
+		float ws = instance.voidScale();
+		double lx = (mx / s - instance.getX()) / ws;
+		double ly = (my / s - instance.getY()) / ws;
+		return lx >= 0 && lx < W && ly >= instance.rowsTop - 4 && ly < instance.rowsTop + MAX_ITEMS * 10 + 4;
+	}
+
 	/** The drop row (not mob kill coins) at these widget coordinates, or -1. */
 	private static int rowAt(float lx, float ly) {
 		if (lx < 0 || lx >= W || ly < instance.rowsTop - 1) return -1;
@@ -197,7 +216,6 @@ public class SlayerProfitWidget extends HudWidget {
 			s.items.entrySet().stream()
 					.filter(e -> e.getValue() > 0)
 					.sorted((a, b) -> Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue()))
-					.limit(MAX_ITEMS)
 					.peek(e -> ids.add(e.getKey()))
 					// {count, name, value}: the count in its own column (left aligned like SkyHanni), the names in one line
 					.forEach(e -> rows.add(new String[]{DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : (e.getValue() >= 1000 ? DemonValuePanel.coins(e.getValue()) : String.valueOf(e.getValue())),
@@ -210,8 +228,13 @@ public class SlayerProfitWidget extends HudWidget {
 			cachedIds = ids;
 			cachedProfit = DemonSlayerProfit.total(s) - s.spawnCost;
 		}
-		rowIds = cachedIds;
-		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, cachedRows, s.spawnCost, true);
+		// the HUD shows the 8 most valuable drops; with the inventory open the list can be scrolled down to the cheapest
+		int from = onTop ? Math.max(0, Math.min(scroll, cachedRows.size() - MAX_ITEMS)) : 0;
+		if (onTop) scroll = from;
+		int to = Math.min(cachedRows.size(), from + MAX_ITEMS);
+		rowIds = cachedIds.subList(from, to);
+		scrollInfo = onTop && cachedRows.size() > MAX_ITEMS ? new int[]{from, cachedRows.size()} : null;
+		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, cachedRows.subList(from, to), s.spawnCost, true);
 	}
 
 	@Override
@@ -243,7 +266,8 @@ public class SlayerProfitWidget extends HudWidget {
 		double hours = ms / 3_600_000.0;
 		boolean paused = live && DemonSlayerProfit.paused();
 		String[][] stats = {{"Bosses", String.valueOf(bosses)},
-				{"Per hour", hours >= 1 / 60.0 ? DemonValuePanel.coins(profit / hours) : "-"},
+				// per hour only makes sense for this session, not for the lifetime total
+				{"Per hour", hours >= 1 / 60.0 && !(live && DemonSlayerProfit.showingTotal()) ? DemonValuePanel.coins(profit / hours) : "-"},
 				{paused ? "Paused" : "Time", time(ms)}};
 		int tw = (W - 2 * GAP) / 3;
 		for (int i = 0; i < 3; i++) {
@@ -285,6 +309,14 @@ public class SlayerProfitWidget extends HudWidget {
 			g.text(font, Component.literal(name), nameX, ly, Glass.TEXT, false);
 			g.text(font, Component.literal(r[2]), vr - font.width(r[2]), ly, Glass.GOLD, false);
 			ly += 10;
+		}
+		// small scroll bar while the inventory is open and there are more drops than fit
+		if (onTop && scrollInfo != null) {
+			int trackH = rows.size() * 10;
+			int barH = Math.max(6, trackH * MAX_ITEMS / scrollInfo[1]);
+			int barY = rowsTop + (trackH - barH) * scrollInfo[0] / Math.max(1, scrollInfo[1] - MAX_ITEMS);
+			g.fill(W - 3, rowsTop, W - 2, rowsTop + trackH, Glass.argb(0.10f, 0xFFFFFF));
+			g.fill(W - 3, barY, W - 2, barY + barH, Glass.accent());
 		}
 		String c = "-" + DemonValuePanel.coins(cost);
 		g.fill(6, ly + SPACE / 2 - 2, W - 6, ly + SPACE / 2 - 1, Glass.argb(0.10f, 0xFFFFFF));
