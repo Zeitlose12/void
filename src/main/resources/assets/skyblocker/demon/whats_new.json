@@ -1,5 +1,5 @@
 {
- "version": "101.1",
+ "version": "102",
  "lines": [
   "Slayer profit counts every shard again (Packmaster Shard and others) - before, only the first one of a kind was counted."
  ]
