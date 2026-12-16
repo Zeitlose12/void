@@ -67,9 +67,9 @@
   - **What's new** is a solid window now (the menu no longer shines through) and can be opened again in Settings → About.
 - **Demon 100:** **Slayer profit** stays steady: while Skyblocker reloads its price lists, the last known price is kept instead of 0, so profit and coins per hour no longer drop for a minute.
   - **Smoother**: the slayer total is saved every 5 minutes instead of every minute (boss kills and leaving still save right away); item names are looked up once.
-- **Demon 100.1:** **Slayer profit** names books by their enchantment ("Critical VI" instead of "Enchanted Book") and pets by their rarity, like SkyHanni.
+- **Demon 101:** **Slayer profit** names books by their enchantment ("Critical VI" instead of "Enchanted Book") and pets by their rarity, like SkyHanni.
   - **"X online"** shows again next to longer versions (v100 and up).
   - **Smoother**: the tracker shortens its names 4 times a second instead of every frame; the chat prefix colours are worked out once.
-  - From now on small updates are 100.1, 100.2, ... and big ones 101.
+  - From now on small updates are 101.1, 101.2, ... and big ones 102.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
