@@ -30,6 +30,8 @@ public class SlayerProfitWidget extends HudWidget {
 	private static final int GAP = 3;
 	private static final int MAX_ITEMS = 8;
 	private static final int SWITCH_H = 14;
+	/** Drop rate tooltip: off for now - counts from an import or from before drops were counted give wrong rates. */
+	private static final boolean SHOW_DROP_RATE = false;
 	private static SlayerProfitWidget instance;
 	private static long drawnAt;
 	private static boolean onTop;
@@ -106,7 +108,7 @@ public class SlayerProfitWidget extends HudWidget {
 		g.pose().popMatrix();
 		// drop rate of the row under the mouse
 		DemonSlayerProfit.Session session = DemonSlayerProfit.shown();
-		if (instance.hoverRow >= 0 && session != null && instance.hoverRow < instance.rowIds.size()) {
+		if (SHOW_DROP_RATE && instance.hoverRow >= 0 && session != null && instance.hoverRow < instance.rowIds.size()) {
 			String id = instance.rowIds.get(instance.hoverRow);
 			int amount = session.items.getOrDefault(id, 0);
 			int times = Math.max(session.drops.getOrDefault(id, 0), amount > 0 ? 1 : 0);
