@@ -2,7 +2,8 @@
  "version": 98,
  "lines": [
   "Slayer profit tracker: drops, spawn costs, bosses, coins per hour and profit for every slayer and tier. Add the \"Slayer Profit\" widget in Edit HUD.",
-  "Open your inventory to switch between Session and Total, and to fix a drop with - / + (mouse over the row).",
+  "Open your inventory to switch between Session and Total; mouse over a drop for its drop rate and - / +.",
+  "Slayer summary in chat when you leave the area or stop.",
   "Import from SkyHanni: copy your old slayer totals over (/demon -> Slayers -> Slayer profit).",
   "\"X online\" next to the version: how many players use Demon right now.",
   "Storage overlay: smooth scrolling and a cleaner slot look.",

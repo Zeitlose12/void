@@ -104,6 +104,23 @@ public class SlayerProfitWidget extends HudWidget {
 			g.text(font, Component.literal(label), (x0 + x1 - font.width(label)) / 2, sy + 3, on ? Glass.TEXT : Glass.TEXT_DIM, false);
 		}
 		g.pose().popMatrix();
+		// drop rate of the row under the mouse
+		DemonSlayerProfit.Session session = DemonSlayerProfit.shown();
+		if (instance.hoverRow >= 0 && session != null && instance.hoverRow < instance.rowIds.size()) {
+			String id = instance.rowIds.get(instance.hoverRow);
+			int amount = session.items.getOrDefault(id, 0);
+			int times = Math.max(session.drops.getOrDefault(id, 0), amount > 0 ? 1 : 0);
+			List<net.minecraft.util.FormattedCharSequence> tip = new ArrayList<>();
+			tip.add(Component.literal(DemonSlayerProfit.name(id)).withStyle(ChatFormatting.BOLD).getVisualOrderText());
+			tip.add(Component.literal("Dropped " + times + "× in " + session.bosses + (session.bosses == 1 ? " boss" : " bosses")).withStyle(ChatFormatting.GRAY).getVisualOrderText());
+			if (session.bosses > 0) {
+				double rate = Math.min(1.0, times / (double) session.bosses) * 100;
+				String r = rate >= 10 ? String.format(java.util.Locale.ROOT, "%.0f %%", rate) : String.format(java.util.Locale.ROOT, "%.2f %%", rate);
+				tip.add(Component.literal("Drop rate: " + r).withStyle(ChatFormatting.LIGHT_PURPLE).getVisualOrderText());
+			}
+			tip.add(Component.literal("- / + changes it by one").withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
+			g.setTooltipForNextFrame(font, tip, mx, my);
+		}
 	}
 
 	/** The drop row (not mob kill coins) at these widget coordinates, or -1. */
@@ -256,7 +273,7 @@ public class SlayerProfitWidget extends HudWidget {
 		};
 	}
 
-	private static String time(long ms) {
+	static String time(long ms) {
 		long sec = ms / 1000;
 		// stays short so it always fits the small panel: "59m 59s", "23:59:59", then "41d 7h" (imported totals)
 		if (sec >= 86_400) return (sec / 86_400) + "d " + (sec / 3600 % 24) + "h";

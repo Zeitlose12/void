@@ -125,6 +125,8 @@ public final class DemonSlayerProfit {
 		public double spawnCost;
 		public long activeMs;
 		public Map<String, Integer> items = new LinkedHashMap<>();
+		/** How often each item dropped (one drop can be several items), for the drop rate. */
+		public Map<String, Integer> drops = new LinkedHashMap<>();
 
 		Session(String boss, String tier) {
 			this.boss = boss;
@@ -255,6 +257,8 @@ public final class DemonSlayerProfit {
 				if (item.has("hidden") && item.get("hidden").getAsBoolean()) continue;
 				long amount = item.has("totalAmount") ? item.get("totalAmount").getAsLong() : 0;
 				if (amount > 0) s.items.put(e.getKey(), (int) Math.min(Integer.MAX_VALUE, amount));
+				long times = item.has("timesGained") ? item.get("timesGained").getAsLong() : 0;
+				if (amount > 0 && times > 0) s.drops.put(e.getKey(), (int) Math.min(Integer.MAX_VALUE, times));
 			}
 		}
 		// the time: SkyHanni keeps it as milliseconds in "sessionUptimeInternal" (the largest one is the total)
@@ -279,6 +283,22 @@ public final class DemonSlayerProfit {
 		return best;
 	}
 
+	private static boolean wasStretch;
+	private static final Map<String, Integer> SUMMED = new HashMap<>();
+
+	private static void summary() {
+		if (current == null || !VoidSettings.get().slayerSummary) return;
+		Session s = SESSIONS.get(current);
+		if (s == null || s.bosses <= SUMMED.getOrDefault(current, 0)) return;
+		SUMMED.put(current, s.bosses);
+		double profit = total(s) - s.spawnCost;
+		double hours = s.activeMs / 3_600_000.0;
+		String perHour = hours >= 1 / 60.0 ? " · " + DemonValuePanel.coins(profit / hours) + "/h" : "";
+		String sign = profit >= 0 ? "+" : "-";
+		say("Slayer session · " + s.boss + " " + s.tier + ": " + s.bosses + (s.bosses == 1 ? " boss · " : " bosses · ")
+				+ sign + DemonValuePanel.coins(Math.abs(profit)) + perHour + " · " + SlayerProfitWidget.time(s.activeMs));
+	}
+
 	/** True when nothing was tracked for 60 s (standing around): the time and coins per hour stop. */
 	public static boolean paused() {
 		return System.currentTimeMillis() - lastTracked > AFK_MS;
@@ -288,14 +308,18 @@ public final class DemonSlayerProfit {
 	public static void adjust(String neuId, int by) {
 		each(x -> {
 			int n = x.items.getOrDefault(neuId, 0) + by;
+			int d = x.drops.getOrDefault(neuId, 0) + by;
 			if (n <= 0) x.items.remove(neuId);
 			else x.items.put(neuId, n);
+			if (d <= 0 || n <= 0) x.drops.remove(neuId);
+			else x.drops.put(neuId, d);
 		});
 	}
 
 	/** Clears this session (Settings button and /demon slayerprofit reset). */
 	public static void resetSession() {
 		SESSIONS.clear();
+		SUMMED.clear();
 	}
 
 	private static void say(String text) {
@@ -314,6 +338,7 @@ public final class DemonSlayerProfit {
 					Session s = GSON.fromJson(b.getValue(), Session.class);
 					if (s != null && s.boss != null && s.tier != null) {
 						if (s.items == null) s.items = new LinkedHashMap<>();
+						if (s.drops == null) s.drops = new LinkedHashMap<>();
 						bosses.put(b.getKey(), s);
 					}
 				}
@@ -429,6 +454,10 @@ public final class DemonSlayerProfit {
 			inArea = checkArea();
 		}
 		boolean counting = inQuest && inArea;
+		// a short summary in chat when you leave the slayer area or stop (pause), if bosses were done since the last one
+		boolean stretch = inArea && !paused();
+		if (wasStretch && !stretch) summary();
+		wasStretch = stretch;
 		if (counting && !paused()) each(s -> s.activeMs += 50);
 
 		// spawn cost: the purse drop a moment after "SLAYER QUEST STARTED!"
@@ -567,7 +596,10 @@ public final class DemonSlayerProfit {
 		if (ALLOWED.isEmpty()) loadAllowed();
 		Set<String> allowed = ALLOWED.get(currentBoss);
 		if (allowed == null || !allowed.contains(neuId)) return;
-		each(x -> x.items.merge(neuId, amount, Integer::sum));
+		each(x -> {
+			x.items.merge(neuId, amount, Integer::sum);
+			x.drops.merge(neuId, 1, Integer::sum);
+		});
 		lastTracked = System.currentTimeMillis();
 	}
 

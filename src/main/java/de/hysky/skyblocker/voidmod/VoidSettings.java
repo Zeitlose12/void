@@ -100,6 +100,8 @@ public final class VoidSettings {
 		public boolean slayerProfit = true;
 		/** Count coins from normal mob kills as profit (like SkyHanni). */
 		public boolean slayerProfitMobCoins = true;
+		/** A short slayer summary in chat when you leave the area or stop. */
+		public boolean slayerSummary = true;
 		/** Card look: A list, B tiles, C progress, D highlight. */
 		public String statsStyle = "A";
 		/** The lines on the card, in order (keys from DemonStats.OPTIONS; "none" = empty). */
