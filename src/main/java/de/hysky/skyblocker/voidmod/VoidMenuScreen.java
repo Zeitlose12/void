@@ -1097,9 +1097,10 @@ public class VoidMenuScreen extends Screen {
 		int r = detailR - 6;
 		int y = startY;
 
-		// tabs, so the page stays short: Look · Title screen · Keybinds · About
+		// tabs, so the page stays short: Look · Title screen · Custom name · Keybinds · About
 		y = tabsRow(g, mx, my, l, r, y);
 		if (settingsTab.equals("TITLE")) return titleSettings(g, mx, my, l, r, y, d);
+		if (settingsTab.equals("NAME")) return nameSettings(g, mx, my, l, r, y, d);
 		if (settingsTab.equals("KEYS")) return keybindSettings(g, mx, my, l, r, y);
 		if (settingsTab.equals("ABOUT")) return aboutSettings(g, mx, my, l, r, y);
 
@@ -1167,33 +1168,6 @@ public class VoidMenuScreen extends Screen {
 		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.2f, System.currentTimeMillis());
 		y += 50;
 		y = switchRow(g, mx, my, l, r, y, "Custom title screen", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
-
-		// custom name: its own menu (colours, effects, symbol) - seen by you and by other Demon players
-		y += 4;
-		y = section(g, l, r, y, "Custom name", "Free - other Demon players see it in chat, tab and over your head");
-		int bw = this.ui.width("Customize name ›") + 18;
-		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Customize name ›", true,
-				() -> this.minecraft.gui.setScreen(new DemonNameScreen(this)));
-		g.text(this.ui, Component.literal("Colours, effects and a symbol for your name"), l + 6, y + 4, Glass.TEXT_DIM, false);
-		y += 22;
-		y = switchRow(g, mx, my, l, r, y, "Use my custom name", d.nameCustom, () -> {
-			d.nameCustom = !d.nameCustom;
-			VoidSettings.save();
-			VoidNameStyle.invalidate();
-			DemonNames.upload(_ -> { });
-		});
-		y = switchRow(g, mx, my, l, r, y, "Show other players' names in chat", d.namesOthersChat, () -> {
-			d.namesOthersChat = !d.namesOthersChat;
-			VoidSettings.save();
-		});
-		y = switchRow(g, mx, my, l, r, y, "Show other players' names in the tab list", d.namesOthersTab, () -> {
-			d.namesOthersTab = !d.namesOthersTab;
-			VoidSettings.save();
-		});
-		y = switchRow(g, mx, my, l, r, y, "Show other players' names over their heads", d.namesOthersHead, () -> {
-			d.namesOthersHead = !d.namesOthersHead;
-			VoidSettings.save();
-		});
 
 		// stats card on the title screen (values from your demon-stats worker)
 		y += 6;
@@ -1355,7 +1329,47 @@ public class VoidMenuScreen extends Screen {
 		return y + 6;
 	}
 
-	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}};
+	/** Settings → Custom name: the button into the Customize name menu and who sees which names. */
+	private int nameSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, VoidSettings.Data d) {
+		y = section(g, l, r, y, "Custom name", "Free - other Demon players see it in chat, tab and over your head");
+		int bw = this.ui.width("Customize name ›") + 18;
+		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Customize name ›", true,
+				() -> this.minecraft.gui.setScreen(new DemonNameScreen(this)));
+		g.text(this.ui, Component.literal("Colours, effects and a symbol for your name"), l + 6, y + 4, Glass.TEXT_DIM, false);
+		y += 22;
+		// your look as others see it (still version, like chat)
+		DemonNameLook.Look mine = DemonNames.mine();
+		if (mine != null && this.minecraft != null) {
+			String me = this.minecraft.getUser().getName();
+			Component tag = DemonNameLook.paint(me, mine.name, System.currentTimeMillis(), net.minecraft.network.chat.Style.EMPTY);
+			Glass.tile(g, l, y, r, y + 24, 1f, false);
+			g.centeredText(this.font, tag, (l + r) / 2, y + 8, 0xFFFFFFFF);
+			y += 30;
+		}
+		y = switchRow(g, mx, my, l, r, y, "Use my custom name", d.nameCustom, () -> {
+			d.nameCustom = !d.nameCustom;
+			VoidSettings.save();
+			VoidNameStyle.invalidate();
+			DemonNames.upload(_ -> { });
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names in chat", d.namesOthersChat, () -> {
+			d.namesOthersChat = !d.namesOthersChat;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names in the tab list", d.namesOthersTab, () -> {
+			d.namesOthersTab = !d.namesOthersTab;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names over their heads", d.namesOthersHead, () -> {
+			d.namesOthersHead = !d.namesOthersHead;
+			VoidSettings.save();
+		});
+
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "SBO goes first: a name SBO colours keeps SBO's look", r - l - 12)), l + 6, y + 1, Glass.TEXT_DIM, false);
+		return y + 18;
+	}
+
+	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"NAME", "Custom name"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}};
 	private static String settingsTab = "LOOK";
 
 	/** The tab chips at the top of Settings (same pills as the choice rows). */
