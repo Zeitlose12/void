@@ -199,7 +199,7 @@ public class SlayerProfitWidget extends HudWidget {
 			int x = i * (tw + GAP);
 			Glass.floating(g, x, y, x + tw, y + 22, 1f);
 			g.text(font, Component.literal(stats[i][0]), x + 5, y + 3, paused && i == 2 ? 0xFFF09595 : Glass.TEXT_DIM, false);
-			g.text(font, Component.literal(stats[i][1]), x + 5, y + 12, Glass.TEXT, true);
+			g.text(font, Component.literal(DemonCanvas.fit(font, stats[i][1], tw - 8)), x + 5, y + 12, Glass.TEXT, true);
 		}
 		y += 22 + GAP;
 		// 3. drops (grows with what you got)
@@ -258,6 +258,8 @@ public class SlayerProfitWidget extends HudWidget {
 
 	private static String time(long ms) {
 		long sec = ms / 1000;
+		// stays short so it always fits the small panel: "59m 59s", "23:59:59", then "41d 7h" (imported totals)
+		if (sec >= 86_400) return (sec / 86_400) + "d " + (sec / 3600 % 24) + "h";
 		if (sec >= 3600) return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
 		return (sec / 60) + "m " + (sec % 60) + "s";
 	}
