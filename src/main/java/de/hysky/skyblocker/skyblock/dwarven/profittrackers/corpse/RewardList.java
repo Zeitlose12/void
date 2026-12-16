@@ -30,6 +30,17 @@ import de.hysky.skyblocker.utils.render.GuiHelper;
 // The main difference between this class and that class is the constructor and the constructors of MultiEntry.
 // Sure, you could reuse some of the code if you really wanted to, but it's honestly not worth it for 2 classes.
 public class RewardList extends ContainerObjectSelectionList<RewardList.AbstractEntry> {
+	/** Demon: no full-width Minecraft bars and list texture - the list sits on Demon's glass panel. */
+	@Override
+	protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListSeparators(graphics);
+	}
+
+	@Override
+	protected void extractListBackground(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListBackground(graphics);
+	}
+
 	private static final Logger LOGGER = LoggerFactory.getLogger(RewardList.class);
 	private static final int BORDER_COLOR = 0xFF6C7086;
 	private static final int INNER_MARGIN = 2;

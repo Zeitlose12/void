@@ -25,6 +25,17 @@ import net.minecraft.util.CommonColors;
 import de.hysky.skyblocker.utils.render.gui.FilteredEditBox;
 
 public class SpeedPresetListWidget extends ContainerObjectSelectionList<SpeedPresetListWidget.AbstractEntry> {
+	/** Demon: no full-width Minecraft bars and list texture - the list sits on Demon's glass panel. */
+	@Override
+	protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListSeparators(graphics);
+	}
+
+	@Override
+	protected void extractListBackground(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListBackground(graphics);
+	}
+
 	private static final Pattern NUMBER = Pattern.compile("^-?\\d+(\\.\\d+)?$");
 	// Alphanumeric sequence that doesn't start with a number.
 	private static final Pattern TITLE = Pattern.compile("^[a-zA-Z]\\w*$");

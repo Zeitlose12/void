@@ -59,6 +59,26 @@ import de.hysky.skyblocker.utils.waypoint.Waypoint;
 import de.hysky.skyblocker.utils.waypoint.WaypointGroup;
 
 public class WaypointsListWidget extends ContainerObjectSelectionList<WaypointsListWidget.AbstractWaypointEntry> {
+	/** Demon: no full-width Minecraft bars above and below the list - the glass panel behind is narrower. */
+	@Override
+	protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			super.extractListSeparators(graphics);
+			return;
+		}
+		int half = Math.min(this.width / 2 - 6, 220);
+		int l = this.getX() + this.width / 2 - half + 8;
+		int r = this.getX() + this.width / 2 + half - 8;
+		graphics.fill(l, this.getY() - 1, r, this.getY(), de.hysky.skyblocker.voidmod.Glass.argb(0.10f, 0xFFFFFF));
+		graphics.fill(l, this.getBottom(), r, this.getBottom() + 1, de.hysky.skyblocker.voidmod.Glass.argb(0.10f, 0xFFFFFF));
+	}
+
+	/** Demon: the list sits directly on the glass panel, without Minecraft's dark list texture. */
+	@Override
+	protected void extractListBackground(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListBackground(graphics);
+	}
+
 	private static final Identifier DELETE_ICON = SkyblockerMod.id("trash_can");
 	private static final int ICON_WIDTH = 12, ICON_HEIGHT = 15;
 	private static final Identifier INSERT_TEXTURE = SkyblockerMod.id("insert_button");
