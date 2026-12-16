@@ -59,6 +59,8 @@
 - **Demon 97:** credits screen wider, the "=====" lines are now soft accent bars, three contributors per line, no double gaps.
 - **Demon 98:** without Demon's API access, the dyes, stats and networth point you to `/pv <your name>` - with the SkyBlock Profile Viewer mod, that loads all your data into Demon for everyone, no API key needed.
   - **Slayer profit tracker** (HUD widget "Slayer Profit", floating glass): drops, spawn costs, bosses, coins per hour and profit per boss tier. Shown in the area of your slayer; /gfs, sack menus and items you pick up again don't count. Open your inventory to switch between Session and Total (Total is saved per profile) and to correct a drop with − / +. Prices like SkyHanni (Bazaar instant buy), mob kill coins count too. Settings on the Slayers page, with "Import from SkyHanni" to copy your SkyHanni slayer totals over once. Reset: `/demon slayerprofit reset` (session) or `... reset total`.
+  - **Update notice**: when a newer Demon is out, a line in chat with the link and a small panel top right (GitHub is asked once per start; switch off in Settings → About). After an update, `/demon` shows **What's new** once.
+  - **Storage overlay**: smooth scrolling, and the slots as soft hollows on one dark field per backpack (less to draw).
   - **"X online"** next to the version in `/demon`: how many players use Demon right now. Switch off in Settings → About.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

@@ -31,6 +31,7 @@ A fair question – SkyBlock mods are a common way to steal accounts ("RATs"). S
 |---|---|---|
 | **Skyblocker's services** (`hysky.de`, `api.azureaaron.net`), the item repo on GitHub, Modrinth | Everything Skyblocker does: item prices, item data, update check | Same as Skyblocker – unchanged |
 | **Demon Stats Worker** (`demon-stats.grundsteuer.workers.dev`) | Your stats for the title screen card, dyes and networth | Your UUID + a signature from Minecraft's own Mojang key (see below). Nothing else. |
+| **GitHub** – update check (switch off: `/demon` → Settings → About) | Tells you when a newer Demon is out | Once per game start, a minute after you join SkyBlock: asks for the newest release of this repo. Nothing about you is sent. |
 | **Demon Stats Worker** – "X online" (switch off: `/demon` → Settings → About) | Shows how many players use Demon right now | Every 5 minutes while you play on Hypixel: your UUID + signature. The worker keeps only a one-way hash of it and the time, for one hour. |
 | **Discord app on your PC** (only if you switch on Discord status) | Shows "Playing Demon" on your Discord profile | Only what you pick in the settings (island, SkyBlock level, purse, your own text) – handed to your own Discord app, which shows it on your profile |
 

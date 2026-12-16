@@ -139,8 +139,12 @@ public class VoidMenuScreen extends Screen {
 		return categoryNames;
 	}
 
+	/** "What's new" lines still to show (null = not looked up yet). */
+	private @org.jspecify.annotations.Nullable List<String> whatsNew;
+
 	@Override
 	protected void init() {
+		if (whatsNew == null) whatsNew = DemonUpdate.whatsNew();
 		DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 		ui = DemonFont.get(DemonFont.pixels(canvas));
@@ -292,7 +296,47 @@ public class VoidMenuScreen extends Screen {
 			main(g, mx, my);
 		}
 		if (picker != null) picker.draw(g, this.ui, canvas, mx, my, W - 10 - DemonColorPicker.W, H - DemonColorPicker.H - 8);
+		if (whatsNew != null && !whatsNew.isEmpty()) whatsNewWindow(g, mx, my);
 		canvas.end(g);
+	}
+
+	/** "What's new in Demon N": once after an update, over the menu; Got it / × / Esc closes it for good. */
+	private void whatsNewWindow(GuiGraphicsExtractor g, int mx, int my) {
+		g.fill(0, 0, W, H, Glass.argb(0.45f, 0x000000));
+		canvas.hit(0, 0, W, H, () -> { });
+		int w = 340;
+		List<String> wrapped = new java.util.ArrayList<>();
+		for (String line : whatsNew) {
+			List<net.minecraft.util.FormattedCharSequence> parts = this.ui.split(Component.literal(line), w - 34);
+			for (int i = 0; i < parts.size(); i++) {
+				StringBuilder sb = new StringBuilder(i == 0 ? "• " : "  ");
+				parts.get(i).accept((_, _, cp) -> {
+					sb.appendCodePoint(cp);
+					return true;
+				});
+				wrapped.add(sb.toString());
+			}
+		}
+		int h = 30 + wrapped.size() * 11 + 28;
+		int x0 = (W - w) / 2;
+		int y0 = (H - h) / 2;
+		Glass.floating(g, x0, y0, x0 + w, y0 + h, 1f);
+		g.text(this.ui, Component.literal("◆ What's new in Demon " + DemonUpdate.current()).withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 10, Glass.accent(), true);
+		boolean xh = DemonCanvas.over(mx, my, x0 + w - 20, y0 + 6, x0 + w - 6, y0 + 20);
+		g.text(this.ui, Component.literal("×"), x0 + w - 16, y0 + 9, xh ? Glass.TEXT : Glass.TEXT_DIM, false);
+		canvas.hit(x0 + w - 20, y0 + 6, x0 + w - 6, y0 + 20, this::closeWhatsNew);
+		int ly = y0 + 28;
+		for (String line : wrapped) {
+			g.text(this.ui, Component.literal(line), x0 + 14, ly, Glass.TEXT, false);
+			ly += 11;
+		}
+		int bw = this.ui.width("Got it") + 20;
+		canvas.button(g, this.ui, mx, my, x0 + w - 12 - bw, y0 + h - 22, bw, 16, "Got it", true, this::closeWhatsNew);
+	}
+
+	private void closeWhatsNew() {
+		whatsNew = List.of();
+		DemonUpdate.markSeen();
 	}
 
 	private static final net.minecraft.world.item.ItemStack HUD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ITEM_FRAME);
@@ -1214,6 +1258,12 @@ public class VoidMenuScreen extends Screen {
 			VoidSettings.save();
 		});
 		y += 6;
+		y = section(g, l, r, y, "Updates", "Asks GitHub once per start, nothing about you is sent");
+		y = switchRow(g, mx, my, l, r, y, "Tell me when a new Demon is out", od.updateCheck, () -> {
+			od.updateCheck = !od.updateCheck;
+			VoidSettings.save();
+		});
+		y += 6;
 		y = section(g, l, r, y, "Other", "");
 		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Open classic Skyblocker menu", false,
 				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
@@ -1470,6 +1520,10 @@ public class VoidMenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (whatsNew != null && !whatsNew.isEmpty() && event.key() == GLFW_ESCAPE) {
+			closeWhatsNew();
+			return true;
+		}
 		if (listeningKey != null) {
 			listeningKey.setKey(event.key() == GLFW_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(event));
 			KeyMapping.resetMapping();

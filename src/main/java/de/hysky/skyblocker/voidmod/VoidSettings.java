@@ -90,6 +90,10 @@ public final class VoidSettings {
 		public boolean statsCard = true;
 		/** Say "I'm playing" to the Demon worker for the "X online" count (only a hash of the UUID is kept, 1 hour). */
 		public boolean countOnline = true;
+		/** Ask GitHub once per start whether a newer Demon is out. */
+		public boolean updateCheck = true;
+		/** The Demon version whose "What's new" was shown (-1 = not set yet). */
+		public int seenVersion = -1;
 		/** Slayer profit tracker shows the saved total instead of this session. */
 		public boolean slayerProfitTotal = false;
 		/** Show the slayer profit tracker (it also has to be placed in Edit HUD). */
@@ -182,9 +186,18 @@ public final class VoidSettings {
 		save();
 	}
 
+	private static boolean existed;
+
+	/** True when void_settings.json was there when the game started (Demon was used before). */
+	public static boolean existedBefore() {
+		get();
+		return existed;
+	}
+
 	public static Data get() {
 		if (data != null) return data;
 		Data d = null;
+		existed = Files.exists(FILE);
 		try {
 			if (Files.exists(FILE)) d = GSON.fromJson(Files.readString(FILE, StandardCharsets.UTF_8), Data.class);
 		} catch (Exception e) {
