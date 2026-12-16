@@ -119,7 +119,10 @@ public class SlayerProfitWidget extends HudWidget {
 				tip.add(Component.literal("Drop rate: " + r).withStyle(ChatFormatting.LIGHT_PURPLE).getVisualOrderText());
 			}
 			tip.add(Component.literal("- / + changes it by one").withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
-			g.setTooltipForNextFrame(font, tip, mx, my);
+			// drawn right away: a "next frame" tooltip set after the inventory has drawn is not shown any more
+			List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> parts = new ArrayList<>();
+			for (net.minecraft.util.FormattedCharSequence line : tip) parts.add(net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent.create(line));
+			g.tooltip(font, parts, mx, my, net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE, null);
 		}
 	}
 
