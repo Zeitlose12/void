@@ -33,6 +33,14 @@ public class SlayerProfitWidget extends HudWidget {
 	private static SlayerProfitWidget instance;
 	private static long drawnAt;
 	private static boolean onTop;
+	private DemonSlayerProfit.@org.jspecify.annotations.Nullable Session cachedFor;
+	private long cachedAt;
+	private List<String[]> cachedRows = List.of();
+	private List<String> cachedIds = List.of();
+	/** Where the drop rows were drawn last (widget coordinates), for the − / + buttons in the inventory. */
+	private int rowsTop = -1000;
+	private List<String> rowIds = List.of();
+	private double cachedProfit;
 
 	public SlayerProfitWidget() {
 		super(new Information("demon_slayer_profit", Component.literal("Slayer Profit")));
@@ -99,6 +107,15 @@ public class SlayerProfitWidget extends HudWidget {
 		float ws = instance.voidScale();
 		double lx = (mx / s - instance.getX()) / ws;
 		double ly = (my / s - instance.getY()) / ws;
+		// − / + next to a drop
+		int row = (int) Math.floor((ly - instance.rowsTop + 1) / 10.0);
+		if (ly >= instance.rowsTop - 1 && row >= 0 && row < instance.rowIds.size() && lx >= 4 && lx < 24) {
+			String id = instance.rowIds.get(row);
+			if (DemonSlayerProfit.MOB_COINS.equals(id)) return false;
+			DemonSlayerProfit.adjust(id, lx < 14 ? -1 : 1);
+			instance.cachedAt = 0;
+			return true;
+		}
 		int sy = switchY();
 		if (lx < 0 || lx >= 110 || ly < sy || ly >= sy + SWITCH_H) return false;
 		boolean wantTotal = lx >= 55;
@@ -108,29 +125,42 @@ public class SlayerProfitWidget extends HudWidget {
 
 	@Override
 	public boolean shouldRender() {
-		return DemonSlayerProfit.active() && DemonSlayerProfit.shown() != null;
+		return VoidSettings.get().slayerProfit && DemonSlayerProfit.active() && DemonSlayerProfit.shown() != null;
 	}
 
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor g, float delta) {
 		DemonSlayerProfit.Session s = DemonSlayerProfit.shown();
 		if (s == null) return;
-		if (!onTop) drawnAt = System.currentTimeMillis();
-		List<String[]> rows = new ArrayList<>();
-		s.items.entrySet().stream()
-				.sorted((a, b) -> Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue()))
-				.limit(MAX_ITEMS)
-				.forEach(e -> rows.add(new String[]{DemonSlayerProfit.name(e.getKey()) + " ×" + e.getValue(),
-						DemonValuePanel.coins(DemonSlayerProfit.price(e.getKey()) * e.getValue())}));
-		double profit = DemonSlayerProfit.total(s) - s.spawnCost;
-		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, profit, s.activeMs, rows, s.spawnCost);
+		long now = System.currentTimeMillis();
+		if (!onTop) drawnAt = now;
+		// the rows (names, prices, sorting) are worked out 4 times a second, not every frame
+		if (s != cachedFor || now - cachedAt > 250) {
+			cachedFor = s;
+			cachedAt = now;
+			List<String[]> rows = new ArrayList<>();
+			List<String> ids = new ArrayList<>();
+			s.items.entrySet().stream()
+					.filter(e -> e.getValue() > 0)
+					.sorted((a, b) -> Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue()))
+					.limit(MAX_ITEMS)
+					.peek(e -> ids.add(e.getKey()))
+					.forEach(e -> rows.add(new String[]{DemonSlayerProfit.name(e.getKey()) + (DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : " ×" + e.getValue()),
+							DemonValuePanel.coins(DemonSlayerProfit.price(e.getKey()) * e.getValue())}));
+			cachedRows = rows;
+			cachedIds = ids;
+			cachedProfit = DemonSlayerProfit.total(s) - s.spawnCost;
+		}
+		rowIds = cachedIds;
+		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, cachedRows, s.spawnCost);
 	}
 
 	@Override
 	protected void extractWidgetRenderStateForConfig(GuiGraphicsExtractor g, float delta) {
 		List<String[]> rows = List.of(new String[]{"Wolf Tooth ×412", "2.1M"}, new String[]{"Hamster Wheel ×18", "3.4M"},
 				new String[]{"Sven Fragment ×2", "17.8M"});
-		draw(g, "Sven V", 24, 22_100_000, 79 * 60_000L, rows, 1_200_000);
+		rowIds = List.of();
+		draw(g, "Sven V", 24, 22_100_000, 54 * 60_000L + 12_000L, rows, 1_200_000);
 	}
 
 	private void draw(GuiGraphicsExtractor g, String boss, int bosses, double profit, long ms, List<String[]> rows, double cost) {
@@ -164,9 +194,20 @@ public class SlayerProfitWidget extends HudWidget {
 			g.text(font, Component.literal("No drops yet"), 6, ly, Glass.TEXT_DIM, false);
 			ly += 10;
 		}
-		for (String[] r : rows) {
-			String left = DemonCanvas.fit(font, r[0], W - 16 - font.width(r[1]));
-			g.text(font, Component.literal(left), 6, ly, Glass.TEXT, false);
+		rowsTop = ly;
+		for (int i = 0; i < rows.size(); i++) {
+			String[] r = rows.get(i);
+			// in the inventory: − and + to correct a drop by one (not for mob kill coins)
+			int nx = 6;
+			if (onTop && i < rowIds.size() && !DemonSlayerProfit.MOB_COINS.equals(rowIds.get(i))) {
+				Glass.round(g, 4, ly - 1, 13, ly + 8, Glass.argb(0.16f, 0xFFFFFF));
+				g.text(font, Component.literal("-"), 7, ly, 0xFFF09595, false);
+				Glass.round(g, 15, ly - 1, 24, ly + 8, Glass.argb(0.16f, 0xFFFFFF));
+				g.text(font, Component.literal("+"), 17, ly, 0xFF97C459, false);
+				nx = 28;
+			}
+			String left = DemonCanvas.fit(font, r[0], W - nx - 10 - font.width(r[1]));
+			g.text(font, Component.literal(left), nx, ly, Glass.TEXT, false);
 			g.text(font, Component.literal(r[1]), W - 6 - font.width(r[1]), ly, Glass.GOLD, false);
 			ly += 10;
 		}
@@ -198,7 +239,8 @@ public class SlayerProfitWidget extends HudWidget {
 	}
 
 	private static String time(long ms) {
-		long m = ms / 60_000;
-		return m >= 60 ? (m / 60) + "h " + (m % 60) + "m" : m + "m";
+		long sec = ms / 1000;
+		if (sec >= 3600) return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
+		return (sec / 60) + "m " + (sec % 60) + "s";
 	}
 }

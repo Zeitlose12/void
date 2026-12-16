@@ -477,6 +477,51 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
+	/** Demon's slayer profit tracker on the Slayers page: on/off, mob kill coins, where it is placed, reset. */
+	private int slayerProfitCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		VoidSettings.Data d = VoidSettings.get();
+		int green = 0x97C459;
+		Object[][] rows = {
+				{"Show slayer profit tracker", d.slayerProfit, (Runnable) () -> d.slayerProfit = !d.slayerProfit},
+				{"Count mob kill coins (like SkyHanni)", d.slayerProfitMobCoins, (Runnable) () -> d.slayerProfitMobCoins = !d.slayerProfitMobCoins},
+				{"Show the saved total instead of this session", d.slayerProfitTotal, (Runnable) () -> d.slayerProfitTotal = !d.slayerProfitTotal}};
+		int h = 22 + rows.length * 18 + 22;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, green);
+		g.text(this.ui, Component.literal("Slayer profit").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, green), true);
+		g.text(this.ui, Component.literal("Demon"), r - 8 - this.ui.width("Demon"), y + 7, Glass.TEXT_DIM, true);
+		for (int i = 0; i < rows.length; i++) {
+			int ry = y + 22 + i * 18;
+			if (ry + 14 < top || ry > bottom) continue;
+			boolean on = (Boolean) rows[i][1];
+			boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
+			if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
+			g.text(this.ui, Component.literal((String) rows[i][0]), x + 10, ry + 4, Glass.TEXT, true);
+			Glass.toggle(g, r - 30, ry + 3, on, 1f);
+			Runnable flip = (Runnable) rows[i][2];
+			canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> {
+				flip.run();
+				VoidSettings.save();
+			});
+		}
+		int ly = y + 22 + rows.length * 18;
+		if (ly + 12 > top && ly < bottom) {
+			String label = "Slayer Profit widget: ";
+			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
+			int lx = x + 10 + this.ui.width(label);
+			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
+				Location here = Utils.getLocation();
+				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+			});
+			int rw = this.ui.width("Reset session") + 14;
+			canvas.button(g, this.ui, mx, my, r - 8 - rw, ly + 1, rw, ROW - 2, "Reset session", false, DemonSlayerProfit::resetSession);
+		}
+		return y + h + 8;
+	}
+
 	/** The RNG Meter page: Slayer, Catacombs (which floors), Crystal Nucleus and Frozen Corpse. */
 	private int meterBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
 		VoidSettings.Data d = VoidSettings.get();
@@ -613,6 +658,7 @@ public class VoidMenuScreen extends Screen {
 		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Slayer")) {
 			y = gummyCard(g, mx, my, x, r, y, top, bottom);
 			y = rngLink(g, mx, my, x, r, y, top, bottom);
+			y = slayerProfitCard(g, mx, my, x, r, y, top, bottom);
 		}
 		String lastCat = null;
 		Card tooltipCard = null;

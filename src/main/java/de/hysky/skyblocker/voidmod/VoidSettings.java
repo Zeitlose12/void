@@ -92,6 +92,10 @@ public final class VoidSettings {
 		public boolean countOnline = true;
 		/** Slayer profit tracker shows the saved total instead of this session. */
 		public boolean slayerProfitTotal = false;
+		/** Show the slayer profit tracker (it also has to be placed in Edit HUD). */
+		public boolean slayerProfit = true;
+		/** Count coins from normal mob kills as profit (like SkyHanni). */
+		public boolean slayerProfitMobCoins = true;
 		/** Card look: A list, B tiles, C progress, D highlight. */
 		public String statsStyle = "A";
 		/** The lines on the card, in order (keys from DemonStats.OPTIONS; "none" = empty). */

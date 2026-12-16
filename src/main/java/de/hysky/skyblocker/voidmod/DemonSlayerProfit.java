@@ -74,6 +74,9 @@ public final class DemonSlayerProfit {
 			Map.entry("Arachne's Sanctuary", "Tarantula Broodfather"), Map.entry("Burning Desert", "Tarantula Broodfather"),
 			Map.entry("Ruins", "Sven Packmaster"), Map.entry("Howling Cave", "Sven Packmaster"), Map.entry("Soul Cave", "Sven Packmaster"),
 			Map.entry("Spirit Cave", "Sven Packmaster"), Map.entry("Restless Cave", "Sven Packmaster"),
+			// the caves don't always have their own scoreboard name: the area around them counts too
+			Map.entry("Moonglade Marsh", "Sven Packmaster"), Map.entry("Dark Thicket", "Sven Packmaster"),
+			Map.entry("Savanna Woodland", "Sven Packmaster"), Map.entry("Jungle Island", "Sven Packmaster"),
 			Map.entry("Void Sepulture", "Voidgloom Seraph"), Map.entry("Zealot Bruiser Hideout", "Voidgloom Seraph"),
 			Map.entry("Dragon's Nest", "Voidgloom Seraph"), Map.entry("The End", "Voidgloom Seraph"),
 			Map.entry("Stronghold", "Inferno Demonlord"), Map.entry("The Wasteland", "Inferno Demonlord"), Map.entry("Smoldering Tomb", "Inferno Demonlord"),
@@ -96,6 +99,11 @@ public final class DemonSlayerProfit {
 	private static @Nullable Screen lastScreen;
 	private static @Nullable ClientLevel lastLevel;
 	private static boolean inArea;
+	public static final String MOB_COINS = "SKYBLOCK_COIN";
+	private static double lastPurse = -1;
+	private static long screenClosedAt;
+	private static final ItemStack[] SLOTS = new ItemStack[36];
+	private static final int[] COUNTS = new int[36];
 	private static int areaTicks;
 	private static final Map<String, Double> PRICES = new HashMap<>();
 	private static long pricesAt;
@@ -156,6 +164,20 @@ public final class DemonSlayerProfit {
 					}
 					return 1;
 				}))))));
+	}
+
+	/** − / + in the inventory: corrects a drop by one, in the session and the saved total. */
+	public static void adjust(String neuId, int by) {
+		each(x -> {
+			int n = x.items.getOrDefault(neuId, 0) + by;
+			if (n <= 0) x.items.remove(neuId);
+			else x.items.put(neuId, n);
+		});
+	}
+
+	/** Clears this session (Settings button and /demon slayerprofit reset). */
+	public static void resetSession() {
+		SESSIONS.clear();
 	}
 
 	private static void say(String text) {
@@ -277,7 +299,8 @@ public final class DemonSlayerProfit {
 		if (!Utils.isOnSkyblock() || mc.player == null) return;
 		long now = System.currentTimeMillis();
 		SlayerManager.SlayerQuest quest = SlayerManager.getSlayerQuest();
-		boolean inQuest = quest != null && SlayerManager.isInSlayerQuest();
+		// like SkyHanni: a quest is on the scoreboard (also right after the boss died, when the loot comes)
+		boolean inQuest = quest != null && quest.slayerType != null;
 		if (quest != null && quest.slayerType != null && quest.slayerTier != null) {
 			currentBoss = quest.slayerType.bossName;
 			current = currentBoss + " " + quest.slayerTier.name;
@@ -306,10 +329,26 @@ public final class DemonSlayerProfit {
 		// a menu was open (chest, sacks, Bazaar, ...): what came out of it is not a drop
 		Screen screen = mc.gui.screen();
 		if (screen != null && screen.getTitle().getString().contains("Sack")) sackMenuUntil = now + 10_000;
-		if (screen == null && lastScreen != null) ignoreUntil = Math.max(ignoreUntil, now + 750);
+		if (screen == null && lastScreen != null) {
+			ignoreUntil = Math.max(ignoreUntil, now + 750);
+			screenClosedAt = now;
+		}
 		lastScreen = screen;
 		if (now - droppedAt > 120_000) DROPPED.clear();
 
+		// mob kill coins: purse goes up with no menu open (SkyHanni's rule; not 1 coin = Talisman, not 100k+)
+		double purse = Utils.getPurse();
+		if (lastPurse >= 0 && purse > lastPurse && counting && screen == null && now - screenClosedAt > 2000 && VoidSettings.get().slayerProfitMobCoins) {
+			double gain = purse - lastPurse;
+			if (gain != 1 && gain < 100_000) each(x -> x.items.merge(MOB_COINS, (int) Math.round(gain), Integer::sum));
+		}
+		lastPurse = purse;
+
+		// the inventory is only read again when a slot changed (cheap check first)
+		if (!inventoryChanged(mc) && lastInventory != null) {
+			if (dirty && now - savedAt > 60_000) save();
+			return;
+		}
 		Map<String, Integer> inv = inventory(mc);
 		if (screen == null && lastInventory != null) {
 			for (Map.Entry<String, Integer> e : lastInventory.entrySet()) {
@@ -329,6 +368,20 @@ public final class DemonSlayerProfit {
 		}
 		lastInventory = inv;
 		if (dirty && now - savedAt > 60_000) save();
+	}
+
+	private static boolean inventoryChanged(Minecraft mc) {
+		var inv = mc.player.getInventory();
+		boolean changed = false;
+		for (int i = 0; i < 36; i++) {
+			ItemStack st = inv.getItem(i);
+			if (st != SLOTS[i] || st.getCount() != COUNTS[i]) {
+				SLOTS[i] = st;
+				COUNTS[i] = st.getCount();
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	private static Map<String, Integer> inventory(Minecraft mc) {
@@ -400,16 +453,19 @@ public final class DemonSlayerProfit {
 			PRICES.clear();
 			pricesAt = System.currentTimeMillis();
 		}
+		if (MOB_COINS.equals(neuId)) return 1;
 		return PRICES.computeIfAbsent(neuId, id -> {
 			FlexibleItemStack stack = ItemRepository.filesImported() ? ItemRepository.getItemStack(id) : null;
 			if (stack == null) return 0d;
-			OptionalDouble p = ItemUtils.getItemPrice(stack.getStackOrThrow().getSkyblockApiId());
+			// Bazaar "instant buy" (= sell offer) like SkyHanni's default, else lowest BIN
+			OptionalDouble p = ItemUtils.getItemPrice(stack.getStackOrThrow().getSkyblockApiId(), true);
 			return p.isPresent() ? p.getAsDouble() : 0d;
 		});
 	}
 
 	/** Display name of an item (from the item repo), or the id. */
 	public static String name(String neuId) {
+		if (MOB_COINS.equals(neuId)) return "Mob kill coins";
 		FlexibleItemStack stack = ItemRepository.filesImported() ? ItemRepository.getItemStack(neuId) : null;
 		if (stack == null) return neuId;
 		return ChatFormatting.stripFormatting(stack.getStackOrThrow().getHoverName().getString());
