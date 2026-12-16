@@ -49,5 +49,6 @@
 - **Demon 92:** the stats worker sign-in writes why it failed to latest.log (needs Demon Stats Worker v8, which also always lets listed players in).
 - **Demon 93:** own Demon icon; mod links (homepage, source, issues) point to Demon's GitHub instead of Skyblocker's; ready for Modrinth.
 - **Demon 94:** `/demon credits` is Demon's own credits: the Demon logo (pixel-perfect for your GUI scale), Demon's credits and thanks, then all of Skyblocker's credits.
+- **Demon 95:** `/demon credits` fixed: a floating glass panel with "◆ Demon" big in your accent colour on top and all credits under it, scrolled with the mouse wheel.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

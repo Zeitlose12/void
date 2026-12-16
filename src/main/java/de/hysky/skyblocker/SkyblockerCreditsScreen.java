@@ -24,7 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -45,7 +44,6 @@ public class SkyblockerCreditsScreen extends Screen {
 	private static final Logger LOGGER = LogUtils.getLogger();
 	private static final Component TITLE = Component.literal("Demon Credits");
 	private static final Identifier CREDITS_FILE = SkyblockerMod.id("credits.json");
-	private static final Identifier VIGNETTE = Identifier.withDefaultNamespace("textures/misc/credits_vignette.png");
 	private static final Music SKYBLOCKER_CREDITS_MUSIC = new Music(SoundEvents.MUSIC_DISC_CREATOR, 0, 0, true);
 	private static final Component SECTION_HEADING = Component.literal("================").withStyle(ChatFormatting.WHITE);
 	private static final float SPEEDUP_FACTOR = 5f;
@@ -86,11 +84,7 @@ public class SkyblockerCreditsScreen extends Screen {
 	public void tick() {
 		this.minecraft.getMusicManager().tick();
 		this.minecraft.getSoundManager().tick(false);
-		float maxScroll = this.totalScrollLength + this.height + this.height + 24;
-
-		if (this.scroll > maxScroll) {
-			this.onClose();
-		}
+		// Demon: scrolled by hand, so it never closes on its own
 	}
 
 	@Override
@@ -280,68 +274,58 @@ public class SkyblockerCreditsScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Demon: a glass panel instead of the scrolling vanilla-style credits. "◆ Demon" big in the accent colour on top,
+	 * all credits under it, scrolled with the mouse wheel (the old scroll started below the screen, so it looked empty).
+	 */
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		this.extractVignette(graphics);
-
-		this.scroll = Math.max(0f, this.scroll + a * this.scrollSpeed);
-		int logoX = this.width / 2 - 128;
-		int logoY = this.height + 50;
-		float yOffs = -this.scroll;
-
+		int pw = Math.min(320, this.width - 40);
+		int x0 = (this.width - pw) / 2;
+		int y0 = 16;
+		int y1 = this.height - 16;
+		de.hysky.skyblocker.voidmod.Glass.floating(graphics, x0, y0, x0 + pw, y1, 1f);
+		// the name, like on the top left of the menu, just bigger
+		Component name = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
 		graphics.pose().pushMatrix();
-		graphics.pose().translate(0f, yOffs);
-		graphics.nextStratum();
+		graphics.pose().translate(this.width / 2f, y0 + 12);
+		graphics.pose().scale(2f, 2f);
+		graphics.centeredText(this.font, name, 0, 0, de.hysky.skyblocker.voidmod.Glass.accent());
+		graphics.pose().popMatrix();
+		graphics.centeredText(this.font, Component.literal("Credits"), this.width / 2, y0 + 34, de.hysky.skyblocker.voidmod.Glass.TEXT_DIM);
+		int top = y0 + 50;
+		int bottom = y1 - 8;
+		graphics.fill(x0 + 12, top - 4, x0 + pw - 12, top - 3, de.hysky.skyblocker.voidmod.Glass.argb(0.15f, 0xFFFFFF));
 
-		this.extractLogo(graphics, this.width, logoY);
-		int yPos = logoY + 100;
-
+		int contentH = this.lines.size() * 12;
+		float maxScroll = Math.max(0, contentH - (bottom - top));
+		this.scroll = Math.max(0f, Math.min(maxScroll, this.scroll));
+		graphics.enableScissor(x0, top, x0 + pw, bottom);
+		int yPos = top - (int) this.scroll;
 		for (int i = 0; i < this.lines.size(); i++) {
-			if (i == this.lines.size() - 1) {
-				float diff = yPos + yOffs - ((float) this.height / 2 - 6);
-
-				if (diff < 0f) {
-					graphics.pose().translate(0f, -diff);
-				}
-			}
-
-			if (yPos + yOffs + 12f + 8f > 0f && yPos + yOffs < this.height) {
+			if (yPos + 12 > top && yPos < bottom) {
 				FormattedCharSequence line = this.lines.get(i);
-
 				if (this.centredLines.contains(i)) {
-					graphics.centeredText(this.font, line, logoX + 128, yPos, CommonColors.WHITE);
+					graphics.centeredText(this.font, line, this.width / 2, yPos, CommonColors.WHITE);
 				} else {
-					graphics.text(this.font, line, logoX, yPos, CommonColors.WHITE);
+					graphics.text(this.font, line, x0 + 16, yPos, CommonColors.WHITE);
 				}
 			}
-
 			yPos += 12;
 		}
-
-		graphics.pose().popMatrix();
+		graphics.disableScissor();
+		if (maxScroll > 0 && this.scroll < maxScroll) {
+			graphics.centeredText(this.font, Component.literal("scroll for more ↓"), this.width / 2, y1 - 10, de.hysky.skyblocker.voidmod.Glass.TEXT_DIM);
+		}
 	}
 
-	private void extractVignette(GuiGraphicsExtractor graphics) {
-		graphics.blit(RenderPipelines.VIGNETTE, VIGNETTE, 0, 0, 0f, 0f, this.width, this.height, this.width, this.height);
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		this.scroll -= (float) verticalAmount * 24f;
+		return true;
 	}
 
-	/**
-	 * Demon: the Demon logo, pixel-perfect. It comes in 64, 128, 192 and 256 pixels and the one that matches your GUI
-	 * scale is used, so one logo pixel is exactly one screen pixel (no blur, no jagged edges). "Demon" under it.
-	 */
-	private void extractLogo(GuiGraphicsExtractor graphics, int width, int heightOffset) {
-		int k = Math.max(1, Math.min(4, this.minecraft.getWindow().getGuiScale()));
-		int px = 64 * k;
-		Identifier logo = SkyblockerMod.id("textures/gui/demon/logo_" + px + ".png");
-		graphics.blit(RenderPipelines.GUI_TEXTURED, logo, width / 2 - 32, heightOffset, 0f, 0f, 64, 64, px, px, px, px, CommonColors.WHITE);
-		Component name = Component.literal("Demon").withStyle(ChatFormatting.BOLD);
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(width / 2f, heightOffset + 70);
-		graphics.pose().scale(2f, 2f);
-		graphics.centeredText(this.font, name, 0, 0, 0xFFB68CFF);
-		graphics.pose().popMatrix();
-	}
 
 	@Override
 	protected void extractMenuBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
