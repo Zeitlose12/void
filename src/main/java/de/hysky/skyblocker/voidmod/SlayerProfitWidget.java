@@ -26,7 +26,7 @@ import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
  */
 @RegisterWidget
 public class SlayerProfitWidget extends HudWidget {
-	private static final int W = 150;
+	private static final int W = 162;
 	private static final int GAP = 3;
 	private static final int MAX_ITEMS = 8;
 	private static final int SWITCH_H = 14;
