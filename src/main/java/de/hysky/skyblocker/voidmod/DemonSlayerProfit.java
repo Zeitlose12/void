@@ -65,6 +65,7 @@ public final class DemonSlayerProfit {
 	private static final Map<String, Set<String>> ALLOWED = new HashMap<>();
 	private static final Pattern SACK_TO_INVENTORY = Pattern.compile("^Moved [\\d,]+ .+ from your Sacks to your inventory");
 	private static final Path FILE = SkyblockerMod.CONFIG_DIR.resolve("demon_slayer_profit.json");
+	private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	/** Scoreboard area → boss whose items count there (SkyHanni's list). */
 	private static final Map<String, String> AREAS = Map.ofEntries(
@@ -180,7 +181,7 @@ public final class DemonSlayerProfit {
 			}
 			totals = read;
 		} catch (Exception e) {
-			SkyblockerMod.LOGGER.warn("[Demon] Could not read demon_slayer_profit.json, the saved totals start empty", e);
+			LOGGER.warn("[Demon] Could not read demon_slayer_profit.json, the saved totals start empty", e);
 		}
 	}
 
@@ -200,7 +201,7 @@ public final class DemonSlayerProfit {
 				Files.writeString(tmp, json, StandardCharsets.UTF_8);
 				Files.move(tmp, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
 			} catch (Exception e) {
-				SkyblockerMod.LOGGER.warn("[Demon] Could not save demon_slayer_profit.json", e);
+				LOGGER.warn("[Demon] Could not save demon_slayer_profit.json", e);
 			}
 		});
 	}
