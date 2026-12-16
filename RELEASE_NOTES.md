@@ -56,5 +56,6 @@
   - **Limited for now:** stats card, networth and dye API data - waiting for Hypixel's production API key.
   - **Left out from Skyblocker:** solvers and other grey-zone helpers, Foraging, Crimson Isle and Kuudra, Farming, chat filters (full list on the Start page).
   - **Fixed since 89:** Kismet Feather and other Catacombs Misc. Bazaar pages, Air flash on category clicks, typing and keys on 26.3, RNG Meter bosses left, `/demon credits`.
+- **Demon 97:** credits screen wider, the "=====" lines are now soft accent bars, three contributors per line, no double gaps.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

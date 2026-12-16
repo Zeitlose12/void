@@ -53,6 +53,8 @@ public class SkyblockerCreditsScreen extends Screen {
 	private final List<FormattedCharSequence> lines = new ArrayList<>();
 	private final List<Component> narratorComponents = new ArrayList<>();
 	private final IntSet centredLines = new IntOpenHashSet();
+	private final IntSet headingLines = new IntOpenHashSet();
+	private boolean headingNext;
 	private int totalScrollLength;
 	private boolean speedupActive;
 	private final IntSet speedupModifiers = new IntOpenHashSet();
@@ -165,7 +167,7 @@ public class SkyblockerCreditsScreen extends Screen {
 			this.addEmptyLine();
 
 			for (Author author : credits.authors()) {
-				this.addCreditsLine(author.asText(), false, true);
+				this.addCreditsLine(author.asText(), true, true);
 				this.addEmptyLine();
 			}
 
@@ -190,8 +192,10 @@ public class SkyblockerCreditsScreen extends Screen {
 			this.addEmptyLine();
 			this.addEmptyLine();
 
-			for (String contributor : contributors) {
-				this.addCreditsLine(Component.literal(contributor).withStyle(ChatFormatting.WHITE), false, true);
+			// Demon: three names per line, so the list isn't endless
+			for (int c = 0; c < contributors.size(); c += 3) {
+				String row = String.join("   ·   ", contributors.subList(c, Math.min(contributors.size(), c + 3)));
+				this.addCreditsLine(Component.literal(row).withStyle(ChatFormatting.WHITE), true, true);
 			}
 			this.addCreditsLine(Component.literal("and any other code contributors not listed").withStyle(ChatFormatting.WHITE), false, true);
 			this.addEmptyLine();
@@ -258,11 +262,19 @@ public class SkyblockerCreditsScreen extends Screen {
 	}
 
 	private void addEmptyLine() {
+		// Demon: never two empty lines in a row
+		if (!this.lines.isEmpty() && this.lines.getLast() == FormattedCharSequence.EMPTY) return;
 		this.lines.add(FormattedCharSequence.EMPTY);
 		this.narratorComponents.add(CommonComponents.EMPTY);
 	}
 
 	private void addCreditsLine(Component text, boolean centred, boolean narratable) {
+		// Demon: no "=====" rules - the title between them becomes a glass bar instead
+		if (text == SECTION_HEADING) {
+			this.headingNext = !this.headingNext;
+			return;
+		}
+		if (this.headingNext) this.headingLines.add(this.lines.size());
 		if (centred) {
 			this.centredLines.add(this.lines.size());
 		}
@@ -281,7 +293,7 @@ public class SkyblockerCreditsScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		int pw = Math.min(320, this.width - 40);
+		int pw = Math.min(480, this.width - 40);
 		int x0 = (this.width - pw) / 2;
 		int y0 = 16;
 		int y1 = this.height - 16;
@@ -306,7 +318,14 @@ public class SkyblockerCreditsScreen extends Screen {
 		for (int i = 0; i < this.lines.size(); i++) {
 			if (yPos + 12 > top && yPos < bottom) {
 				FormattedCharSequence line = this.lines.get(i);
-				if (this.centredLines.contains(i)) {
+				if (this.headingLines.contains(i)) {
+					// a soft accent bar with the title, like the section headers in /demon
+					int bx0 = x0 + 24;
+					int bx1 = x0 + pw - 24;
+					de.hysky.skyblocker.voidmod.Glass.round(graphics, bx0, yPos - 3, bx1, yPos + 11,
+							de.hysky.skyblocker.voidmod.Glass.argb(0.16f, de.hysky.skyblocker.voidmod.Glass.accentRgb()));
+					graphics.centeredText(this.font, line, this.width / 2, yPos, CommonColors.WHITE);
+				} else if (this.centredLines.contains(i)) {
 					graphics.centeredText(this.font, line, this.width / 2, yPos, CommonColors.WHITE);
 				} else {
 					graphics.text(this.font, line, x0 + 16, yPos, CommonColors.WHITE);
