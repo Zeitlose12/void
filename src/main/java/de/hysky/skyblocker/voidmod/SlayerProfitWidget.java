@@ -110,19 +110,25 @@ public class SlayerProfitWidget extends HudWidget {
 			String id = instance.rowIds.get(instance.hoverRow);
 			int amount = session.items.getOrDefault(id, 0);
 			int times = Math.max(session.drops.getOrDefault(id, 0), amount > 0 ? 1 : 0);
-			List<net.minecraft.util.FormattedCharSequence> tip = new ArrayList<>();
-			tip.add(Component.literal(DemonSlayerProfit.name(id)).withStyle(ChatFormatting.BOLD).getVisualOrderText());
-			tip.add(Component.literal("Dropped " + times + "× in " + session.bosses + (session.bosses == 1 ? " boss" : " bosses")).withStyle(ChatFormatting.GRAY).getVisualOrderText());
+			// our own small glass tooltip (works the same on 26.2 and 26.3, drawn on top of the inventory)
+			List<Component> tip = new ArrayList<>();
+			tip.add(Component.literal(DemonSlayerProfit.name(id)).withStyle(ChatFormatting.BOLD));
+			tip.add(Component.literal("Dropped " + times + "× in " + session.bosses + (session.bosses == 1 ? " boss" : " bosses")).withStyle(ChatFormatting.GRAY));
 			if (session.bosses > 0) {
 				double rate = Math.min(1.0, times / (double) session.bosses) * 100;
 				String r = rate >= 10 ? String.format(java.util.Locale.ROOT, "%.0f %%", rate) : String.format(java.util.Locale.ROOT, "%.2f %%", rate);
-				tip.add(Component.literal("Drop rate: " + r).withStyle(ChatFormatting.LIGHT_PURPLE).getVisualOrderText());
+				tip.add(Component.literal("Drop rate: " + r).withColor(0xCECBF6));
 			}
-			tip.add(Component.literal("- / + changes it by one").withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
-			// drawn right away: a "next frame" tooltip set after the inventory has drawn is not shown any more
-			List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> parts = new ArrayList<>();
-			for (net.minecraft.util.FormattedCharSequence line : tip) parts.add(net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent.create(line));
-			g.tooltip(font, parts, mx, my, net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE, null);
+			tip.add(Component.literal("- / + changes it by one").withStyle(ChatFormatting.DARK_GRAY));
+			int tw = 0;
+			for (Component c : tip) tw = Math.max(tw, font.width(c));
+			int th = tip.size() * 10 + 6;
+			int tx = mx + 12;
+			int ty = my - 12;
+			if (tx + tw + 12 > Minecraft.getInstance().getWindow().getGuiScaledWidth()) tx = mx - tw - 16;
+			ty = Math.max(2, Math.min(ty, Minecraft.getInstance().getWindow().getGuiScaledHeight() - th - 2));
+			Glass.floating(g, tx, ty, tx + tw + 10, ty + th, 1f);
+			for (int k = 0; k < tip.size(); k++) g.text(font, tip.get(k), tx + 5, ty + 4 + k * 10, k == 0 ? Glass.TEXT : 0xFFFFFFFF, false);
 		}
 	}
 
