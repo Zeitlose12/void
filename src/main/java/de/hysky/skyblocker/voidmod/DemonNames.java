@@ -230,9 +230,52 @@ public final class DemonNames {
 	/** A player's line in the tab list (vanilla and Demon's tab). */
 	public static Component tab(PlayerInfo info, Component original) {
 		UUID id = info.getProfile().id();
+		String name = info.getProfile().name();
+		// Hypixel's tab list lines are fake entries ("!B-a" with their own uuid): the player is found by the name in the line
+		String text = net.minecraft.ChatFormatting.stripFormatting(original.getString());
+		if (text == null || name == null || !text.contains(name)) {
+			Map.Entry<String, UUID> who = whoIn(text);
+			if (who == null) return original;
+			name = who.getKey();
+			id = who.getValue();
+		}
 		if (!showOthers(id, VoidSettings.get().namesOthersTab)) return original;
 		DemonNameLook.Look look = lookFor(id);
-		return look == null ? original : restyle(original, info.getProfile().name(), look, DemonNameLook.Where.TAB, System.currentTimeMillis());
+		return look == null ? original : restyle(original, name, look, DemonNameLook.Where.TAB, System.currentTimeMillis());
+	}
+
+	/** The player whose name stands in this line as a whole word: you first, then the players of the lobby. */
+	private static final Map<String, Optional<Map.Entry<String, UUID>>> WHO = new LinkedHashMap<>(256, 0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, Optional<Map.Entry<String, UUID>>> eldest) {
+			return size() > 400;
+		}
+	};
+	/** The lobby list WHO was filled for (a new list empties it). */
+	private static Map<String, UUID> whoFor = Map.of();
+
+	private static Map.@Nullable Entry<String, UUID> whoIn(@Nullable String text) {
+		if (text == null || text.isEmpty()) return null;
+		// the tab list asks every frame: one answer per line until the lobby changes
+		synchronized (WHO) {
+			if (whoFor != byName) {
+				WHO.clear();
+				whoFor = byName;
+			}
+			return WHO.computeIfAbsent(text, t -> Optional.ofNullable(searchWho(t))).orElse(null);
+		}
+	}
+
+	private static Map.@Nullable Entry<String, UUID> searchWho(String text) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) {
+			String me = mc.player.getGameProfile().name();
+			if (find(text, me).nameFrom() >= 0) return Map.entry(me, mc.player.getUUID());
+		}
+		for (Map.Entry<String, UUID> e : byName.entrySet()) {
+			if (text.contains(e.getKey()) && find(text, e.getKey()).nameFrom() >= 0) return e;
+		}
+		return null;
 	}
 
 	private static boolean showOthers(@Nullable UUID id, boolean setting) {
