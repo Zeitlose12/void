@@ -95,7 +95,7 @@ public final class VoidSettings {
 		/** The same panel in the storage overlay. */
 		public float storageValueX = -1;
 		public float storageValueY = -1;
-		/** Storage overlay: "SKYBLOCKER" (Skyblocker's look, default) or "DEMON" (Liquid Glass). */
+		/** Storage overlay: "SKYBLOCKER" (Skyblocker's look, default) or "DEMON" (frosted glass). */
 		public String storageStyle = "SKYBLOCKER";
 		/** Title screen stats card (data from the demon-stats worker). */
 		public boolean statsCard = true;

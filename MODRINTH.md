@@ -1,6 +1,6 @@
 # 😈 Demon
 
-**Skyblocker in a liquid-glass look – plus a Bazaar and Auction House redesign, a dye tracker and RNG tools for Hypixel SkyBlock.**
+**Skyblocker in a frosted-glass look – plus a Bazaar and Auction House redesign, a dye tracker and RNG tools for Hypixel SkyBlock.**
 
 Demon keeps everything Skyblocker does and gives it a new home: one clean menu, floating glass panels and a few own tools on top.
 
@@ -11,7 +11,7 @@ Demon keeps everything Skyblocker does and gives it a new home: one clean menu, 
 
 ## ✨ At a glance
 
-- 🧊 **Liquid-glass menu** – floating panels, accent colours, a Start page for people new to mods
+- 🧊 **Frosted-glass menu** – floating panels, accent colours, a Start page for people new to mods
 - 🏪 **Bazaar & Auction House redesign** – categories, search, orders coloured by fill state
 - 🎨 **Dye tracker** – all 42 dyes with drop rates, a calculator and a HUD
 - 🎰 **RNG drop cards** and an **RNG Meter** for Slayer, Catacombs and mining

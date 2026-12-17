@@ -2,7 +2,7 @@
 
 **A fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) for Hypixel SkyBlock – Fabric, Minecraft 26.2 and 26.3 – by Grundsteuer.**
 
-Demon keeps everything Skyblocker does and gives it a new liquid-glass look, plus a few own features: a redesigned Bazaar and Auction House, RNG drop cards, a dye tracker, networth and stats on the title screen.
+Demon keeps everything Skyblocker does and gives it a new frosted-glass look, plus a few own features: a redesigned Bazaar and Auction House, RNG drop cards, a dye tracker, networth and stats on the title screen.
 
 > ⚠️ **Demon is not an official Skyblocker release.** Please **don't report Demon bugs to the Skyblocker team** – report them here.
 > Demon is **not affiliated with or endorsed by Hypixel**.
@@ -50,7 +50,7 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 ## ✨ Features
 
 **Look**
-- **Liquid-glass design** – own menu (`/demon`), accent colours, glass strength, two styles; a toggle back to Skyblocker's look where it makes sense
+- **Frosted-glass design** – own menu (`/demon`), accent colours, glass strength, two styles; a toggle back to Skyblocker's look where it makes sense
 - **Own title screen** with a **stats card**: networth, Mythological kills, slayer XP, Catacombs, class, bank – four styles, pick your lines and size
 - **Skyblocker displays redesigned** – status bars, Crystal Hollows map, powder tracker, Glacite cold, slayer boss bar, event toasts, quick nav, crafting table, chest value and more
 

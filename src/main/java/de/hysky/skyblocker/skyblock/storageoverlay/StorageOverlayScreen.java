@@ -240,7 +240,7 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 		return super.isHovering(slot, xm, ym) && (grid == null || slot.container instanceof Inventory || grid.getGridRectangle().containsPoint((int) xm, (int) ym));
 	}
 
-	/** Demon: Liquid Glass look (switch in /demon → Settings); Skyblocker's look is the default. */
+	/** Demon: frosted-glass look (switch in /demon → Settings); Skyblocker's look is the default. */
 	private static boolean glass() {
 		return de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED && "DEMON".equals(de.hysky.skyblocker.voidmod.VoidSettings.get().storageStyle);
 	}
@@ -408,7 +408,7 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractBackground(graphics, mouseX, mouseY, a);
 		if (glass()) {
-			// Demon: Liquid Glass - one glass window for the backpacks, one for your inventory, soft slot tiles
+			// Demon: frosted glass - one glass window for the backpacks, one for your inventory, soft slot tiles
 			de.hysky.skyblocker.voidmod.Glass.floating(graphics, getLeftPos(), this.topPos, getLeftPos() + getWidth(), this.topPos + getHeight(), 1f);
 			int iy = this.topPos + getHeight() - 3;
 			de.hysky.skyblocker.voidmod.Glass.floating(graphics, this.leftPos, iy, this.leftPos + 176, iy + 90, 1f);
