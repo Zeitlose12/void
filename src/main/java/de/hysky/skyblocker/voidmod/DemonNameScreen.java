@@ -12,6 +12,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -52,6 +53,10 @@ public class DemonNameScreen extends Screen {
 	private int speedX0;
 	private int speedX1;
 	private boolean draggingSpeed;
+	/** Look being renamed (-1: none), what is typed, and whether the first key replaces the old name. */
+	private int renaming = -1;
+	private String renameText = "";
+	private boolean renameSelectAll;
 
 	public DemonNameScreen(@Nullable Screen parent) {
 		super(Component.literal("Demon · Customize name"));
@@ -107,18 +112,24 @@ public class DemonNameScreen extends Screen {
 		long now = System.currentTimeMillis();
 
 		// title pill
-		String t1 = "◆ Demon";
+		Component t1 = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
 		String t2 = "Customize name";
-		int tw = ui.width(t1) + ui.width(t2) + ui.width("free") + 34;
+		String free = "Free";
+		int w1 = ui.width(t1);
+		int tw = 8 + w1 + 6 + ui.width(t2) + 10 + ui.width(free) + 8 + 8;
 		int tx = (W - tw) / 2;
 		Glass.floating(g, tx, 4, tx + tw, 24, 1f);
-		g.text(ui, Component.literal(t1).withStyle(ChatFormatting.BOLD), tx + 8, 10, Glass.accent(), true);
-		g.text(ui, Component.literal(t2), tx + 14 + ui.width(t1), 10, Glass.TEXT, true);
-		int fx = tx + tw - ui.width("free") - 12;
-		Glass.round(g, fx - 4, 7, fx + ui.width("free") + 4, 21, Glass.argb(0.25f, 0x97C459));
-		g.text(ui, Component.literal("free"), fx, 10, 0xFFC0DD97, false);
-		g.text(ui, Component.literal("✕"), W - 14, 10, DemonCanvas.over(mx, my, W - 18, 4, W - 4, 22) ? Glass.TEXT : Glass.TEXT_DIM, false);
-		canvas.hit(W - 18, 4, W - 4, 22, this::onClose);
+		g.text(ui, t1, tx + 8, 10, Glass.accent(), true);
+		g.text(ui, Component.literal(t2), tx + 8 + w1 + 6, 10, Glass.TEXT, true);
+		int fx = tx + tw - ui.width(free) - 12;
+		Glass.round(g, fx - 4, 7, fx + ui.width(free) + 4, 21, Glass.argb(0.25f, 0x97C459));
+		g.text(ui, Component.literal(free), fx, 10, 0xFFC0DD97, false);
+		// close button: its own small glass box
+		boolean closeHover = DemonCanvas.over(mx, my, W - 26, 4, W - 6, 24);
+		Glass.floating(g, W - 26, 4, W - 6, 24, 1f);
+		if (closeHover) Glass.round(g, W - 25, 5, W - 7, 23, Glass.argb(0.18f, 0xF09595));
+		g.centeredText(ui, Component.literal("✕"), W - 16, 10, closeHover ? 0xFFF09595 : Glass.TEXT);
+		canvas.hit(W - 26, 4, W - 6, 24, this::onClose);
 
 		looksPanel(g, mx, my, 6, 32, 146, 298, now);
 		stagePanel(g, mx, my, 152, 32, 450, 298, now);
@@ -142,12 +153,24 @@ public class DemonNameScreen extends Screen {
 			// colour swatch of the name part
 			int[] cols = DemonNameLook.colors(l.name);
 			for (int k = 0; k < 16; k++) g.fill(x0 + 10 + k, y + 5, x0 + 11 + k, y + 21, 0xFF000000 | DemonNameLook.at(cols, k / 15f));
-			g.text(ui, Component.literal(DemonCanvas.fit(ui, l.title, x1 - x0 - 46)), x0 + 32, y + 4, Glass.TEXT, false);
+			if (renaming == i) {
+				// typing a new name: a small field with a cursor (Enter keeps it, Esc goes back)
+				Glass.round(g, x0 + 30, y + 2, x1 - 20, y + 13, Glass.argb(0.35f, 0x000000));
+				Glass.rimColor(g, x0 + 30, y + 2, x1 - 20, y + 13, 0.8f, Glass.accentRgb());
+				String shown = DemonCanvas.fit(ui, renameText, x1 - x0 - 56) + ((now / 500) % 2 == 0 ? "_" : "");
+				g.text(ui, Component.literal(shown), x0 + 32, y + 4, Glass.TEXT, false);
+			} else {
+				g.text(ui, Component.literal(DemonCanvas.fit(ui, l.title, x1 - x0 - 58)), x0 + 32, y + 4, Glass.TEXT, false);
+				if (on && hover) g.text(ui, Component.literal("✎"), x1 - 30, y + 4, Glass.TEXT_DIM, false);
+			}
 			g.text(this.font, DemonNameLook.paint(playerName(), l.name, now, Style.EMPTY), x0 + 32, y + 15, 0xFFFFFFFF, false);
 			canvas.hit(x0 + 6, y, x1 - 6, y + 26, () -> {
+				finishRename();
 				active = index;
 				picker = null;
 			});
+			// the name of the chosen look: click it to rename
+			if (on && renaming != i) canvas.hit(x0 + 30, y + 2, x1 - 20, y + 13, () -> startRename(index));
 			if (hover && work.size() > 1) {
 				boolean xh = DemonCanvas.over(mx, my, x1 - 18, y + 2, x1 - 8, y + 12);
 				g.text(ui, Component.literal("x"), x1 - 15, y + 3, xh ? 0xFFF09595 : Glass.TEXT_DIM, false);
@@ -167,6 +190,7 @@ public class DemonNameScreen extends Screen {
 				copy.title = "Look " + (work.size() + 1);
 				work.add(copy);
 				active = work.size() - 1;
+				startRename(active);
 			});
 			y += 24;
 		}
@@ -234,6 +258,22 @@ public class DemonNameScreen extends Screen {
 			}
 			canvas.hit(a - 1, ny - 3, b + 1, ny + 11, () -> select(index));
 		}
+	}
+
+	private void startRename(int index) {
+		finishRename();
+		renaming = index;
+		renameText = work.get(index).title;
+		renameSelectAll = true;
+	}
+
+	/** Keeps the typed name (an empty one keeps the old name). */
+	private void finishRename() {
+		if (renaming >= 0 && renaming < work.size()) {
+			String t = renameText.strip();
+			if (!t.isEmpty()) work.get(renaming).title = t;
+		}
+		renaming = -1;
 	}
 
 	private void setSpeed(int x) {
@@ -460,6 +500,7 @@ public class DemonNameScreen extends Screen {
 
 	private void save() {
 		if (saving) return;
+		finishRename();
 		VoidSettings.Data d = VoidSettings.get();
 		List<DemonNameLook.Look> clean = new ArrayList<>();
 		for (DemonNameLook.Look l : work) {
@@ -551,6 +592,8 @@ public class DemonNameScreen extends Screen {
 		if (picker != null && picker.contains(mx, my) && picker.mouse(mx, my, true)) return true;
 		if (picker != null && !picker.contains(mx, my)) picker = null;
 		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
+		// a click anywhere keeps the name being typed
+		finishRename();
 		return canvas.click(event.x(), event.y()) || super.mouseClicked(event, doubled);
 	}
 
@@ -572,7 +615,33 @@ public class DemonNameScreen extends Screen {
 	}
 
 	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (renaming < 0) return super.charTyped(event);
+		String c = event.codepointAsString();
+		if (c.isEmpty() || Character.isISOControl(c.codePointAt(0)) || c.equals("\u00a7")) return true;
+		if (renameSelectAll) {
+			renameText = "";
+			renameSelectAll = false;
+		}
+		if (renameText.length() < 24) renameText += c;
+		return true;
+	}
+
+	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (renaming >= 0) {
+			int k = event.key();
+			if (k == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || k == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
+				finishRename();
+			} else if (k == GLFW_ESCAPE) {
+				renaming = -1;
+			} else if (k == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) {
+				if (renameSelectAll) renameText = "";
+				else if (!renameText.isEmpty()) renameText = renameText.substring(0, renameText.length() - 1);
+				renameSelectAll = false;
+			}
+			return true;
+		}
 		if (event.key() == GLFW_ESCAPE && picker != null) {
 			picker = null;
 			return true;
