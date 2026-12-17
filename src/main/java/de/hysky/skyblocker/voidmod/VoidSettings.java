@@ -50,6 +50,8 @@ public final class VoidSettings {
 		public boolean nameCustom = true;
 		/** The ready-made looks colour level and rank too (old saved copies only coloured the name). */
 		public boolean namePresetsFilled = false;
+		/** The ready-made looks have level and rank in bold too. */
+		public boolean namePresetsBold = false;
 		/** Other Demon players see your Demon name even where SBO colours it too (off: they see your SBO name). */
 		public boolean nameOverSbo = false;
 		/** Show other Demon players' custom names in chat, the tab list and over their heads. */

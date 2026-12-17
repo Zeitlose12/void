@@ -89,6 +89,12 @@ public final class DemonNames {
 			d.nameLooks = DemonNameLook.defaults(d.nameColors, d.nameBold, d.nameWave);
 			d.nameLook = 0;
 			d.namePresetsFilled = true;
+			d.namePresetsBold = true;
+			VoidSettings.save();
+		}
+		if (!d.namePresetsBold) {
+			d.namePresetsBold = true;
+			if (d.namePresetsFilled) DemonNameLook.boldPresets(d.nameLooks);
 			VoidSettings.save();
 		}
 		if (!d.namePresetsFilled) {

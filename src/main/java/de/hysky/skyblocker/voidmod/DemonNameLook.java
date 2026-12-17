@@ -111,14 +111,30 @@ public final class DemonNameLook {
 		return l;
 	}
 
-	/** The ready-made looks colour level and rank like the name (bold only on the name, so the tag doesn't get wide). */
+	/** The ready-made looks colour level and rank like the name, bold too. */
 	static void fillLevelAndRank(Look l) {
 		for (Part p : new Part[]{l.level, l.rank}) {
 			p.colors = new ArrayList<>(l.name.colors);
 			p.gradient = l.name.gradient;
 			p.effect = l.name.effect;
 			p.speed = l.name.speed;
+			p.bold = l.name.bold;
 		}
+	}
+
+	/** Once: ready-made looks filled before level and rank got bold too (same colours as the name, still not bold). */
+	static boolean boldPresets(List<Look> looks) {
+		boolean changed = false;
+		for (Look l : looks) {
+			if (l == null || !PRESET_TITLES.contains(l.title) || !l.name.bold) continue;
+			for (Part p : new Part[]{l.level, l.rank}) {
+				if (!p.bold && p.colors.equals(l.name.colors)) {
+					p.bold = true;
+					changed = true;
+				}
+			}
+		}
+		return changed;
 	}
 
 	/** Titles of the ready-made looks; old saved copies of them only coloured the name. */
