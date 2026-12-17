@@ -505,7 +505,10 @@ public final class DemonSlayerProfit {
 		if (screen != lastScreen) sackScreen = screen != null && screen.getTitle().getString().contains("Sack");
 		if (sackScreen) sackMenuUntil = now + 10_000;
 		if (screen == null && lastScreen != null) {
-			ignoreUntil = Math.max(ignoreUntil, now + 750);
+			// crafted items can come a moment after the craft / recipe menu closes: wait longer after those
+			String t = lastScreen.getTitle().getString().toLowerCase(java.util.Locale.ROOT);
+			boolean craft = t.contains("craft") || t.contains("recipe");
+			ignoreUntil = Math.max(ignoreUntil, now + (craft ? 3000 : 750));
 			screenClosedAt = now;
 		}
 		lastScreen = screen;
@@ -601,7 +604,12 @@ public final class DemonSlayerProfit {
 				&& !message.getSiblings().isEmpty()) {
 			HoverEvent hover = message.getSiblings().getFirst().getStyle().getHoverEvent();
 			if (!(hover instanceof HoverEvent.ShowText show)) return;
-			Matcher m = SACK_CHANGE.matcher(ChatFormatting.stripFormatting(show.value().getString()));
+			String changes = ChatFormatting.stripFormatting(show.value().getString());
+			Matcher m = SACK_CHANGE.matcher(changes);
+			// something was also taken out of the sacks in the same message: a craft (Wolf Teeth -> Golden Tooth from the
+			// recipe book / supercraft) or a conversion, not a drop - none of it counts
+			while (m.find()) if (m.group(1).equals("-")) return;
+			m.reset();
 			while (m.find()) {
 				if (!m.group(1).equals("+")) continue;
 				String id = NEURepoManager.getItemByName(m.group(3)).stream().filter(java.util.Objects::nonNull)
