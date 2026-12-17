@@ -1097,7 +1097,7 @@ public class VoidMenuScreen extends Screen {
 		int r = detailR - 6;
 		int y = startY;
 
-		// tabs, so the page stays short: Look · Title screen · Custom name · Keybinds · About
+		// tabs, so the page stays short: Look · Title screen · Keybinds · About · Custom name
 		y = tabsRow(g, mx, my, l, r, y);
 		if (settingsTab.equals("TITLE")) return titleSettings(g, mx, my, l, r, y, d);
 		if (settingsTab.equals("NAME")) return nameSettings(g, mx, my, l, r, y, d);
@@ -1369,7 +1369,7 @@ public class VoidMenuScreen extends Screen {
 		return y + 18;
 	}
 
-	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"NAME", "Custom name"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}};
+	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}, {"NAME", "Custom name"}};
 	private static String settingsTab = "LOOK";
 
 	/** The tab chips at the top of Settings (same pills as the choice rows). */
