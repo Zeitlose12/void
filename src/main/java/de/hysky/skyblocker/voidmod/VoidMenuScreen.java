@@ -1366,6 +1366,15 @@ public class VoidMenuScreen extends Screen {
 			VoidSettings.save();
 		});
 
+		// your Hypixel rank: SkyBlock's name tag doesn't show it, Demon learns it from your own chat line
+		Component rank = DemonNames.myRank();
+		if (rank == null) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "⚠ Write one message in chat so Demon knows your rank ([MVP+] ...) for your name.", r - l - 12)),
+					l + 6, y + 1, 0xFFFAC775, false);
+		} else {
+			g.text(this.ui, Component.literal("✔ Your rank: ").withColor(0x97C459).append(rank), l + 6, y + 1, 0xFF97C459, false);
+		}
+		y += 15;
 		y = switchRow(g, mx, my, l, r, y, "Show my Demon name instead of my SBO name", d.nameOverSbo, () -> {
 			d.nameOverSbo = !d.nameOverSbo;
 			VoidSettings.save();
