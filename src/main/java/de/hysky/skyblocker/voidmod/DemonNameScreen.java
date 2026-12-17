@@ -314,8 +314,9 @@ public class DemonNameScreen extends Screen {
 				finishRename();
 				badgeEditing = true;
 				textInput(true);
+				// start with what is shown now (your own text or the badge's normal one), so it can be edited letter by letter
 				String own = DemonNames.badgeTextOf(me);
-				badgeText = own == null ? "" : own;
+				badgeText = own != null ? own : normalWithoutSymbol(me);
 				say("Type your badge text (max 20), Enter to send, empty = normal", Glass.TEXT_DIM);
 			});
 		}
@@ -329,9 +330,19 @@ public class DemonNameScreen extends Screen {
 		if (this.minecraft != null) this.minecraft.onTextInputFocusChange(this, on);
 	}
 
+	/** "◆ Demon Owner" -> "Demon Owner". */
+	private static String normalWithoutSymbol(java.util.UUID me) {
+		String n = DemonBadges.normalText(me);
+		if (n == null) return "";
+		int space = n.indexOf(' ');
+		return space > 0 ? n.substring(space + 1) : n;
+	}
+
 	private void sendBadgeText() {
 		badgeEditing = false;
 		textInput(false);
+		// unchanged normal text = no own text
+		if (this.minecraft != null && this.minecraft.player != null && badgeText.strip().equals(normalWithoutSymbol(this.minecraft.player.getUUID()))) badgeText = "";
 		say("Sending badge text ...", Glass.TEXT_DIM);
 		DemonNames.uploadBadgeText(badgeText, error -> {
 			if (error == null) say(badgeText.isBlank() ? "Badge text back to normal" : "Badge text saved - Demon players see it soon", 0xFF97C459);
