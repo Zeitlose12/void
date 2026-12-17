@@ -31,11 +31,12 @@ public class DemonBadgeRenderMixin {
 	@Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"), require = 0)
 	private void skyblocker$submitBadge(EntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
 		if (state.nameTag == null || state.nameTagAttachment == null) return;
-		Component line = DemonBadges.line(((DemonBadges.Holder) state).demon$badgePlayer(), state);
+		Component line = DemonBadges.line(((DemonBadges.Holder) state).demon$badgePlayer());
 		if (line == null) return;
 		pose.pushPose();
-		// above the name line (and above the score line under it, which pushes the name up)
-		pose.translate(0.0f, state.scoreText != null ? DemonBadges.LINE * 2.0f : DemonBadges.LINE, 0.0f);
+		// above the name line (and above the score line under it, which pushes the name up) - and above SBO's line if it has one
+		float lines = (state.scoreText != null ? 2.0f : 1.0f) + (DemonBadges.sboLine(state) ? 1.0f : 0.0f);
+		pose.translate(0.0f, DemonBadges.LINE * lines, 0.0f);
 		int offset = state instanceof AvatarRenderState avatar && avatar.showExtraEars ? -10 : 0;
 		collector.submitNameTag(pose, state.nameTagAttachment, offset, line, !state.isDiscrete, state.lightCoords, camera);
 		pose.popPose();

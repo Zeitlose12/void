@@ -1366,7 +1366,14 @@ public class VoidMenuScreen extends Screen {
 			VoidSettings.save();
 		});
 
-		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "SBO goes first: a name SBO colours keeps SBO's look", r - l - 12)), l + 6, y + 1, Glass.TEXT_DIM, false);
+		y = choiceRow(g, mx, my, l, r, y, "When SBO colours a name too", new String[][]{{"SBO", "SBO first"}, {"DEMON", "Demon first"}},
+				d.namesFirst, v -> {
+					d.namesFirst = v;
+					VoidSettings.save();
+					DemonNames.refresh();
+				});
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "Only changes what you see. Badges show either way (above SBO's line).", r - l - 12)),
+				l + 6, y + 1, Glass.TEXT_DIM, false);
 		y += 18;
 		// your UUID (badges are given out by UUID on the Demon server)
 		if (this.minecraft != null && this.minecraft.player != null) {

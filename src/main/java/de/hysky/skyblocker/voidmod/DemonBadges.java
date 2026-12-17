@@ -34,12 +34,12 @@ public final class DemonBadges {
 		return key != null && BADGES.containsKey(key);
 	}
 
-	/** The badge line of a player (moving colours), or null when they have none or SBO shows its own line there. */
-	public static @Nullable Component line(@Nullable UUID player, Object renderState) {
+	/** The badge line of a player (moving colours), or null when they have none. */
+	public static @Nullable Component line(@Nullable UUID player) {
 		if (player == null) return null;
 		String key = DemonNames.badgeOf(player);
 		Badge b = key == null ? null : BADGES.get(key);
-		if (b == null || sboLine(renderState)) return null;
+		if (b == null) return null;
 		DemonNameLook.Part part = new DemonNameLook.Part();
 		part.colors = new java.util.ArrayList<>(b.colors());
 		part.effect = b.effect();
@@ -55,7 +55,7 @@ public final class DemonBadges {
 		void demon$setBadgePlayer(@Nullable UUID player);
 	}
 
-	// ---- SBO: when SBO draws its own line over this name, the badge stays away ----
+	// ---- SBO: when SBO draws its own line over this name (e.g. a Diana leaderboard), the badge goes one line higher ----
 
 	private static final Map<Class<?>, Method> SBO_LINE = new ConcurrentHashMap<>();
 	private static final Method NONE;
@@ -70,7 +70,7 @@ public final class DemonBadges {
 		NONE = none;
 	}
 
-	private static boolean sboLine(Object state) {
+	public static boolean sboLine(Object state) {
 		Method m = SBO_LINE.computeIfAbsent(state.getClass(), c -> {
 			try {
 				return c.getMethod("sbo$getCustomizerLine");
