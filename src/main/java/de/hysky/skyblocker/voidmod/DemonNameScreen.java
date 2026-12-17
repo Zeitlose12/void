@@ -99,7 +99,8 @@ public class DemonNameScreen extends Screen {
 			return;
 		}
 		// your skin on the stage, in screen pixels (after the window so it is on top of the stage background)
-		if (this.minecraft != null && this.minecraft.player != null) {
+		// not while "Save your changes?" is open: the skin would be drawn over the dialog
+		if (this.minecraft != null && this.minecraft.player != null && !askClose) {
 			int size = Math.round(62 * canvas.scale);
 			// the skin turns towards the mouse only a little, so it doesn't stare up while you click the name tag
 			int cx = (stage[0] + stage[2]) / 2;
@@ -272,6 +273,7 @@ public class DemonNameScreen extends Screen {
 		finishRename();
 		renaming = index;
 		textInput(true);
+		say("Type the name - Enter keeps it, Esc goes back", 0xFFCECBF6);
 		renameText = work.get(index).title;
 		renameSelectAll = true;
 	}
@@ -309,6 +311,11 @@ public class DemonNameScreen extends Screen {
 		g.text(this.font, line, bx, y, 0xFFFFFFFF, true);
 		if (badgeEditing) {
 			Glass.rimColor(g, bx - 4, y - 3, bx + w + 4, y + 11, 1f, Glass.accentRgb());
+			// make it obvious: the text only goes out with Enter
+			String hint = "Enter = send  ·  Esc = cancel";
+			int hw = ui.width(hint) + 10;
+			Glass.round(g, cx - hw / 2, y - 16, cx + hw / 2, y - 5, Glass.argb(0.80f, Glass.accentRgb()));
+			g.text(ui, Component.literal(hint), cx - hw / 2 + 5, y - 14, Glass.TEXT, false);
 			if ((now / 500) % 2 == 0) g.fill(bx + w + 1, y, bx + w + 2, y + 8, 0xFFFFFFFF);
 		} else {
 			if (hover) Glass.rimColor(g, bx - 4, y - 3, bx + w + 4, y + 11, 0.5f, Glass.accentRgb());
@@ -420,6 +427,11 @@ public class DemonNameScreen extends Screen {
 			// the effect live on a short word
 			DemonNameLook.Part sample = p.copy();
 			sample.effect = e[0];
+			// not bold and not underlined etc.: the sample word must fit next to "Shimmer"
+			sample.bold = false;
+			sample.italic = false;
+			sample.underline = false;
+			sample.strike = false;
 			if (sample.colors.isEmpty()) sample.colors = new ArrayList<>(List.of("#FF6AD5", "#9B6BFF"));
 			Component word = DemonNameLook.paint("Demon", sample, now, Style.EMPTY);
 			g.text(this.font, word, ex + tw - this.font.width(word) - 5, ey + 5, 0xFFFFFFFF, false);

@@ -211,7 +211,8 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 		if (craft >= 0) {
 			int maxW = ui.width("Max (Shift)") + 14;
-			int craftW = W - 20 - maxW - 6 - (backW > 0 ? backW + 6 : 0);
+			int amountW = ui.width("Amount…") + 14;
+			int craftW = W - 20 - maxW - 6 - amountW - 6 - (backW > 0 ? backW + 6 : 0);
 			if (missing) {
 				// nothing to craft: a dimmed button that does nothing
 				Glass.tile(g, 10, by, 10 + craftW, by + (floating ? 18 : 20), 0.6f, false);
@@ -219,7 +220,11 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 			} else {
 				canvas.button(g, ui, mx, my, 10, by, craftW, floating ? 18 : 20, "Craft", true, () -> click(craft, false));
 			}
-			canvas.button(g, ui, mx, my, 10 + craftW + 6, by, maxW, floating ? 18 : 20, "Max (Shift)", false, () -> click(craft, true));
+			// Hypixel's own way to craft a chosen amount: a right click on Supercraft opens its sign ("Enter amount of crafts");
+			// a right click on "Craft" does the same
+			canvas.button(g, ui, mx, my, 10 + craftW + 6, by, amountW, floating ? 18 : 20, "Amount…", false, () -> amount(craft));
+			canvas.button(g, ui, mx, my, 10 + craftW + 6 + amountW + 6, by, maxW, floating ? 18 : 20, "Max (Shift)", false, () -> click(craft, true));
+			if (!missing) canvas.rightHit(10, by, 10 + craftW, by + (floating ? 18 : 20), () -> amount(craft));
 		}
 		canvas.end(g);
 	}
@@ -253,8 +258,18 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		click(slot, false);
 	}
 
+	/** One right click on Hypixel's Supercraft button: Hypixel opens its sign to type how many to craft. */
+	private void amount(int slot) {
+		if (this.minecraft == null || this.minecraft.gameMode == null || this.minecraft.player == null) return;
+		DemonSupercraft.continueAfterCraft();
+		this.minecraft.gameMode.handleContainerInput(this.menu.containerId, slot, 1, ContainerInput.PICKUP, this.minecraft.player);
+		this.menu.setCarried(ItemStack.EMPTY);
+	}
+
 	private void click(int slot, boolean shift) {
 		if (this.minecraft == null || this.minecraft.gameMode == null || this.minecraft.player == null) return;
+		// after crafting Hypixel shows the recipe again: keep it in this look
+		DemonSupercraft.continueAfterCraft();
 		this.minecraft.gameMode.handleContainerInput(this.menu.containerId, slot, 0, shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP, this.minecraft.player);
 		// Hypixel's buttons can't be picked up; don't show it on the cursor until the server answers
 		this.menu.setCarried(ItemStack.EMPTY);
@@ -274,6 +289,10 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
+			canvas.clickRight(event.x(), event.y());
+			return true;
+		}
 		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return true;
 		canvas.click(event.x(), event.y());
 		return true;

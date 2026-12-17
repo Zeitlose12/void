@@ -981,6 +981,27 @@ public class VoidMenuScreen extends Screen {
 			controlW = number(g, mx, my, String.format(Locale.ROOT, "%.2f", fo.binding().get()), right, y,
 					() -> set(fo, Math.max(min, fo.binding().get() - step)),
 					() -> set(fo, Math.min(max, fo.binding().get() + step)));
+		} else if (controller instanceof net.azureaaron.dandelion.api.controllers.StringController) {
+			// text options (Quick Navigation's command, title, tooltip ...): typed right here, Enter keeps it
+			Option<String> so = (Option<String>) o;
+			boolean focused = stringEdit == so;
+			String value = focused ? stringText : String.valueOf(so.binding().get());
+			controlW = Math.min(150, Math.max(70, (rowRight - rowLeft) / 2));
+			int fx = right - controlW;
+			Glass.round(g, fx, y + 1, right, y + ROW - 2, Glass.argb(focused ? 0.40f : 0.22f, 0x000000));
+			if (focused) Glass.rimColor(g, fx, y + 1, right, y + ROW - 2, 0.8f, Glass.accentRgb());
+			String shown = value.isEmpty() && !focused ? "-" : value;
+			// while typing the end of the text stays visible
+			while (focused && shown.length() > 1 && this.ui.width(shown) > controlW - 12) shown = shown.substring(1);
+			if (!focused) shown = DemonCanvas.fit(this.ui, shown, controlW - 8);
+			g.text(this.ui, Component.literal(shown + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "")), fx + 4, y + 3,
+					focused ? Glass.TEXT : Glass.TEXT_DIM, false);
+			if (o.modifiable()) canvas.hit(fx, top, right, bottom, () -> {
+				stringEdit = so;
+				stringText = String.valueOf(so.binding().get());
+				editing = null;
+				searchFocused = false;
+			});
 		} else if (controller instanceof ColourController) {
 			Object value = o.binding().get();
 			int rgb = value instanceof java.awt.Color c ? c.getRGB() & 0xFFFFFF : 0xFFFFFF;
@@ -1052,6 +1073,9 @@ public class VoidMenuScreen extends Screen {
 
 	/** Which text field on the Discord page you are typing in ("id" or "text"), or null. */
 	private @Nullable String editing;
+	/** A text option being typed in the feature list (Enter keeps it, Esc goes back, a click elsewhere keeps it). */
+	private @Nullable Option<String> stringEdit;
+	private String stringText = "";
 
 	private void discord(GuiGraphicsExtractor g, int mx, int my) {
 		VoidSettings.Data d = VoidSettings.get();
@@ -1607,6 +1631,10 @@ public class VoidMenuScreen extends Screen {
 		boolean wasFocused = searchFocused;
 		searchFocused = false;
 		editing = null;
+		if (stringEdit != null) {
+			set(stringEdit, stringText.strip());
+			stringEdit = null;
+		}
 		if (canvas.click(event.x(), event.y())) return true;
 		if (picker != null && !picker.contains(mx, my)) picker = null;
 		return wasFocused;
@@ -1642,6 +1670,10 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		if (listeningKey != null) return true;
+		if (stringEdit != null) {
+			if (event.isAllowedChatCharacter() && stringText.length() < 256) stringText += event.codepointAsString();
+			return true;
+		}
 		if (editing != null && event.isAllowedChatCharacter()) return editField(event.codepointAsString(), false, false);
 		if (!event.isAllowedChatCharacter()) return false;
 		if (!searchFocused && Character.isWhitespace(event.codepoint())) return false;
@@ -1664,6 +1696,22 @@ public class VoidMenuScreen extends Screen {
 			KeyMapping.resetMapping();
 			if (this.minecraft != null) this.minecraft.options.save();
 			listeningKey = null;
+			return true;
+		}
+		if (stringEdit != null) {
+			if (event.key() == GLFW_ESCAPE) {
+				stringEdit = null;
+			} else if (event.isConfirmation()) {
+				set(stringEdit, stringText.strip());
+				stringEdit = null;
+			} else if (event.key() == GLFW_BACKSPACE && !stringText.isEmpty()) {
+				stringText = event.hasControlDown() ? "" : stringText.substring(0, stringText.length() - 1);
+			} else if (event.isSelectAll()) {
+				stringText = "";
+			} else if (event.isPaste() && this.minecraft != null) {
+				String all = stringText + this.minecraft.keyboardHandler.getClipboard().strip();
+				stringText = all.length() > 256 ? all.substring(0, 256) : all;
+			}
 			return true;
 		}
 		if (editing != null) {

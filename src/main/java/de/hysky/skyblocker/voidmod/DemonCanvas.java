@@ -70,6 +70,7 @@ public final class DemonCanvas {
 
 	public void begin(GuiGraphicsExtractor g) {
 		hits.clear();
+		rightHits.clear();
 		clips.clear();
 		offX = 0;
 		offY = 0;
@@ -179,6 +180,27 @@ public final class DemonCanvas {
 			if (bx <= ax || by <= ay) return;
 		}
 		hits.add(new Hit(ax, ay, bx, by, action));
+	}
+
+	/** A target for the right mouse button (no clip, no offset: for fixed buttons). */
+	private final List<Hit> rightHits = new ArrayList<>();
+
+	public void rightHit(int ax, int ay, int bx, int by, Runnable action) {
+		rightHits.add(new Hit(ax + offX, ay + offY, bx + offX, by + offY, action));
+	}
+
+	/** Runs the topmost right-click target under the mouse; true if there was one. */
+	public boolean clickRight(double screenX, double screenY) {
+		int x = x(screenX);
+		int y = y(screenY);
+		for (int i = rightHits.size() - 1; i >= 0; i--) {
+			Hit hit = rightHits.get(i);
+			if (x >= hit.ax && x < hit.bx && y >= hit.ay && y < hit.by) {
+				hit.action.run();
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Runs the topmost click target under the mouse; true if there was one. */
