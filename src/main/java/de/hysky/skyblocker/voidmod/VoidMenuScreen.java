@@ -581,9 +581,14 @@ public class VoidMenuScreen extends Screen {
 	private int sackCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
 		VoidSettings.Data d = VoidSettings.get();
 		int gold = 0xFFD24A;
-		int h = 22 + 4 * 18 + 22;
+		int h = 22 + 4 * 18 + 22 + 14;
 		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
 		Glass.rimColor(g, x, y, r, y + h, 0.55f, gold);
+		int hy = y + 22 + 4 * 18 + 22;
+		if (hy + 12 > top && hy < bottom) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "⚠ Open each of your sacks once (/sacks) so Demon knows what is in them.", r - x - 20)),
+					x + 10, hy + 2, 0xFFFAC775, true);
+		}
 		g.text(this.ui, Component.literal("Sack value").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, gold), true);
 		String total = DemonSacks.total() >= 0 ? DemonSacks.format(DemonSacks.total()) + " coins" : "open a sack once";
 		g.text(this.ui, Component.literal(total), r - 8 - this.ui.width(total), y + 7, Glass.TEXT_DIM, true);
