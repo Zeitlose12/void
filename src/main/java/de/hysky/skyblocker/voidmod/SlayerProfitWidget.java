@@ -66,7 +66,7 @@ public class SlayerProfitWidget extends HudWidget {
 			// mouse wheel over the drop list: scroll down to the cheaper drops
 			ScreenMouseEvents.allowMouseScroll(screen).register((_, mx, my, _, v) -> {
 				if (!visible() || scrollInfo == null || !overDrops(mx, my)) return true;
-				scroll = Math.max(0, Math.min(scrollInfo[1] - MAX_ITEMS, scroll - (int) Math.signum(v)));
+				scroll = Math.max(0, Math.min(scrollInfo[1] - scrollInfo[2], scroll - (int) Math.signum(v)));
 				instance.hoverRow = -1;
 				return false;
 			});
@@ -215,7 +215,13 @@ public class SlayerProfitWidget extends HudWidget {
 			List<String> ids = new ArrayList<>();
 			s.items.entrySet().stream()
 					.filter(e -> e.getValue() > 0)
-					.sorted((a, b) -> Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue()))
+					// most valuable first - mob kill coins always last, however much they are
+					.sorted((a, b) -> {
+						boolean ma = DemonSlayerProfit.MOB_COINS.equals(a.getKey());
+						boolean mb = DemonSlayerProfit.MOB_COINS.equals(b.getKey());
+						if (ma != mb) return ma ? 1 : -1;
+						return Double.compare(DemonSlayerProfit.price(b.getKey()) * b.getValue(), DemonSlayerProfit.price(a.getKey()) * a.getValue());
+					})
 					.peek(e -> ids.add(e.getKey()))
 					// {count, name, value}: the count in its own column (left aligned like SkyHanni), the names in one line
 					.forEach(e -> rows.add(new String[]{DemonSlayerProfit.MOB_COINS.equals(e.getKey()) ? "" : (e.getValue() >= 1000 ? DemonValuePanel.coins(e.getValue()) : String.valueOf(e.getValue())),
@@ -228,13 +234,23 @@ public class SlayerProfitWidget extends HudWidget {
 			cachedIds = ids;
 			cachedProfit = DemonSlayerProfit.total(s) - s.spawnCost;
 		}
-		// the HUD shows the 8 most valuable drops; with the inventory open the list can be scrolled down to the cheapest
-		int from = onTop ? Math.max(0, Math.min(scroll, cachedRows.size() - MAX_ITEMS)) : 0;
+		// the HUD shows the most valuable drops; with the inventory open the list can be scrolled down to the cheapest.
+		// Mob kill coins stay in the last line all the time (also while scrolling).
+		boolean mob = !cachedIds.isEmpty() && DemonSlayerProfit.MOB_COINS.equals(cachedIds.get(cachedIds.size() - 1));
+		int items = cachedRows.size() - (mob ? 1 : 0);
+		int room = MAX_ITEMS - (mob ? 1 : 0);
+		int from = onTop ? Math.max(0, Math.min(scroll, items - room)) : 0;
 		if (onTop) scroll = from;
-		int to = Math.min(cachedRows.size(), from + MAX_ITEMS);
-		rowIds = cachedIds.subList(from, to);
-		scrollInfo = onTop && cachedRows.size() > MAX_ITEMS ? new int[]{from, cachedRows.size()} : null;
-		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, cachedRows.subList(from, to), s.spawnCost, true);
+		int to = Math.min(items, from + room);
+		List<String[]> shownRows = new ArrayList<>(cachedRows.subList(from, to));
+		List<String> shownIds = new ArrayList<>(cachedIds.subList(from, to));
+		if (mob) {
+			shownRows.add(cachedRows.get(cachedRows.size() - 1));
+			shownIds.add(cachedIds.get(cachedIds.size() - 1));
+		}
+		rowIds = shownIds;
+		scrollInfo = onTop && items > room ? new int[]{from, items, room} : null;
+		draw(g, shortBoss(s.boss) + " " + s.tier, s.bosses, cachedProfit, s.activeMs, shownRows, s.spawnCost, true);
 	}
 
 	@Override
@@ -312,9 +328,9 @@ public class SlayerProfitWidget extends HudWidget {
 		}
 		// small scroll bar while the inventory is open and there are more drops than fit
 		if (onTop && scrollInfo != null) {
-			int trackH = rows.size() * 10;
-			int barH = Math.max(6, trackH * MAX_ITEMS / scrollInfo[1]);
-			int barY = rowsTop + (trackH - barH) * scrollInfo[0] / Math.max(1, scrollInfo[1] - MAX_ITEMS);
+			int trackH = scrollInfo[2] * 10;
+			int barH = Math.max(6, trackH * scrollInfo[2] / scrollInfo[1]);
+			int barY = rowsTop + (trackH - barH) * scrollInfo[0] / Math.max(1, scrollInfo[1] - scrollInfo[2]);
 			g.fill(W - 3, rowsTop, W - 2, rowsTop + trackH, Glass.argb(0.10f, 0xFFFFFF));
 			g.fill(W - 3, barY, W - 2, barY + barH, Glass.accent());
 		}
