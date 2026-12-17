@@ -130,6 +130,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	@Override
 	protected void init() {
 		super.init();
+		canvas.userScale = VoidSettings.get().shopSize / 100f;
 		canvas.layout(this.width, this.height);
 		ui = DemonFont.get(DemonFont.pixels(canvas));
 	}
@@ -394,7 +395,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			winW = nw;
 			winH = nh;
 			canvas.resize(nw, nh);
-			canvas.layout(this.width, this.height);
+			canvas.userScale = VoidSettings.get().shopSize / 100f;
+		canvas.layout(this.width, this.height);
 		}
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);

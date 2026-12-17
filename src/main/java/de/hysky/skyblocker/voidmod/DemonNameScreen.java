@@ -53,6 +53,8 @@ public class DemonNameScreen extends Screen {
 	private int speedX0;
 	private int speedX1;
 	private boolean draggingSpeed;
+	/** The "Save your changes?" dialog is open. */
+	private boolean askClose;
 	/** Look being renamed (-1: none), what is typed, and whether the first key replaces the old name. */
 	private int renaming = -1;
 	private String renameText = "";
@@ -139,6 +141,7 @@ public class DemonNameScreen extends Screen {
 		editorPanel(g, mx, my, 456, 32, 634, 298, now);
 		bottomPanels(g, mx, my, now);
 		if (picker != null) picker.draw(g, ui, canvas, mx, my, 456 - DemonColorPicker.W - 4, 60);
+		if (askClose) closeDialog(g, mx, my);
 		canvas.end(g);
 	}
 
@@ -590,6 +593,9 @@ public class DemonNameScreen extends Screen {
 		d.nameLooks = clean;
 		d.nameLook = Math.max(0, Math.min(clean.size() - 1, active));
 		VoidSettings.save();
+		// go on editing exactly what was saved (so "unsaved changes" is only asked when there are some)
+		loadSaved();
+		picker = null;
 		VoidNameStyle.invalidate();
 		DemonNames.refresh();
 		saving = true;
@@ -715,6 +721,10 @@ public class DemonNameScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (askClose) {
+			if (event.key() == GLFW_ESCAPE) askClose = false;
+			return true;
+		}
 		if (badgeEditing) {
 			int k = event.key();
 			if (k == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || k == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
@@ -757,7 +767,49 @@ public class DemonNameScreen extends Screen {
 
 	@Override
 	public void onClose() {
+		// Esc or ✕ with changes that are not saved: ask first
+		if (!askClose && changed()) {
+			askClose = true;
+			finishRename();
+			badgeEditing = false;
+			textInput(false);
+			return;
+		}
+		close();
+	}
+
+	private void close() {
+		askClose = false;
 		if (this.minecraft != null) this.minecraft.gui.setScreen(this.parent);
+	}
+
+	/** Whether the looks in the menu differ from the saved ones. */
+	private boolean changed() {
+		com.google.gson.Gson gson = new com.google.gson.Gson();
+		return !gson.toJson(work).equals(gson.toJson(DemonNames.looks()))
+				|| active != Math.max(0, Math.min(DemonNames.looks().size() - 1, VoidSettings.get().nameLook));
+	}
+
+	/** "Save your changes?" over the whole menu: Save, Don't save, Cancel. */
+	private void closeDialog(GuiGraphicsExtractor g, int mx, int my) {
+		g.fill(0, 0, W, H, 0x88000000);
+		// everything behind the dialog: no clicks
+		canvas.hit(0, 0, W, H, () -> { });
+		int dw = 250;
+		int dh = 78;
+		int x0 = (W - dw) / 2;
+		int y0 = (H - dh) / 2;
+		Glass.floating(g, x0, y0, x0 + dw, y0 + dh, 1f);
+		g.text(ui, Component.literal("Save your changes?").withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 10, Glass.accent(), true);
+		g.text(ui, Component.literal("You changed your look but didn't save it."), x0 + 12, y0 + 26, Glass.TEXT_DIM, false);
+		int bw = 70;
+		int by = y0 + dh - 26;
+		canvas.button(g, ui, mx, my, x0 + dw - 12 - bw, by, bw, 16, "Save", true, () -> {
+			save();
+			close();
+		});
+		canvas.button(g, ui, mx, my, x0 + dw - 12 - bw * 2 - 6, by, bw, 16, "Don't save", false, this::close);
+		canvas.button(g, ui, mx, my, x0 + 12, by, 56, 16, "Cancel", false, () -> askClose = false);
 	}
 
 	@Override

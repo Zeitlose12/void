@@ -25,6 +25,8 @@ public final class DemonCanvas {
 	public int maxPixels = 3;
 	/** Largest size relative to Minecraft's GUI scale (1 = exactly Minecraft's size, like Light). */
 	public float maxScale = 1f;
+	/** Extra size the user chose (below 1: smaller than Minecraft's GUI size, not snapped to whole pixels). */
+	public float userScale = 1f;
 	private final List<Hit> hits = new ArrayList<>();
 	private final long openedAt = System.currentTimeMillis();
 	private boolean animate = true;
@@ -55,6 +57,7 @@ public final class DemonCanvas {
 		pixels = Math.min(pixels, Math.max(1, (int) Math.round(gui * maxScale)));
 		float s = pixels / (float) gui;
 		if (s < 1f) s = Math.min(1f, fit);
+		if (userScale > 0f && userScale < 1f) s = Math.min(s * userScale, fit);
 		scale = s;
 		ox = (screenW - w * scale) / 2f;
 		oy = (screenH - h * scale) / 2f;

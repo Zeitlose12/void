@@ -1228,6 +1228,23 @@ public class VoidMenuScreen extends Screen {
 		y = section(g, l, r, y + 10, "Skyblocker displays", "Demon or Skyblocker look");
 		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
 		y = switchRow(g, mx, my, l, r, y, "Auction House and Bazaar in Demon look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
+		if (d.voidLayout) {
+			g.text(this.ui, Component.literal("Bazaar & AH window size"), l + 6, y + 4, Glass.TEXT, true);
+			String size = d.shopSize + " %";
+			int sw = Math.max(34, this.ui.width(size) + 10);
+			int sx = r - 6 - sw - 26;
+			canvas.button(g, this.ui, mx, my, sx, y + 1, 12, ROW - 2, "−", false, () -> {
+				d.shopSize = Math.max(60, d.shopSize - 5);
+				VoidSettings.save();
+			});
+			Glass.tile(g, sx + 13, y + 1, sx + 13 + sw, y + ROW - 1, 1f, false);
+			g.centeredText(this.ui, Component.literal(size), sx + 13 + sw / 2, y + 4, Glass.TEXT);
+			canvas.button(g, this.ui, mx, my, sx + 14 + sw, y + 1, 12, ROW - 2, "+", false, () -> {
+				d.shopSize = Math.min(100, d.shopSize + 5);
+				VoidSettings.save();
+			});
+			y += ROW + 3;
+		}
 		y += 3;
 		y = choiceRow(g, mx, my, l, r, y, "Status bars (health, mana …)", BAR_STYLES, d.barStyle, v -> d.barStyle = v);
 		y = choiceRow(g, mx, my, l, r, y, "Dungeon map", BAR_STYLES, d.mapStyle, v -> d.mapStyle = v);

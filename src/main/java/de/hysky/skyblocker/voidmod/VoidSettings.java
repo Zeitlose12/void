@@ -29,7 +29,11 @@ public final class VoidSettings {
 		/** How solid the glass is: 0 = very see-through, 1 = solid (0.36 = the old look). */
 		public float glassStrength = 0.36f;
 		/** Auction House and Bazaar: true = Void's own layout, false = Skyblocker's layout (in glass). */
-		public boolean voidLayout = true;
+		public boolean voidLayout = false;
+		/** Since Demon 104 the Bazaar / AH look starts off (switched off once for everyone, then it is your choice). */
+		public boolean shopLookReset104 = false;
+		/** Size of Demon's Bazaar / AH window in percent (100 = Minecraft's GUI size). */
+		public int shopSize = 85;
 		/** Title screen: your name, level, networth, skin and a Hypixel button. */
 		public boolean titleScreen = true;
 		/** Where the name colours come from: true = SBO's customizer (your selected preset), false = your own colours below. */
@@ -233,6 +237,11 @@ public final class VoidSettings {
 			LogUtils.getLogger().warn("[Demon] Could not read void_settings.json", e);
 		}
 		data = d == null ? new Data() : d;
+		if (!data.shopLookReset104) {
+			data.shopLookReset104 = true;
+			data.voidLayout = false;
+			if (existed) save();
+		}
 		return data;
 	}
 
