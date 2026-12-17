@@ -462,39 +462,41 @@ public class DemonNameScreen extends Screen {
 	/** "[545] [MVP+] Name" with Hypixel's colours: level from the tab list, rank from your name tag. */
 	private Component baseTag() {
 		VoidSettings.Data d = VoidSettings.get();
-		MutableComponent out = Component.empty();
 		Component shown = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getDisplayName() : null;
 		String name = playerName();
 		String plain = shown == null ? "" : shown.getString();
-		int end = plain.indexOf(name);
-		if (shown != null && end > 0) {
-			// your name tag up to the end of your name (what other mods put behind it, e.g. SBO's symbol, stays out)
-			int stop = end + name.length();
+		int at = plain.indexOf(name);
+		MutableComponent prefix = Component.empty();
+		MutableComponent nameText = Component.empty();
+		if (shown != null && at >= 0) {
+			// Hypixel's name tag up to the end of your name (what other mods put behind it, e.g. SBO's symbol, stays out)
+			int stop = at + name.length();
 			int[] n = {0};
-			shown.visit((style, s) -> {
-				if (n[0] >= stop) return Optional.of(Boolean.TRUE);
-				String part = s.substring(0, Math.min(s.length(), stop - n[0]));
-				out.append(Component.literal(part).withStyle(style));
-				n[0] += part.length();
-				return Optional.empty();
+			shown.visit((style, part) -> {
+				for (int i = 0; i < part.length() && n[0] < stop; i++, n[0]++) {
+					(n[0] < at ? prefix : nameText).append(Component.literal(part.substring(i, i + 1)).withStyle(style));
+				}
+				return n[0] >= stop ? Optional.of(Boolean.TRUE) : Optional.empty();
 			}, Style.EMPTY);
-			// Hypixel already shows the level in the name tag: don't add it a second time
-			if (java.util.regex.Pattern.compile("\\[\\d{1,3}\\]").matcher(plain.substring(0, end)).find()) return out;
-			MutableComponent withLevel = Component.empty();
-			if (d.lastLevel > 0) {
-				withLevel.append(Component.literal("[").withColor(d.lastBracketColor));
-				withLevel.append(Component.literal(String.valueOf(d.lastLevel)).withColor(VoidTitle.levelColor(d.lastLevel)));
-				withLevel.append(Component.literal("] ").withColor(d.lastBracketColor));
-			}
-			return withLevel.append(out);
+		} else {
+			nameText.append(Component.literal(name).withStyle(ChatFormatting.AQUA));
 		}
-		if (d.lastLevel > 0) {
+		String before = at > 0 ? plain.substring(0, at) : "";
+		MutableComponent out = Component.empty();
+		// level: from the name tag when Hypixel shows it there, otherwise the last one seen in the tab list - never twice
+		if (!java.util.regex.Pattern.compile("\\[\\d{1,3}\\]").matcher(before).find() && d.lastLevel > 0) {
 			out.append(Component.literal("[").withColor(d.lastBracketColor));
 			out.append(Component.literal(String.valueOf(d.lastLevel)).withColor(VoidTitle.levelColor(d.lastLevel)));
 			out.append(Component.literal("] ").withColor(d.lastBracketColor));
 		}
-		out.append(Component.literal(name).withStyle(ChatFormatting.GRAY));
-		return out;
+		out.append(prefix);
+		// rank: SkyBlock's name tag has none, so the one from your last own chat line ("[MVP+]")
+		Component rank = DemonNames.myRank();
+		if (rank != null && !java.util.regex.Pattern.compile("\\[[A-Z]{2,10}\\+{0,3}\\]").matcher(before).find()) {
+			if (!out.getString().isEmpty() && !out.getString().endsWith(" ")) out.append(Component.literal(" "));
+			out.append(rank).append(Component.literal(" "));
+		}
+		return out.append(nameText);
 	}
 
 	private Component baseChat() {

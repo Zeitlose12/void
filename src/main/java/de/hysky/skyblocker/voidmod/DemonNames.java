@@ -237,11 +237,58 @@ public final class DemonNames {
 	/** A chat line (called by DemonChatNameMixin after SBO); never throws, the line is never lost. */
 	public static Component chatLine(Component message) {
 		try {
+			rememberRank(message);
 			return chat(message);
 		} catch (RuntimeException e) {
 			LOGGER.warn("[Demon] Custom name in chat failed", e);
 			return message;
 		}
+	}
+
+	/**
+	 * Your own chat lines show your Hypixel rank ("[MVP+]") with its colours; Skyblock's name tag doesn't. Kept so the
+	 * Customize name menu can show your name like chat does. Only the rank in front of your own name before the ": ".
+	 */
+	private static void rememberRank(Component message) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		String name = mc.player.getGameProfile().name();
+		String text = message.getString();
+		int colon = text.indexOf(": ");
+		int at = text.indexOf(name);
+		if (at < 0) return;
+		Spots spots = find(text, name);
+		if (spots.rankFrom() < 0 || spots.nameFrom() < 0) return;
+		// your own chat line ("[545] [MVP+] You: ...") or a line that starts with you ("[MVP+] You slid into the lobby!")
+		boolean ownLine = colon > 0 && colon <= 80 && spots.nameTo() <= colon;
+		if (!ownLine && spots.rankFrom() != 0) return;
+		List<Integer> colors = new ArrayList<>();
+		int[] n = {0};
+		message.visit((style, part) -> {
+			for (int i = 0; i < part.length(); i++, n[0]++) {
+				if (n[0] >= spots.rankFrom() && n[0] < spots.rankTo()) colors.add(style.getColor() == null ? 0xFFFFFF : style.getColor().getValue());
+			}
+			return n[0] >= spots.rankTo() ? Optional.of(Boolean.TRUE) : Optional.empty();
+		}, Style.EMPTY);
+		String rank = text.substring(spots.rankFrom(), spots.rankTo()).trim();
+		while (colors.size() > rank.length()) colors.remove(colors.size() - 1);
+		VoidSettings.Data d = VoidSettings.get();
+		if (rank.equals(d.lastRank) && colors.equals(d.lastRankColors)) return;
+		d.lastRank = rank;
+		d.lastRankColors = colors;
+		VoidSettings.save();
+	}
+
+	/** Your rank as last seen in your own chat line, with its colours, or null when not seen yet. */
+	public static @Nullable Component myRank() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (d.lastRank == null || d.lastRank.isEmpty()) return null;
+		MutableComponent out = Component.empty();
+		for (int i = 0; i < d.lastRank.length(); i++) {
+			int c = d.lastRankColors != null && i < d.lastRankColors.size() ? d.lastRankColors.get(i) : 0x55FFFF;
+			out.append(Component.literal(d.lastRank.substring(i, i + 1)).withColor(c));
+		}
+		return out;
 	}
 
 	private static Component chat(Component message) {

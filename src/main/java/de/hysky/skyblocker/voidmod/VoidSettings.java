@@ -159,6 +159,9 @@ public final class VoidSettings {
 		public String lastAccountSeen = "";
 		/** Last values seen in SkyBlock, shown on the title screen. */
 		public int lastLevel = -1;
+		/** Your Hypixel rank as it last showed in front of your name in chat ("[MVP+]"), one colour per letter. */
+		public String lastRank = "";
+		public java.util.List<Integer> lastRankColors = new java.util.ArrayList<>();
 		public String lastNetworth = "";
 		public long lastSeen;
 	}
@@ -192,6 +195,8 @@ public final class VoidSettings {
 		d.lastEmblemColor = fresh.lastEmblemColor;
 		d.lastLevelColor = fresh.lastLevelColor;
 		d.lastBracketColor = fresh.lastBracketColor;
+		d.lastRank = fresh.lastRank;
+		d.lastRankColors = fresh.lastRankColors;
 		d.lastSeen = 0;
 		// your own Discord text ("Diana Leaderboard #299") is about you, not about him
 		if (!d.lastAccountSeen.isEmpty()) d.discordText = fresh.discordText;
