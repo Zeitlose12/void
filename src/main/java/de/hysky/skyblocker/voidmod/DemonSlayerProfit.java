@@ -60,6 +60,9 @@ import de.hysky.skyblocker.utils.Utils;
  */
 public final class DemonSlayerProfit {
 	private static final Pattern SACK_CHANGE = Pattern.compile("([+-])([\\d,]+) (.+) \\((.+)\\)");
+	private static final Pattern SUPERCRAFT = Pattern.compile("^You Supercrafted (.+?)(?: x[\\d,]+)?!$");
+	/** item name (lower case) -> until when it is not counted from the sacks */
+	private static final Map<String, Long> SUPERCRAFTED = new HashMap<>();
 	private static final Pattern AUTO_SLAYER_BANK = Pattern.compile("Took ([\\d.,]+[kKmM]?) coins from your bank for auto-slayer");
 	private static final Map<String, Set<String>> ALLOWED = new HashMap<>();
 	private static final Pattern SACK_TO_INVENTORY = Pattern.compile("^Moved [\\d,]+ .+ from your Sacks to your inventory");
@@ -505,10 +508,7 @@ public final class DemonSlayerProfit {
 		if (screen != lastScreen) sackScreen = screen != null && screen.getTitle().getString().contains("Sack");
 		if (sackScreen) sackMenuUntil = now + 10_000;
 		if (screen == null && lastScreen != null) {
-			// crafted items can come a moment after the craft / recipe menu closes: wait longer after those
-			String t = lastScreen.getTitle().getString().toLowerCase(java.util.Locale.ROOT);
-			boolean craft = t.contains("craft") || t.contains("recipe");
-			ignoreUntil = Math.max(ignoreUntil, now + (craft ? 3000 : 750));
+			ignoreUntil = Math.max(ignoreUntil, now + 750);
 			screenClosedAt = now;
 		}
 		lastScreen = screen;
@@ -574,6 +574,12 @@ public final class DemonSlayerProfit {
 	private static void onChat(Component message) {
 		String text = ChatFormatting.stripFormatting(message.getString());
 		if (text == null) return;
+		// "You Supercrafted Golden Tooth x2!" - like SkyHanni, that item is not counted from the sacks for 30 s
+		Matcher crafted = SUPERCRAFT.matcher(text.trim());
+		if (crafted.find()) {
+			SUPERCRAFTED.put(crafted.group(1).trim().toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis() + 30_000);
+			return;
+		}
 		if (SACK_TO_INVENTORY.matcher(text.trim()).find()) {
 			ignoreUntil = Math.max(ignoreUntil, System.currentTimeMillis() + 1500);
 			return;
@@ -604,14 +610,13 @@ public final class DemonSlayerProfit {
 				&& !message.getSiblings().isEmpty()) {
 			HoverEvent hover = message.getSiblings().getFirst().getStyle().getHoverEvent();
 			if (!(hover instanceof HoverEvent.ShowText show)) return;
-			String changes = ChatFormatting.stripFormatting(show.value().getString());
-			Matcher m = SACK_CHANGE.matcher(changes);
-			// something was also taken out of the sacks in the same message: a craft (Wolf Teeth -> Golden Tooth from the
-			// recipe book / supercraft) or a conversion, not a drop - none of it counts
-			while (m.find()) if (m.group(1).equals("-")) return;
-			m.reset();
+			Matcher m = SACK_CHANGE.matcher(ChatFormatting.stripFormatting(show.value().getString()));
+			long now = System.currentTimeMillis();
+			SUPERCRAFTED.values().removeIf(until -> until < now);
 			while (m.find()) {
 				if (!m.group(1).equals("+")) continue;
+				// like SkyHanni: an item you supercrafted in the last 30 s is not a drop
+				if (SUPERCRAFTED.containsKey(m.group(3).trim().toLowerCase(java.util.Locale.ROOT))) continue;
 				String id = NEURepoManager.getItemByName(m.group(3)).stream().filter(java.util.Objects::nonNull)
 						.map(io.github.moulberry.repo.data.NEUItem::getSkyblockItemId).findFirst().orElse(null);
 				if (id != null) add(id, (int) number(m.group(2)));
