@@ -246,15 +246,16 @@ public class DemonNameScreen extends Screen {
 				boolean h = DemonCanvas.over(mx, my, nx - 16, ny - 2, nx - 5, ny + 10);
 				g.text(ui, Component.literal("+"), nx - 13, ny + 1, h || part == 3 ? Glass.accent() : Glass.TEXT_DIM, false);
 				canvas.hit(nx - 16, ny - 2, nx - 5, ny + 10, () -> select(index));
-				if (part == 3) Glass.rimColor(g, nx - 17, ny - 4, nx - 4, ny + 12, 1f, Glass.accentRgb());
+				if (part == 3 && !badgeEditing) Glass.rimColor(g, nx - 17, ny - 4, nx - 4, ny + 12, 1f, Glass.accentRgb());
 				continue;
 			}
 			if (r[0] < 0) continue;
 			int a = nx + widthTo(tag, r[0]);
 			int b = nx + widthTo(tag, r[1]);
 			boolean h = DemonCanvas.over(mx, my, a - 1, ny - 3, b + 1, ny + 11);
-			if (h || part == k) Glass.rimColor(g, a - 2, ny - 4, b + 2, ny + 12, part == k ? 1f : 0.45f, Glass.accentRgb());
-			if (part == k) {
+			boolean chosen = part == k && !badgeEditing;
+			if (h || chosen) Glass.rimColor(g, a - 2, ny - 4, b + 2, ny + 12, chosen ? 1f : 0.45f, Glass.accentRgb());
+			if (chosen) {
 				int lw = ui.width("editing") + 8;
 				int lx = (a + b) / 2 - lw / 2;
 				Glass.round(g, lx, ny + 13, lx + lw, ny + 25, Glass.argb(0.75f, Glass.accentRgb()));
@@ -267,6 +268,7 @@ public class DemonNameScreen extends Screen {
 	private void startRename(int index) {
 		finishRename();
 		renaming = index;
+		textInput(true);
 		renameText = work.get(index).title;
 		renameSelectAll = true;
 	}
@@ -278,6 +280,7 @@ public class DemonNameScreen extends Screen {
 			if (!t.isEmpty()) work.get(renaming).title = t;
 		}
 		renaming = -1;
+		textInput(badgeEditing);
 	}
 
 	private void setSpeed(int x) {
@@ -310,6 +313,7 @@ public class DemonNameScreen extends Screen {
 			canvas.hit(bx - 4, y - 3, bx + w + 4, y + 11, () -> {
 				finishRename();
 				badgeEditing = true;
+				textInput(true);
 				String own = DemonNames.badgeTextOf(me);
 				badgeText = own == null ? "" : own;
 				say("Type your badge text (max 20), Enter to send, empty = normal", Glass.TEXT_DIM);
@@ -317,8 +321,17 @@ public class DemonNameScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Since 26.x (SDL) the game only sends typed letters while a text field has the focus: switched on while a look's
+	 * name or the badge text is being typed, off again afterwards.
+	 */
+	private void textInput(boolean on) {
+		if (this.minecraft != null) this.minecraft.onTextInputFocusChange(this, on);
+	}
+
 	private void sendBadgeText() {
 		badgeEditing = false;
+		textInput(false);
 		say("Sending badge text ...", Glass.TEXT_DIM);
 		DemonNames.uploadBadgeText(badgeText, error -> {
 			if (error == null) say(badgeText.isBlank() ? "Badge text back to normal" : "Badge text saved - Demon players see it soon", 0xFF97C459);
@@ -482,41 +495,52 @@ public class DemonNameScreen extends Screen {
 		int y0 = 304;
 		int y1 = 396;
 		// chat
-		Glass.floating(g, 6, y0, 268, y1, 1f);
+		Glass.floating(g, 6, y0, 300, y1, 1f);
 		g.text(ui, Component.literal("Chat"), 14, y0 + 7, Glass.TEXT_DIM, false);
 		Component line = DemonNames.restyle(baseChat(), playerName(), look(), DemonNameLook.Where.CHAT, 0, true);
-		g.fill(10, y0 + 22, 264, y0 + 36, 0x55000000);
-		g.text(this.font, cut(line, 250), 14, y0 + 25, 0xFFFFFFFF, true);
-		g.text(ui, Component.literal("Chat stays still - effects move in tab and over heads"), 14, y0 + 44, Glass.TEXT_DIM, false);
+		g.fill(10, y0 + 22, 296, y0 + 36, 0x55000000);
+		g.text(this.font, cut(line, 280), 14, y0 + 25, 0xFFFFFFFF, true);
+		int hy = y0 + 44;
+		for (String l : DemonCanvas.wrap(ui, "Chat stays still - effects move in the tab list and over heads", 280)) {
+			g.text(ui, Component.literal(l), 14, hy, Glass.TEXT_DIM, false);
+			hy += 10;
+		}
 		// tab
-		Glass.floating(g, 274, y0, 420, y1, 1f);
-		g.text(ui, Component.literal("Tab list"), 282, y0 + 7, Glass.TEXT_DIM, false);
+		Glass.floating(g, 306, y0, 454, y1, 1f);
+		g.text(ui, Component.literal("Tab list"), 314, y0 + 7, Glass.TEXT_DIM, false);
 		Component tab = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.TAB, now, true);
-		g.fill(278, y0 + 22, 416, y0 + 36, 0x55000000);
-		g.text(this.font, cut(tab, 134), 282, y0 + 25, 0xFFFFFFFF, true);
+		g.fill(310, y0 + 22, 450, y0 + 36, 0x55000000);
+		g.text(this.font, cut(tab, 136), 314, y0 + 25, 0xFFFFFFFF, true);
 		// show this part in + save
-		Glass.floating(g, 426, y0, 634, y1, 1f);
+		Glass.floating(g, 460, y0, 634, y1, 1f);
 		int p = part == 3 ? 2 : part;
 		DemonNameLook.Part pt = look().part(p);
-		g.text(ui, Component.literal(part == 3 ? "Show symbol + name in" : "Show this part in"), 434, y0 + 7, Glass.TEXT_DIM, false);
+		g.text(ui, Component.literal(part == 3 ? "Show symbol + name in" : "Show this part in"), 468, y0 + 7, Glass.TEXT_DIM, false);
 		String[] where = {"Head", "Tab", "Chat"};
 		boolean[] on = {pt.head, pt.tab, pt.chat};
-		int x = 434;
+		int x = 468;
 		for (int i = 0; i < 3; i++) {
 			final int index = i;
 			String label = (on[i] ? "✓ " : "") + where[i];
-			int w = this.font.width(label) + 14;
+			int w = this.font.width(label) + 10;
 			boolean h = DemonCanvas.over(mx, my, x, y0 + 20, x + w, y0 + 36);
 			Glass.round(g, x, y0 + 20, x + w, y0 + 36, on[i] ? Glass.argb(0.32f, Glass.accentRgb()) : Glass.argb(h ? 0.12f : 0.05f, 0xFFFFFF));
-			g.text(this.font, Component.literal(label), x + 7, y0 + 24, on[i] ? Glass.TEXT : Glass.TEXT_DIM, false);
+			g.text(this.font, Component.literal(label), x + 5, y0 + 24, on[i] ? Glass.TEXT : Glass.TEXT_DIM, false);
 			canvas.hit(x, y0 + 20, x + w, y0 + 36, () -> {
 				if (index == 0) pt.head = !pt.head;
 				if (index == 1) pt.tab = !pt.tab;
 				if (index == 2) pt.chat = !pt.chat;
 			});
-			x += w + 5;
+			x += w + 4;
 		}
-		g.text(ui, Component.literal(DemonCanvas.fit(ui, status, 196)), 434, y0 + 46, statusColor, false);
+		// the status in up to two lines (long messages are not cut off)
+		int sy = y0 + 42;
+		List<String> lines = DemonCanvas.wrap(ui, status, 158);
+		for (int i = 0; i < Math.min(2, lines.size()); i++) {
+			String l = i == 1 && lines.size() > 2 ? DemonCanvas.fit(ui, lines.get(1) + " " + lines.get(2), 158) : lines.get(i);
+			g.text(ui, Component.literal(l), 468, sy, statusColor, false);
+			sy += 10;
+		}
 		canvas.button(g, ui, mx, my, 520, y1 - 24, 50, 16, "Undo", false, () -> {
 			loadSaved();
 			picker = null;
@@ -639,6 +663,7 @@ public class DemonNameScreen extends Screen {
 		// a click anywhere keeps the name being typed (the badge text only goes out with Enter)
 		finishRename();
 		badgeEditing = false;
+		textInput(false);
 		return canvas.click(event.x(), event.y()) || super.mouseClicked(event, doubled);
 	}
 
@@ -685,6 +710,7 @@ public class DemonNameScreen extends Screen {
 				sendBadgeText();
 			} else if (k == GLFW_ESCAPE) {
 				badgeEditing = false;
+				textInput(false);
 				say("", Glass.TEXT_DIM);
 			} else if (k == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE && !badgeText.isEmpty()) {
 				badgeText = badgeText.substring(0, badgeText.length() - 1);
@@ -697,6 +723,7 @@ public class DemonNameScreen extends Screen {
 				finishRename();
 			} else if (k == GLFW_ESCAPE) {
 				renaming = -1;
+				textInput(false);
 			} else if (k == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) {
 				if (renameSelectAll) renameText = "";
 				else if (!renameText.isEmpty()) renameText = renameText.substring(0, renameText.length() - 1);
@@ -709,6 +736,12 @@ public class DemonNameScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(event);
+	}
+
+	@Override
+	public void removed() {
+		textInput(false);
+		super.removed();
 	}
 
 	@Override
