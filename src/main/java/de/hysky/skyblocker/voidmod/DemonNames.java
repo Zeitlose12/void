@@ -253,7 +253,8 @@ public final class DemonNames {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		String name = mc.player.getGameProfile().name();
-		String text = message.getString();
+		List<Style> styles = new ArrayList<>();
+		String text = flatten(message, styles);
 		int colon = text.indexOf(": ");
 		int at = text.indexOf(name);
 		if (at < 0) return;
@@ -263,13 +264,9 @@ public final class DemonNames {
 		boolean ownLine = colon > 0 && colon <= 80 && spots.nameTo() <= colon;
 		if (!ownLine && spots.rankFrom() != 0) return;
 		List<Integer> colors = new ArrayList<>();
-		int[] n = {0};
-		message.visit((style, part) -> {
-			for (int i = 0; i < part.length(); i++, n[0]++) {
-				if (n[0] >= spots.rankFrom() && n[0] < spots.rankTo()) colors.add(style.getColor() == null ? 0xFFFFFF : style.getColor().getValue());
-			}
-			return n[0] >= spots.rankTo() ? Optional.of(Boolean.TRUE) : Optional.empty();
-		}, Style.EMPTY);
+		for (int i = spots.rankFrom(); i < spots.rankTo() && i < styles.size(); i++) {
+			colors.add(styles.get(i).getColor() == null ? 0xFFFFFF : styles.get(i).getColor().getValue());
+		}
 		String rank = text.substring(spots.rankFrom(), spots.rankTo()).trim();
 		while (colors.size() > rank.length()) colors.remove(colors.size() - 1);
 		VoidSettings.Data d = VoidSettings.get();
@@ -293,7 +290,7 @@ public final class DemonNames {
 
 	private static Component chat(Component message) {
 		if (byName.isEmpty()) return message;
-		String text = message.getString();
+		String text = net.minecraft.ChatFormatting.stripFormatting(message.getString());
 		int colon = text.indexOf(": ");
 		if (colon < 0 || colon > 80) return message;
 		VoidSettings.Data d = VoidSettings.get();
@@ -321,21 +318,15 @@ public final class DemonNames {
 	/** {@code preview}: the Customize menu - always shows the Demon look, even over a name SBO paints in the game. */
 	public static Component restyle(Component original, String name, DemonNameLook.Look look, DemonNameLook.Where where, long now, boolean preview) {
 		List<Style> styles = new ArrayList<>();
-		StringBuilder text = new StringBuilder();
-		original.visit((style, part) -> {
-			for (int i = 0; i < part.length(); i++) styles.add(style);
-			text.append(part);
-			return Optional.empty();
-		}, Style.EMPTY);
-		String s = text.toString();
+		String s = flatten(original, styles);
 		Spots spots;
 		synchronized (SPOTS) {
 			spots = SPOTS.computeIfAbsent(name + "|" + s, _ -> find(s, name));
 		}
 		if (spots.nameFrom < 0) return original;
 		// another mod (SBO) already paints this name, level or rank: leave the whole line exactly as that mod made it
-		if (!preview && painted(styles, spots.nameFrom, spots.nameTo) || painted(styles, spots.levelFrom, spots.levelTo)
-				|| painted(styles, spots.rankFrom, spots.rankTo)) return original;
+		if (!preview && (painted(styles, spots.nameFrom, spots.nameTo, true) || painted(styles, spots.levelFrom, spots.levelTo, false)
+				|| painted(styles, spots.rankFrom, spots.rankTo, false))) return original;
 
 		DemonNameLook.Part[] parts = {look.level, look.rank, look.name};
 		int[][] ranges = {{spots.levelFrom, spots.levelTo}, {spots.rankFrom, spots.rankTo}, {spots.nameFrom, spots.nameTo}};
@@ -370,7 +361,11 @@ public final class DemonNames {
 	private static final java.util.Set<Integer> HYPIXEL_COLORS = java.util.Set.of(0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000,
 			0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF);
 
-	private static boolean painted(List<Style> styles, int from, int to) {
+	/**
+	 * Whether another mod painted these letters: a colour Hypixel never uses, or - for the name, which Hypixel shows in one
+	 * colour - several colours. Level and rank have several colours from Hypixel itself ("[" grey, "545" red; "[MVP" aqua, "+" red).
+	 */
+	private static boolean painted(List<Style> styles, int from, int to, boolean single) {
 		if (from < 0) return false;
 		Integer first = null;
 		for (int i = from; i < to && i < styles.size(); i++) {
@@ -378,9 +373,35 @@ public final class DemonNames {
 			if (c == null) continue;
 			if (!HYPIXEL_COLORS.contains(c)) return true;
 			if (first == null) first = c;
-			else if (!c.equals(first)) return true;
+			else if (single && !c.equals(first)) return true;
 		}
 		return false;
+	}
+
+	/**
+	 * The letters of a line, each with its own style in {@code styles}. Hypixel sends some lines with old "§" colour codes
+	 * inside the text; they become styles here, so the codes are never cut apart or shown as letters.
+	 */
+	static String flatten(Component line, List<Style> styles) {
+		StringBuilder text = new StringBuilder();
+		line.visit((style, part) -> {
+			Style now = style;
+			for (int i = 0; i < part.length(); i++) {
+				char ch = part.charAt(i);
+				if (ch == '\u00a7' && i + 1 < part.length()) {
+					net.minecraft.ChatFormatting f = net.minecraft.ChatFormatting.getByCode(Character.toLowerCase(part.charAt(i + 1)));
+					if (f != null) {
+						now = f == net.minecraft.ChatFormatting.RESET ? style : now.applyLegacyFormat(f);
+						i++;
+						continue;
+					}
+				}
+				styles.add(now);
+				text.append(ch);
+			}
+			return Optional.empty();
+		}, Style.EMPTY);
+		return text.toString();
 	}
 
 	// ---- SBO's tab look, read every frame so it moves as smoothly as above the head ----

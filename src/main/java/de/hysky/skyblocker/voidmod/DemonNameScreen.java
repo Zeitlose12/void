@@ -464,23 +464,20 @@ public class DemonNameScreen extends Screen {
 		VoidSettings.Data d = VoidSettings.get();
 		Component shown = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getDisplayName() : null;
 		String name = playerName();
-		String plain = shown == null ? "" : shown.getString();
-		int at = plain.indexOf(name);
+		String plain = "";
+		int at = -1;
 		MutableComponent prefix = Component.empty();
 		MutableComponent nameText = Component.empty();
-		if (shown != null && at >= 0) {
-			// Hypixel's name tag up to the end of your name (what other mods put behind it, e.g. SBO's symbol, stays out)
-			int stop = at + name.length();
-			int[] n = {0};
-			shown.visit((style, part) -> {
-				for (int i = 0; i < part.length() && n[0] < stop; i++, n[0]++) {
-					(n[0] < at ? prefix : nameText).append(Component.literal(part.substring(i, i + 1)).withStyle(style));
-				}
-				return n[0] >= stop ? Optional.of(Boolean.TRUE) : Optional.empty();
-			}, Style.EMPTY);
-		} else {
-			nameText.append(Component.literal(name).withStyle(ChatFormatting.AQUA));
+		if (shown != null) {
+			// Hypixel's name tag (its "§" codes turned into colours) up to the end of your name; what other mods put behind it stays out
+			List<Style> styles = new ArrayList<>();
+			plain = DemonNames.flatten(shown, styles);
+			at = plain.indexOf(name);
+			for (int i = 0; at >= 0 && i < at + name.length(); i++) {
+				(i < at ? prefix : nameText).append(Component.literal(plain.substring(i, i + 1)).withStyle(styles.get(i)));
+			}
 		}
+		if (at < 0) nameText.append(Component.literal(name).withStyle(ChatFormatting.AQUA));
 		String before = at > 0 ? plain.substring(0, at) : "";
 		MutableComponent out = Component.empty();
 		// level: from the name tag when Hypixel shows it there, otherwise the last one seen in the tab list - never twice
