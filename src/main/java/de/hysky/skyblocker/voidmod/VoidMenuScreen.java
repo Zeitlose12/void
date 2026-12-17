@@ -577,6 +577,75 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
+	/** Sack value (idea from Light) on the Helpers page: on/off, price, number format, bait sack, where it is placed. */
+	private int sackCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		VoidSettings.Data d = VoidSettings.get();
+		int gold = 0xFFD24A;
+		int h = 22 + 4 * 18 + 22;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, gold);
+		g.text(this.ui, Component.literal("Sack value").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, gold), true);
+		String total = DemonSacks.total() >= 0 ? DemonSacks.format(DemonSacks.total()) + " coins" : "open a sack once";
+		g.text(this.ui, Component.literal(total), r - 8 - this.ui.width(total), y + 7, Glass.TEXT_DIM, true);
+		String[][][] choices = {null, {{"Sell Offer", "Insta-Sell"}}, {{"Short  1,04B", "Full  1.040.322.118"}}, null};
+		String[] labels = {"Show sack value", "Price", "Numbers", "Count the Bait Sack"};
+		for (int i = 0; i < 4; i++) {
+			int ry = y + 22 + i * 18;
+			if (ry + 14 < top || ry > bottom) continue;
+			g.text(this.ui, Component.literal(labels[i]), x + 10, ry + 4, Glass.TEXT, true);
+			final int index = i;
+			if (choices[i] == null) {
+				boolean on = i == 0 ? d.sackValue : d.sackBait;
+				boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
+				if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
+				Glass.toggle(g, r - 30, ry + 3, on, 1f);
+				canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> {
+					if (index == 0) d.sackValue = !d.sackValue;
+					else d.sackBait = !d.sackBait;
+					VoidSettings.save();
+				});
+				continue;
+			}
+			String[] opts = choices[i][0];
+			boolean first = i == 1 ? d.sackOffer : d.sackShort;
+			int cx = r - 8;
+			for (int k = opts.length - 1; k >= 0; k--) {
+				int w = this.ui.width(opts[k]) + 12;
+				int ox = cx - w;
+				boolean sel = (k == 0) == first;
+				boolean hover = DemonCanvas.over(mx, my, ox, ry + 1, cx, ry + 15);
+				Glass.round(g, ox, ry + 1, cx - 2, ry + 15, sel ? Glass.argb(0.30f, Glass.accentRgb()) : Glass.argb(hover ? 0.12f : 0.05f, 0xFFFFFF));
+				g.text(this.ui, Component.literal(opts[k]), ox + 5, ry + 4, sel ? Glass.TEXT : Glass.TEXT_DIM, false);
+				final boolean pickFirst = k == 0;
+				canvas.hit(ox, Math.max(ry + 1, top), cx - 2, Math.min(ry + 15, bottom), () -> {
+					if (index == 1) d.sackOffer = pickFirst;
+					else d.sackShort = pickFirst;
+					VoidSettings.save();
+				});
+				cx = ox - 2;
+			}
+		}
+		int ly = y + 22 + 4 * 18;
+		if (ly + 12 > top && ly < bottom) {
+			String label = "Sack Value widget: ";
+			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
+			int lx = x + 10 + this.ui.width(label);
+			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
+				Location here = Utils.getLocation();
+				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+			});
+			String last = DemonSacks.lastRead();
+			if (last != null) {
+				String t = "sacks read " + last;
+				g.text(this.ui, Component.literal(t), r - 8 - this.ui.width(t), ly + 4, Glass.TEXT_DIM, true);
+			}
+		}
+		return y + h + 8;
+	}
+
 	/** The RNG Meter page: Slayer, Catacombs (which floors), Crystal Nucleus and Frozen Corpse. */
 	private int meterBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
 		VoidSettings.Data d = VoidSettings.get();
@@ -714,6 +783,9 @@ public class VoidMenuScreen extends Screen {
 			y = gummyCard(g, mx, my, x, r, y, top, bottom);
 			y = rngLink(g, mx, my, x, r, y, top, bottom);
 			y = slayerProfitCard(g, mx, my, x, r, y, top, bottom);
+		}
+		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Helpers")) {
+			y = sackCard(g, mx, my, x, r, y, top, bottom);
 		}
 		String lastCat = null;
 		Card tooltipCard = null;

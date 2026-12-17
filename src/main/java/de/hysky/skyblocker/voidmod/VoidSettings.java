@@ -50,6 +50,11 @@ public final class VoidSettings {
 		public boolean nameCustom = true;
 		/** The ready-made looks colour level and rank too (old saved copies only coloured the name). */
 		public boolean namePresetsFilled = false;
+		/** Sack value HUD (idea from Light): on/off, sell offer or insta-sell, 1,04B or the full number, bait sack counted. */
+		public boolean sackValue = true;
+		public boolean sackOffer = true;
+		public boolean sackShort = true;
+		public boolean sackBait = false;
 		/** The ready-made looks have level and rank in bold too. */
 		public boolean namePresetsBold = false;
 		/** Other Demon players see your Demon name even where SBO colours it too (off: they see your SBO name). */
