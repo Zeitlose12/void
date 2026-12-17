@@ -1367,7 +1367,16 @@ public class VoidMenuScreen extends Screen {
 		});
 
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "SBO goes first: a name SBO colours keeps SBO's look", r - l - 12)), l + 6, y + 1, Glass.TEXT_DIM, false);
-		return y + 18;
+		y += 18;
+		// your UUID (badges are given out by UUID on the Demon server)
+		if (this.minecraft != null && this.minecraft.player != null) {
+			String uuid = this.minecraft.player.getUUID().toString().replace("-", "");
+			g.text(this.ui, Component.literal("Your UUID: " + uuid), l + 6, y + 4, Glass.TEXT_DIM, false);
+			int cw = this.ui.width("Copy") + 14;
+			canvas.button(g, this.ui, mx, my, r - 6 - cw, y, cw, 16, "Copy", false, () -> this.minecraft.keyboardHandler.setClipboard(uuid));
+			y += 22;
+		}
+		return y;
 	}
 
 	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}, {"NAME", "Custom name"}};

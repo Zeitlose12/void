@@ -60,7 +60,7 @@ public final class DemonNames {
 	private static int ticks;
 	private static boolean sentThisStart;
 
-	private record Entry(DemonNameLook.@Nullable Look look, long at) {}
+	private record Entry(DemonNameLook.@Nullable Look look, @Nullable String badge, long at) {}
 
 	/** Where the parts are in a line of text, worked out once per line (the same line is drawn every frame). */
 	record Spots(int levelFrom, int levelTo, int rankFrom, int rankTo, int nameFrom, int nameTo) {}
@@ -153,6 +153,12 @@ public final class DemonNames {
 
 	// ---- looks of the players around you ----
 
+	/** The badge key of a player ("owner", "homie", "tester") as the Demon server gave it out, or null. */
+	public static @Nullable String badgeOf(UUID uuid) {
+		Entry e = LOOKS.get(uuid);
+		return e == null ? null : e.badge;
+	}
+
 	/** The look for this player (your own from the settings), or null. */
 	public static DemonNameLook.@Nullable Look lookFor(@Nullable UUID uuid) {
 		if (uuid == null) return null;
@@ -176,7 +182,8 @@ public final class DemonNames {
 			if (id == null || id.version() != 4) continue;
 			names.put(info.getProfile().name(), id);
 			Entry e = LOOKS.get(id);
-			if ((e == null || now - e.at > KEEP_MS) && !id.equals(mc.player.getUUID()) && ask.size() < 100) ask.add(id);
+			// your own uuid too: your look is local, but your badge comes from the server
+			if ((e == null || now - e.at > KEEP_MS) && ask.size() < 100) ask.add(id);
 		}
 		byName = names;
 		// once per start: send your look if it changed since the last time (or was never sent)
@@ -187,7 +194,8 @@ public final class DemonNames {
 			if (!json.equals(d.nameSent)) upload(_ -> { });
 		}
 		boolean wanted = d.namesOthersChat || d.namesOthersTab || d.namesOthersHead;
-		if (!wanted || ask.isEmpty() || busy || now - lastAsk < 5000) return;
+		if (!wanted) ask.removeIf(id -> !id.equals(mc.player.getUUID()));
+		if (ask.isEmpty() || busy || now - lastAsk < 5000) return;
 		lastAsk = now;
 		busy = true;
 		JsonObject body = new JsonObject();
@@ -198,16 +206,20 @@ public final class DemonNames {
 			Map<UUID, Entry> got = new HashMap<>();
 			try {
 				String answer = Http.sendPostRequest(BASE + "/names", body.toString(), "application/json");
-				JsonObject styles = JsonParser.parseString(answer).getAsJsonObject().getAsJsonObject("styles");
+				JsonObject json = JsonParser.parseString(answer).getAsJsonObject();
+				JsonObject styles = json.has("styles") && json.get("styles").isJsonObject() ? json.getAsJsonObject("styles") : null;
+				JsonObject badges = json.has("badges") && json.get("badges").isJsonObject() ? json.getAsJsonObject("badges") : null;
 				long at = System.currentTimeMillis();
 				for (UUID id : ask) {
 					String key = id.toString().replace("-", "");
-					got.put(id, new Entry(styles != null && styles.has(key) ? DemonNameLook.fromServer(styles.get(key)) : null, at));
+					String badge = badges != null && badges.has(key) && badges.get(key).isJsonPrimitive() ? badges.get(key).getAsString() : null;
+					got.put(id, new Entry(styles != null && styles.has(key) ? DemonNameLook.fromServer(styles.get(key)) : null,
+							DemonBadges.known(badge) ? badge : null, at));
 				}
 			} catch (Exception _) {
 				// no connection or the server has no names yet: ask again later
 				long at = System.currentTimeMillis() - KEEP_MS + 60_000;
-				for (UUID id : ask) got.put(id, new Entry(null, at));
+				for (UUID id : ask) got.put(id, new Entry(null, null, at));
 			} finally {
 				Minecraft.getInstance().execute(() -> {
 					LOOKS.putAll(got);
