@@ -1255,6 +1255,7 @@ public class VoidMenuScreen extends Screen {
 				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod.",
 				"Dyes: based on DyeAddons by Anlg (Apache-2.0), rebuilt and changed for Demon.",
 				"Reading Tracking from /stats: idea from SBO by SkyblockOverhaul (Apache-2.0).",
+				"Custom names: inspired by SBO's Customizer - SBO's looks always go first.",
 				"Source code and what Demon reads: github.com/Zeitlose12/void"};
 		int h = lines.length * 11 + 12;
 		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));

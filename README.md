@@ -109,6 +109,7 @@ and all [Skyblocker contributors](https://github.com/SkyblockerMod/Skyblocker/gr
 - Every Skyblocker feature, the item repo handling, the HUD system and the config are their work.
 - The original Skyblocker readme is kept in [`SKYBLOCKER_README.md`](SKYBLOCKER_README.md).
 - Thanks to [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) – Demon's RNG Meter idea was inspired by their mod (no code copied).
+- Thanks to [SBO](https://github.com/SkyblockOverhaul/SBO) by SkyblockOverhaul – Demon's custom names were inspired by SBO's Customizer (own code). A name SBO colours always keeps SBO's look.
 - The in-game credits are in `/demon` → **Settings** → **Credits**.
 
 ### Third-party notices
