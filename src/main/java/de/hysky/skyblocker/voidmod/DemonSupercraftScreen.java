@@ -39,6 +39,8 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final long NOT_A_RECIPE_MS = 700;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
 	private final long openedAt = System.currentTimeMillis();
+	/** When this window last saw Hypixel's Supercraft button (0: never). */
+	private long craftSeenAt;
 	private Font ui;
 	private @Nullable ItemStack hovered;
 	private boolean failed;
@@ -106,7 +108,10 @@ public class DemonSupercraftScreen extends AbstractContainerScreen<ChestMenu> {
 		int my = canvas.y(mouseY);
 		boolean loaded = loaded();
 		int craft = find(Items.GOLDEN_PICKAXE, "supercraft");
-		if (loaded && craft < 0 && System.currentTimeMillis() - openedAt > NOT_A_RECIPE_MS && this.minecraft != null) {
+		// Hypixel changes the Supercraft button for a moment while it crafts or asks for the amount: only a menu that never
+		// had a Supercraft button is not a recipe (shown normally then)
+		if (craft >= 0) craftSeenAt = System.currentTimeMillis();
+		if (loaded && craft < 0 && craftSeenAt == 0 && System.currentTimeMillis() - openedAt > NOT_A_RECIPE_MS && this.minecraft != null) {
 			failed = true;
 			this.minecraft.execute(this::classic);
 			return;
