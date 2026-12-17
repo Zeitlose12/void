@@ -1234,7 +1234,7 @@ public class VoidMenuScreen extends Screen {
 			int sw = Math.max(34, this.ui.width(size) + 10);
 			int sx = r - 6 - sw - 26;
 			canvas.button(g, this.ui, mx, my, sx, y + 1, 12, ROW - 2, "−", false, () -> {
-				d.shopSize = Math.max(60, d.shopSize - 5);
+				d.shopSize = Math.max(50, d.shopSize - 5);
 				VoidSettings.save();
 			});
 			Glass.tile(g, sx + 13, y + 1, sx + 13 + sw, y + ROW - 1, 1f, false);

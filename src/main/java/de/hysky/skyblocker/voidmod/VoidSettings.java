@@ -33,7 +33,7 @@ public final class VoidSettings {
 		/** Since Demon 104 the Bazaar / AH look starts off (switched off once for everyone, then it is your choice). */
 		public boolean shopLookReset104 = false;
 		/** Size of Demon's Bazaar / AH window in percent (100 = Minecraft's GUI size). */
-		public int shopSize = 85;
+		public int shopSize = 60;
 		/** Title screen: your name, level, networth, skin and a Hypixel button. */
 		public boolean titleScreen = true;
 		/** Where the name colours come from: true = SBO's customizer (your selected preset), false = your own colours below. */
