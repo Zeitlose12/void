@@ -663,7 +663,7 @@ public class DemonNameScreen extends Screen {
 	public boolean charTyped(CharacterEvent event) {
 		if (badgeEditing) {
 			String c = event.codepointAsString();
-			if (c.length() == 1 && (Character.isLetterOrDigit(c.charAt(0)) || " .'!&_+-".indexOf(c.charAt(0)) >= 0) && badgeText.length() < 20) badgeText += c;
+			if (c.length() == 1 && DemonBadges.allowed(c.charAt(0)) && badgeText.length() < 20) badgeText += c;
 			return true;
 		}
 		if (renaming < 0) return super.charTyped(event);

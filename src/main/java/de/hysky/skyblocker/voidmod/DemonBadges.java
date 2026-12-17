@@ -83,11 +83,13 @@ public final class DemonBadges {
 		if (text == null) return null;
 		String t = text.strip();
 		if (t.isEmpty() || t.length() > 20) return null;
-		for (int i = 0; i < t.length(); i++) {
-			char c = t.charAt(i);
-			if (!(Character.isLetterOrDigit(c) || " .'!&_+-".indexOf(c) >= 0)) return null;
-		}
+		for (int i = 0; i < t.length(); i++) if (!allowed(t.charAt(i))) return null;
 		return t;
+	}
+
+	/** A-Z, äöüß, 0-9 and . ' ! & _ + - and space (no look-alike letters from other alphabets). */
+	public static boolean allowed(char c) {
+		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || "äöüÄÖÜß .'!&_+-".indexOf(c) >= 0;
 	}
 
 	/** Holds the player of a render state, set when the state is filled for an entity. */
