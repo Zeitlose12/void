@@ -74,5 +74,13 @@
 - **Demon 102:** **Slayer profit** counts every shard again: Hypixel moves shards straight on to the Hunting Box, and Demon took that for "thrown away" and skipped the next drop of the same shard. Now every new item counts, like SkyHanni.
 - **Demon 103:** **Slayer profit** shows the count in front, short for big numbers, like SkyHanni: "3.6k × Wolf Tooth" instead of "Wolf Tooth ×3634". The counts stand in their own column in the accent colour, every name starts on the same line, the tracker is a bit wider, and there is a bit more room above the spawn costs.
   - **Drop sound** is louder and goes up to **500 %**: it plays as a menu sound now (Master volume) - above 100 % it is played several times at once. 10 % steps up to 100 %, then 50 % steps.
+- **Demon 104:** **Custom names** – give your name your own look: colours, gradient, effects (shimmer, wave …), bold, presets. Shown to other Demon users in chat, Tab list and above your head (each can be switched off). Own tab in `/demon` → Settings → **Custom name**, with a live preview and a save dialog when you leave with unsaved changes.
+  - **Badges** – a small extra line above the name for a few players (Owner, Homie, Tester); badge holders can type their own badge text (filtered: no bad words, no fake titles like Admin or Owner).
+  - **SBO**: SBO always keeps priority – a name SBO colours keeps SBO's look. New switch "Show my Demon name instead of my SBO name" if you want your Demon look shown.
+  - **Sack value HUD** – the value of all your sacks (Sell Offer or Insta-Sell, short or full numbers), "+X" slides in when items come in. Open each sack once (`/sacks`) so Demon knows what is in them. `/demon` → Helpers, movable in Edit HUD.
+  - **Bazaar & AH**: the Demon look is now off by default (switch on in `/demon` → Settings → Look), its window size can be set (50–100 %), and Skyblocker's quick nav buttons no longer cover it.
+  - **Quick Navigation**: the command of each button can be typed straight into the `/demon` menu.
+  - **Supercraft**: "Amount…" asks for the amount with Hypixel's own sign (one click = one click), `/recipe <item>` opens the Demon look, and the menu stays in the Demon look after crafting.
+  - **Slayer profit**: supercrafted items (e.g. Golden Tooth) are no longer counted as drops, exactly like SkyHanni; mob kill coins always stay in the last row, also while scrolling.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

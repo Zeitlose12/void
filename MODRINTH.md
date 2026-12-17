@@ -18,6 +18,8 @@ Demon keeps everything Skyblocker does and gives it a new home: one clean menu, 
 - 🔎 **Item search** (Ctrl + K) with prices, recipes and Quick Supercraft
 - 📦 **Storage overlay** with the value of every backpack
 - 🖥️ **Own title screen** with your stats and networth
+- ✏️ **Custom names** – your own name look for other Demon users, with badges
+- 💰 **Sack value HUD** – what all your sacks are worth
 
 Everything in one menu: **`/demon`**
 
@@ -28,7 +30,7 @@ Everything in one menu: **`/demon`**
 - **Start** – what Demon is, where things are, the keys that matter
 - **Skyblocker features** – all of Skyblocker's options, sorted like you know them
 - **Demon tools** – Edit HUD, RNG Meter, RNG Drops, Dyes
-- **Settings** – Look, Title screen, Keybinds, About
+- **Settings** – Look, Title screen, Keybinds, About, Custom name
 
 Pick **Floating Panels** (default) or **Glass Sidebar**, your accent colour and how strong the glass is.
 
@@ -108,7 +110,7 @@ Demon started as a fork of Skyblocker. The new look and all Demon features were 
 - **DyeAddons** by **Anlg** – dye data and formulas (Apache-2.0)
 - **SBO** – the idea of reading Tracking from /stats (Apache-2.0)
 - **SkyHanni** – the idea for the RNG Meter
-- **SBO** – custom names were inspired by SBO's Customizer; a name SBO colours always keeps SBO's look
+- **SBO** – custom names were inspired by SBO's Customizer; a name SBO colours keeps SBO's look unless its owner picks the Demon look
 - Full credits in game: `/demon` → **Settings → About**
 
 ## 📄 License

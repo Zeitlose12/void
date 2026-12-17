@@ -31,7 +31,7 @@ A fair question – SkyBlock mods are a common way to steal accounts ("RATs"). S
 |---|---|---|
 | **Skyblocker's services** (`hysky.de`, `api.azureaaron.net`), the item repo on GitHub, Modrinth | Everything Skyblocker does: item prices, item data, update check | Same as Skyblocker – unchanged |
 | **Demon Stats Worker** (`demon-stats.grundsteuer.workers.dev`) | Your stats for the title screen card, dyes and networth | Your UUID + a signature from Minecraft's own Mojang key (see below). Nothing else. |
-| **Demon Stats Worker** – custom names | Your own custom name look (save), the looks and badges of the players in your lobby (read) | Saving: your UUID + the Mojang signature + the look (colours, effect, style, a symbol from a fixed list - no text). Reading: the UUIDs of the players in your lobby. |
+| **Demon Stats Worker** – custom names | Your own custom name look (save), the looks and badges of the players in your lobby (read) | Saving: your UUID + the Mojang signature + the look (colours, effect, style, a symbol from a fixed list) and, only if you have a badge, your own badge text (filtered). Reading: the UUIDs of the players in your lobby. |
 | **GitHub** – update check (switch off: `/demon` → Settings → About) | Tells you when a newer Demon is out | Once per game start, a minute after you join SkyBlock: asks for the newest release of this repo. Nothing about you is sent. |
 | **Demon Stats Worker** – "X online" (switch off: `/demon` → Settings → About) | Shows how many players use Demon right now | Every 5 minutes while you play on Hypixel: your UUID + signature. The worker keeps only a one-way hash of it and the time, for one hour. |
 | **Discord app on your PC** (only if you switch on Discord status) | Shows "Playing Demon" on your Discord profile | Only what you pick in the settings (island, SkyBlock level, purse, your own text) – handed to your own Discord app, which shows it on your profile |
@@ -66,6 +66,8 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 - **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
 - **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, per-drop on/off
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
+- **Custom names** – your own name look (colours, gradient, effects, presets) in chat, Tab list and above your head for other Demon users; badges for a few players
+- **Sack value HUD** – the value of all your sacks, Sell Offer or Insta-Sell
 - **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour; Session / Total, saved per profile) and Re-heated Gummy warning and timer
 
 Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).
@@ -109,7 +111,7 @@ and all [Skyblocker contributors](https://github.com/SkyblockerMod/Skyblocker/gr
 - Every Skyblocker feature, the item repo handling, the HUD system and the config are their work.
 - The original Skyblocker readme is kept in [`SKYBLOCKER_README.md`](SKYBLOCKER_README.md).
 - Thanks to [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni) – Demon's RNG Meter idea was inspired by their mod (no code copied).
-- Thanks to [SBO](https://github.com/SkyblockOverhaul/SBO) by SkyblockOverhaul – Demon's custom names were inspired by SBO's Customizer (own code). A name SBO colours always keeps SBO's look.
+- Thanks to [SBO](https://github.com/SkyblockOverhaul/SBO) by SkyblockOverhaul – Demon's custom names were inspired by SBO's Customizer (own code). A name SBO colours keeps SBO's look, unless its owner switches on "Show my Demon name instead of my SBO name".
 - The in-game credits are in `/demon` → **Settings** → **Credits**.
 
 ### Third-party notices
