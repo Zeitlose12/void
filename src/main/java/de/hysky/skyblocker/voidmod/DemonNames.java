@@ -236,7 +236,40 @@ public final class DemonNames {
 		if (original == null || !(entity instanceof Player p)) return original;
 		if (!showOthers(p.getUUID(), VoidSettings.get().namesOthersHead)) return original;
 		DemonNameLook.Look look = lookFor(p.getUUID());
-		return look == null ? original : restyle(original, p.getGameProfile().name(), look, DemonNameLook.Where.HEAD, System.currentTimeMillis());
+		if (look == null) return original;
+		// over the head Demon runs before SBO colours the name tag, so it asks SBO first: SBO has a look here -> SBO's turn
+		if (!overSbo(look) && sboHeadWants(p.getUUID(), original)) return original;
+		return restyle(original, p.getGameProfile().name(), look, DemonNameLook.Where.HEAD, System.currentTimeMillis());
+	}
+
+	/** "Show my Demon name instead of my SBO name": from the look's owner (your own: your setting). */
+	private static boolean overSbo(DemonNameLook.Look look) {
+		return look.overSbo || look == mine() && VoidSettings.get().nameOverSbo;
+	}
+
+	private static java.lang.invoke.@Nullable MethodHandle sboHead;
+	private static boolean sboHeadChecked;
+
+	/** Whether SBO would colour this name tag (it changes it), so Demon leaves it to SBO. False without SBO. */
+	private static boolean sboHeadWants(UUID player, Component tag) {
+		if (!sboHeadChecked) {
+			sboHeadChecked = true;
+			try {
+				Class<?> c = Class.forName("net.sbo.mod.customizer.SboCustomizer");
+				Object instance = c.getField("INSTANCE").get(null);
+				sboHead = java.lang.invoke.MethodHandles.publicLookup()
+						.findVirtual(c, "colorNameTag", java.lang.invoke.MethodType.methodType(Component.class, UUID.class, Component.class))
+						.bindTo(instance);
+			} catch (ReflectiveOperationException | RuntimeException | LinkageError _) {
+				sboHead = null;
+			}
+		}
+		if (sboHead == null) return false;
+		try {
+			return (Component) sboHead.invoke(player, tag) != tag;
+		} catch (Throwable _) {
+			return false;
+		}
 	}
 
 	/** A player's line in the tab list (vanilla and Demon's tab). */
@@ -387,8 +420,7 @@ public final class DemonNames {
 		if (spots.nameFrom < 0) return original;
 		// another mod (SBO) already paints this name, level or rank: leave the whole line exactly as that mod made it
 		// the owner of the look decides: "Show my Demon name instead of my SBO name" (your own: the setting)
-		boolean overSbo = look.overSbo || look == mine() && VoidSettings.get().nameOverSbo;
-		if (!preview && !overSbo && (painted(styles, spots.nameFrom, spots.nameTo, true) || painted(styles, spots.levelFrom, spots.levelTo, false)
+		if (!preview && !overSbo(look) && (painted(styles, spots.nameFrom, spots.nameTo, true) || painted(styles, spots.levelFrom, spots.levelTo, false)
 				|| painted(styles, spots.rankFrom, spots.rankTo, false))) return original;
 
 		DemonNameLook.Part[] parts = {look.level, look.rank, look.name};
