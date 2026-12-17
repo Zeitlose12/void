@@ -60,7 +60,7 @@ public final class DemonNames {
 	private static int ticks;
 	private static boolean sentThisStart;
 
-	private record Entry(DemonNameLook.@Nullable Look look, @Nullable String badge, long at) {}
+	private record Entry(DemonNameLook.@Nullable Look look, @Nullable String badge, @Nullable String badgeText, @Nullable String badgeLook, long at) {}
 
 	/** Where the parts are in a line of text, worked out once per line (the same line is drawn every frame). */
 	record Spots(int levelFrom, int levelTo, int rankFrom, int rankTo, int nameFrom, int nameTo) {}
@@ -159,6 +159,61 @@ public final class DemonNames {
 
 	// ---- looks of the players around you ----
 
+	/** A player's own badge text (null: the badge's normal text). */
+	public static @Nullable String badgeTextOf(UUID uuid) {
+		Entry e = LOOKS.get(uuid);
+		return e == null ? null : e.badgeText;
+	}
+
+	/** The colours a badge is drawn in when Grundsteuer chose others (a badge key), or null for the badge's own. */
+	public static @Nullable String badgeLookOf(UUID uuid) {
+		Entry e = LOOKS.get(uuid);
+		return e == null ? null : e.badgeLook;
+	}
+
+	/**
+	 * Sends your own badge text (signed like your look). Empty: back to the badge's normal text. The server checks it
+	 * (only players with a badge, no bad words, no fake titles) and answers with an error you can show.
+	 */
+	public static void uploadBadgeText(String text, java.util.function.Consumer<@Nullable String> done) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) {
+			done.accept("Join a server first");
+			return;
+		}
+		UUID me = mc.player.getUUID();
+		String uuid = me.toString().replace("-", "");
+		String clean = text == null ? "" : text.strip();
+		CompletableFuture.runAsync(() -> {
+			String error = null;
+			try {
+				String auth = DemonAuth.body(uuid);
+				if (auth == null) {
+					error = "Your account has no Mojang key (offline?)";
+				} else {
+					JsonObject body = JsonParser.parseString(auth).getAsJsonObject();
+					if (clean.isEmpty()) body.add("text", com.google.gson.JsonNull.INSTANCE);
+					else body.addProperty("text", clean);
+					String answer = Http.sendPostRequest(BASE + "/badge?uuid=" + uuid, body.toString(), "application/json");
+					JsonObject o = JsonParser.parseString(answer).getAsJsonObject();
+					if (o.has("error")) error = o.get("error").getAsString();
+				}
+			} catch (Exception e) {
+				LOGGER.warn("[Demon] Could not send your badge text", e);
+				error = "No connection to the Demon server";
+			}
+			String err = error;
+			mc.execute(() -> {
+				if (err == null) {
+					// show it right away instead of waiting for the next lookup
+					Entry old = LOOKS.get(me);
+					if (old != null) LOOKS.put(me, new Entry(old.look, old.badge, clean.isEmpty() ? null : clean, old.badgeLook, old.at));
+				}
+				done.accept(err);
+			});
+		}, SkyblockerMod.VIRTUAL_THREAD_EXECUTOR);
+	}
+
 	/** The badge key of a player ("owner", "homie", "tester") as the Demon server gave it out, or null. */
 	public static @Nullable String badgeOf(UUID uuid) {
 		Entry e = LOOKS.get(uuid);
@@ -215,17 +270,25 @@ public final class DemonNames {
 				JsonObject json = JsonParser.parseString(answer).getAsJsonObject();
 				JsonObject styles = json.has("styles") && json.get("styles").isJsonObject() ? json.getAsJsonObject("styles") : null;
 				JsonObject badges = json.has("badges") && json.get("badges").isJsonObject() ? json.getAsJsonObject("badges") : null;
+				JsonObject extra = json.has("badgeLooks") && json.get("badgeLooks").isJsonObject() ? json.getAsJsonObject("badgeLooks") : null;
 				long at = System.currentTimeMillis();
 				for (UUID id : ask) {
 					String key = id.toString().replace("-", "");
 					String badge = badges != null && badges.has(key) && badges.get(key).isJsonPrimitive() ? badges.get(key).getAsString() : null;
+					String text = null;
+					String look = null;
+					if (extra != null && extra.has(key) && extra.get(key).isJsonObject()) {
+						JsonObject x = extra.getAsJsonObject(key);
+						if (x.has("text") && x.get("text").isJsonPrimitive()) text = DemonBadges.cleanText(x.get("text").getAsString());
+						if (x.has("look") && x.get("look").isJsonPrimitive()) look = x.get("look").getAsString();
+					}
 					got.put(id, new Entry(styles != null && styles.has(key) ? DemonNameLook.fromServer(styles.get(key)) : null,
-							DemonBadges.known(badge) ? badge : null, at));
+							DemonBadges.known(badge) ? badge : null, text, DemonBadges.known(look) ? look : null, at));
 				}
 			} catch (Exception _) {
 				// no connection or the server has no names yet: ask again later
 				long at = System.currentTimeMillis() - KEEP_MS + 60_000;
-				for (UUID id : ask) got.put(id, new Entry(null, null, at));
+				for (UUID id : ask) got.put(id, new Entry(null, null, null, null, at));
 			} finally {
 				Minecraft.getInstance().execute(() -> {
 					LOOKS.putAll(got);

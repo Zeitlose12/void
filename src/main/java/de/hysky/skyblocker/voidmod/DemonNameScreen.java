@@ -57,6 +57,9 @@ public class DemonNameScreen extends Screen {
 	private int renaming = -1;
 	private String renameText = "";
 	private boolean renameSelectAll;
+	/** Typing your own badge text. */
+	private boolean badgeEditing;
+	private String badgeText = "";
 
 	public DemonNameScreen(@Nullable Screen parent) {
 		super(Component.literal("Demon · Customize name"));
@@ -229,9 +232,10 @@ public class DemonNameScreen extends Screen {
 		DemonNames.Spots spots = DemonNames.find(text, playerName());
 		int width = this.font.width(tag);
 		int nx = (x0 + x1) / 2 - width / 2;
-		int ny = y0 + 34;
+		int ny = y0 + 46;
 		g.fill(nx - 3, ny - 2, nx + width + 3, ny + 10, 0x40000000);
 		g.text(this.font, tag, nx, ny, 0xFFFFFFFF, true);
+		badgeLine(g, mx, my, (x0 + x1) / 2, ny - 15, now);
 		int[][] ranges = {{spots.levelFrom(), spots.levelTo()}, {spots.rankFrom(), spots.rankTo()}, {spots.nameFrom(), spots.nameTo()},
 				{look().symbol.isEmpty() ? -1 : 0, look().symbol.isEmpty() ? -1 : look().symbol.length()}};
 		for (int k = 0; k < 4; k++) {
@@ -253,8 +257,8 @@ public class DemonNameScreen extends Screen {
 			if (part == k) {
 				int lw = ui.width("editing") + 8;
 				int lx = (a + b) / 2 - lw / 2;
-				Glass.round(g, lx, ny - 18, lx + lw, ny - 6, Glass.argb(0.75f, Glass.accentRgb()));
-				g.text(ui, Component.literal("editing"), lx + 4, ny - 16, Glass.TEXT, false);
+				Glass.round(g, lx, ny + 13, lx + lw, ny + 25, Glass.argb(0.75f, Glass.accentRgb()));
+				g.text(ui, Component.literal("editing"), lx + 4, ny + 15, Glass.TEXT, false);
 			}
 			canvas.hit(a - 1, ny - 3, b + 1, ny + 11, () -> select(index));
 		}
@@ -280,6 +284,46 @@ public class DemonNameScreen extends Screen {
 		if (part == 3 || speedX1 <= speedX0) return;
 		float t = Math.max(0f, Math.min(1f, (x - speedX0) / (float) (speedX1 - speedX0)));
 		look().part(part).speed = 1 + Math.round(t * 4);
+	}
+
+	/**
+	 * Your badge over the name tag (only if Grundsteuer gave you one): click it to type your own text, Enter sends it to
+	 * the Demon server (which checks it), empty + Enter = the badge's normal text again.
+	 */
+	private void badgeLine(GuiGraphicsExtractor g, int mx, int my, int cx, int y, long now) {
+		if (this.minecraft == null || this.minecraft.player == null) return;
+		java.util.UUID me = this.minecraft.player.getUUID();
+		if (DemonBadges.normalText(me) == null) return;
+		Component line = badgeEditing ? DemonBadges.preview(me, badgeText) : DemonBadges.line(me);
+		if (line == null) return;
+		int w = this.font.width(line);
+		int bx = cx - w / 2;
+		boolean hover = DemonCanvas.over(mx, my, bx - 3, y - 2, bx + w + 3, y + 10);
+		g.fill(bx - 3, y - 2, bx + w + 3, y + 10, 0x40000000);
+		g.text(this.font, line, bx, y, 0xFFFFFFFF, true);
+		if (badgeEditing) {
+			Glass.rimColor(g, bx - 4, y - 3, bx + w + 4, y + 11, 1f, Glass.accentRgb());
+			if ((now / 500) % 2 == 0) g.fill(bx + w + 1, y, bx + w + 2, y + 8, 0xFFFFFFFF);
+		} else {
+			if (hover) Glass.rimColor(g, bx - 4, y - 3, bx + w + 4, y + 11, 0.5f, Glass.accentRgb());
+			if (hover) g.text(ui, Component.literal("✎ your badge text"), bx + w + 8, y + 1, Glass.TEXT, true);
+			canvas.hit(bx - 4, y - 3, bx + w + 4, y + 11, () -> {
+				finishRename();
+				badgeEditing = true;
+				String own = DemonNames.badgeTextOf(me);
+				badgeText = own == null ? "" : own;
+				say("Type your badge text (max 20), Enter to send, empty = normal", Glass.TEXT_DIM);
+			});
+		}
+	}
+
+	private void sendBadgeText() {
+		badgeEditing = false;
+		say("Sending badge text ...", Glass.TEXT_DIM);
+		DemonNames.uploadBadgeText(badgeText, error -> {
+			if (error == null) say(badgeText.isBlank() ? "Badge text back to normal" : "Badge text saved - Demon players see it soon", 0xFF97C459);
+			else say(error, 0xFFF09595);
+		});
 	}
 
 	private void select(int k) {
@@ -592,8 +636,9 @@ public class DemonNameScreen extends Screen {
 		if (picker != null && picker.contains(mx, my) && picker.mouse(mx, my, true)) return true;
 		if (picker != null && !picker.contains(mx, my)) picker = null;
 		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
-		// a click anywhere keeps the name being typed
+		// a click anywhere keeps the name being typed (the badge text only goes out with Enter)
 		finishRename();
+		badgeEditing = false;
 		return canvas.click(event.x(), event.y()) || super.mouseClicked(event, doubled);
 	}
 
@@ -616,6 +661,11 @@ public class DemonNameScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (badgeEditing) {
+			String c = event.codepointAsString();
+			if (c.length() == 1 && (Character.isLetterOrDigit(c.charAt(0)) || " .'!&_+-".indexOf(c.charAt(0)) >= 0) && badgeText.length() < 20) badgeText += c;
+			return true;
+		}
 		if (renaming < 0) return super.charTyped(event);
 		String c = event.codepointAsString();
 		if (c.isEmpty() || Character.isISOControl(c.codePointAt(0)) || c.equals("\u00a7")) return true;
@@ -629,6 +679,18 @@ public class DemonNameScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (badgeEditing) {
+			int k = event.key();
+			if (k == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || k == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
+				sendBadgeText();
+			} else if (k == GLFW_ESCAPE) {
+				badgeEditing = false;
+				say("", Glass.TEXT_DIM);
+			} else if (k == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE && !badgeText.isEmpty()) {
+				badgeText = badgeText.substring(0, badgeText.length() - 1);
+			}
+			return true;
+		}
 		if (renaming >= 0) {
 			int k = event.key();
 			if (k == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || k == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {

@@ -40,12 +40,54 @@ public final class DemonBadges {
 		String key = DemonNames.badgeOf(player);
 		Badge b = key == null ? null : BADGES.get(key);
 		if (b == null) return null;
+		// Grundsteuer can give a badge other colours (another badge's), the player can give it their own text
+		String lookKey = DemonNames.badgeLookOf(player);
+		Badge look = lookKey != null && BADGES.containsKey(lookKey) ? BADGES.get(lookKey) : b;
+		String own = DemonNames.badgeTextOf(player);
+		return paint(own != null ? symbol(look) + own : b.text(), look);
+	}
+
+	/** The badge line as it would look with this text (for the Customize name menu). */
+	public static @Nullable Component preview(UUID player, @Nullable String text) {
+		String key = DemonNames.badgeOf(player);
+		Badge b = key == null ? null : BADGES.get(key);
+		if (b == null) return null;
+		String lookKey = DemonNames.badgeLookOf(player);
+		Badge look = lookKey != null && BADGES.containsKey(lookKey) ? BADGES.get(lookKey) : b;
+		return paint(text != null && !text.isBlank() ? symbol(look) + text.strip() : b.text(), look);
+	}
+
+	/** The badge's normal text ("◆ Demon Owner"), or null without a badge. */
+	public static @Nullable String normalText(UUID player) {
+		String key = DemonNames.badgeOf(player);
+		Badge b = key == null ? null : BADGES.get(key);
+		return b == null ? null : b.text();
+	}
+
+	private static String symbol(Badge b) {
+		int space = b.text().indexOf(' ');
+		return space > 0 ? b.text().substring(0, space + 1) : "";
+	}
+
+	private static Component paint(String text, Badge look) {
 		DemonNameLook.Part part = new DemonNameLook.Part();
-		part.colors = new java.util.ArrayList<>(b.colors());
-		part.effect = b.effect();
+		part.colors = new java.util.ArrayList<>(look.colors());
+		part.effect = look.effect();
 		part.speed = 2;
 		part.bold = true;
-		return DemonNameLook.paint(b.text(), part, System.currentTimeMillis(), Style.EMPTY);
+		return DemonNameLook.paint(text, part, System.currentTimeMillis(), Style.EMPTY);
+	}
+
+	/** A badge text as the mod accepts it: at most 20 letters, numbers and a few signs (the server checks words). */
+	public static @Nullable String cleanText(@Nullable String text) {
+		if (text == null) return null;
+		String t = text.strip();
+		if (t.isEmpty() || t.length() > 20) return null;
+		for (int i = 0; i < t.length(); i++) {
+			char c = t.charAt(i);
+			if (!(Character.isLetterOrDigit(c) || " .'!&_+-".indexOf(c) >= 0)) return null;
+		}
+		return t;
 	}
 
 	/** Holds the player of a render state, set when the state is filled for an entity. */
