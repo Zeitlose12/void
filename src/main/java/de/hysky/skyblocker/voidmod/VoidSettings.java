@@ -50,8 +50,8 @@ public final class VoidSettings {
 		public boolean nameCustom = true;
 		/** The ready-made looks colour level and rank too (old saved copies only coloured the name). */
 		public boolean namePresetsFilled = false;
-		/** "SBO" = a name SBO colours keeps SBO's look (default); "DEMON" = a Demon look goes over SBO's. */
-		public String namesFirst = "SBO";
+		/** Other Demon players see your Demon name even where SBO colours it too (off: they see your SBO name). */
+		public boolean nameOverSbo = false;
 		/** Show other Demon players' custom names in chat, the tab list and over their heads. */
 		public boolean namesOthersChat = true;
 		public boolean namesOthersTab = true;

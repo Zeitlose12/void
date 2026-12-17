@@ -386,8 +386,9 @@ public final class DemonNames {
 		}
 		if (spots.nameFrom < 0) return original;
 		// another mod (SBO) already paints this name, level or rank: leave the whole line exactly as that mod made it
-		boolean sboFirst = !"DEMON".equals(VoidSettings.get().namesFirst);
-		if (!preview && sboFirst && (painted(styles, spots.nameFrom, spots.nameTo, true) || painted(styles, spots.levelFrom, spots.levelTo, false)
+		// the owner of the look decides: "Show my Demon name instead of my SBO name" (your own: the setting)
+		boolean overSbo = look.overSbo || look == mine() && VoidSettings.get().nameOverSbo;
+		if (!preview && !overSbo && (painted(styles, spots.nameFrom, spots.nameTo, true) || painted(styles, spots.levelFrom, spots.levelTo, false)
 				|| painted(styles, spots.rankFrom, spots.rankTo, false))) return original;
 
 		DemonNameLook.Part[] parts = {look.level, look.rank, look.name};

@@ -75,6 +75,8 @@ public final class DemonNameLook {
 		public Part level = new Part();
 		public Part rank = new Part();
 		public Part name = new Part();
+		/** Set by the owner of the look: other Demon players see it even where SBO colours this name too. */
+		public boolean overSbo;
 
 		public Part part(int i) {
 			return i == 0 ? level : i == 1 ? rank : name;
@@ -180,6 +182,8 @@ public final class DemonNameLook {
 	public static JsonObject toServer(Look l) {
 		JsonObject o = GSON.toJsonTree(l).getAsJsonObject();
 		o.remove("title");
+		// "Show my Demon name instead of my SBO name" is one setting for all your looks
+		o.addProperty("overSbo", VoidSettings.get().nameOverSbo);
 		return o;
 	}
 
