@@ -105,7 +105,33 @@ public final class DemonNameLook {
 		l.name.colors = new ArrayList<>(colors);
 		l.name.bold = bold;
 		l.name.effect = effect;
+		fillLevelAndRank(l);
 		return l;
+	}
+
+	/** The ready-made looks colour level and rank like the name (bold only on the name, so the tag doesn't get wide). */
+	static void fillLevelAndRank(Look l) {
+		for (Part p : new Part[]{l.level, l.rank}) {
+			p.colors = new ArrayList<>(l.name.colors);
+			p.gradient = l.name.gradient;
+			p.effect = l.name.effect;
+			p.speed = l.name.speed;
+		}
+	}
+
+	/** Titles of the ready-made looks; old saved copies of them only coloured the name. */
+	static final java.util.Set<String> PRESET_TITLES = java.util.Set.of("Demon pink", "Sunset", "Ocean", "Toxic");
+
+	/** Once: the ready-made looks saved before level and rank were coloured too get them now (only if both are still empty). */
+	static boolean upgradePresets(List<Look> looks) {
+		boolean changed = false;
+		for (Look l : looks) {
+			if (l != null && PRESET_TITLES.contains(l.title) && !l.level.active() && !l.rank.active() && l.name.active()) {
+				fillLevelAndRank(l);
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	/** Checks and fixes a look (from a share code, the settings file or the server); null if it can't be used at all. */

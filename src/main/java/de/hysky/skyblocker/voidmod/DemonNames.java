@@ -88,6 +88,12 @@ public final class DemonNames {
 			VoidNameStyle.takeOverSbo(d);
 			d.nameLooks = DemonNameLook.defaults(d.nameColors, d.nameBold, d.nameWave);
 			d.nameLook = 0;
+			d.namePresetsFilled = true;
+			VoidSettings.save();
+		}
+		if (!d.namePresetsFilled) {
+			d.namePresetsFilled = true;
+			DemonNameLook.upgradePresets(d.nameLooks);
 			VoidSettings.save();
 		}
 		return d.nameLooks;

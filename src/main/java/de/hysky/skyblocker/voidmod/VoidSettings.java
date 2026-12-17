@@ -48,6 +48,8 @@ public final class VoidSettings {
 		public int nameLook = 0;
 		/** Use your custom name (chat, tab, over your head - for you and for other Demon players). */
 		public boolean nameCustom = true;
+		/** The ready-made looks colour level and rank too (old saved copies only coloured the name). */
+		public boolean namePresetsFilled = false;
 		/** Show other Demon players' custom names in chat, the tab list and over their heads. */
 		public boolean namesOthersChat = true;
 		public boolean namesOthersTab = true;

@@ -48,6 +48,10 @@ public class DemonNameScreen extends Screen {
 	private int[] stage = new int[4];
 	private int mouseX;
 	private int mouseY;
+	/** Speed slider: its track in canvas pixels, and whether it is being dragged. */
+	private int speedX0;
+	private int speedX1;
+	private boolean draggingSpeed;
 
 	public DemonNameScreen(@Nullable Screen parent) {
 		super(Component.literal("Demon · Customize name"));
@@ -232,6 +236,12 @@ public class DemonNameScreen extends Screen {
 		}
 	}
 
+	private void setSpeed(int x) {
+		if (part == 3 || speedX1 <= speedX0) return;
+		float t = Math.max(0f, Math.min(1f, (x - speedX0) / (float) (speedX1 - speedX0)));
+		look().part(part).speed = 1 + Math.round(t * 4);
+	}
+
 	private void select(int k) {
 		part = k;
 		picker = null;
@@ -307,16 +317,23 @@ public class DemonNameScreen extends Screen {
 		y += 46;
 		g.text(ui, Component.literal("Speed"), x0 + 8, y + 2, Glass.TEXT_DIM, false);
 		int sx0 = x0 + 50;
-		int sx1 = x1 - 10;
+		int sx1 = x1 - 16;
 		g.fill(sx0, y + 5, sx1, y + 7, Glass.argb(0.18f, 0xFFFFFF));
 		int knob = sx0 + (sx1 - sx0) * (p.speed - 1) / 4;
 		g.fill(sx0, y + 5, knob, y + 7, Glass.accent());
 		Glass.round(g, knob - 4, y + 2, knob + 4, y + 10, 0xFFF0F0F5);
 		for (int s = 1; s <= 5; s++) {
-			final int speed = s;
 			int px = sx0 + (sx1 - sx0) * (s - 1) / 4;
-			canvas.hit(px - 8, y, px + 8, y + 12, () -> p.speed = speed);
+			g.fill(px, y + 9, px + 1, y + 12, Glass.argb(0.35f, 0xFFFFFF));
 		}
+		g.text(ui, Component.literal(String.valueOf(p.speed)), sx1 + 3, y + 2, Glass.TEXT_DIM, false);
+		speedX0 = sx0;
+		speedX1 = sx1;
+		// the whole track can be clicked and dragged, both ways
+		canvas.hit(sx0 - 6, y - 2, sx1 + 6, y + 14, () -> {
+			draggingSpeed = true;
+			setSpeed(canvas.x(this.mouseX));
+		});
 		y += 18;
 		g.text(ui, Component.literal("Style"), x0 + 8, y + 4, Glass.TEXT_DIM, false);
 		String[] st = {"B", "I", "U", "S"};
@@ -385,14 +402,14 @@ public class DemonNameScreen extends Screen {
 		g.text(ui, Component.literal("Chat"), 14, y0 + 7, Glass.TEXT_DIM, false);
 		Component line = DemonNames.restyle(baseChat(), playerName(), look(), DemonNameLook.Where.CHAT, 0, true);
 		g.fill(10, y0 + 22, 264, y0 + 36, 0x55000000);
-		g.text(this.font, DemonCanvas.fitComponent(this.font, line, 250), 14, y0 + 25, 0xFFFFFFFF, true);
+		g.text(this.font, cut(line, 250), 14, y0 + 25, 0xFFFFFFFF, true);
 		g.text(ui, Component.literal("Chat stays still - effects move in tab and over heads"), 14, y0 + 44, Glass.TEXT_DIM, false);
 		// tab
 		Glass.floating(g, 274, y0, 420, y1, 1f);
 		g.text(ui, Component.literal("Tab list"), 282, y0 + 7, Glass.TEXT_DIM, false);
 		Component tab = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.TAB, now, true);
 		g.fill(278, y0 + 22, 416, y0 + 36, 0x55000000);
-		g.text(this.font, DemonCanvas.fitComponent(this.font, tab, 134), 282, y0 + 25, 0xFFFFFFFF, true);
+		g.text(this.font, cut(tab, 134), 282, y0 + 25, 0xFFFFFFFF, true);
 		// show this part in + save
 		Glass.floating(g, 426, y0, 634, y1, 1f);
 		int p = part == 3 ? 2 : part;
@@ -422,6 +439,23 @@ public class DemonNameScreen extends Screen {
 			say("Back to your saved look", Glass.TEXT_DIM);
 		});
 		canvas.button(g, ui, mx, my, 576, y1 - 24, 50, 16, saving ? "..." : "Save", true, this::save);
+	}
+
+	/** A line cut to a width with "..." - every letter keeps its own colour (the preview stays coloured when it is long). */
+	private Component cut(Component line, int width) {
+		if (this.font.width(line) <= width) return line;
+		List<Style> styles = new ArrayList<>();
+		String s = DemonNames.flatten(line, styles);
+		int room = width - this.font.width("...");
+		MutableComponent out = Component.empty();
+		int w = 0;
+		for (int i = 0; i < s.length(); i++) {
+			Component ch = Component.literal(s.substring(i, i + 1)).withStyle(styles.get(i));
+			w += this.font.width(ch);
+			if (w > room) break;
+			out.append(ch);
+		}
+		return out.append(Component.literal("...").withStyle(ChatFormatting.GRAY));
 	}
 
 	private void save() {
@@ -523,12 +557,17 @@ public class DemonNameScreen extends Screen {
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (picker != null && picker.mouse(canvas.x(event.x()), canvas.y(event.y()), false)) return true;
+		if (draggingSpeed) {
+			setSpeed(canvas.x(event.x()));
+			return true;
+		}
 		return super.mouseDragged(event, dx, dy);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		if (picker != null) picker.release();
+		draggingSpeed = false;
 		return super.mouseReleased(event);
 	}
 
