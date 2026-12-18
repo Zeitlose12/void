@@ -86,7 +86,8 @@ public class RareDropSpecialEffects {
 		if (CORPSE_SKIP_PATTERN.matcher(line).matches()) return true; // "+2,500 HOTM Experience" and the like
 		Matcher reward = CORPSE_REWARD_PATTERN.matcher(line);
 		if (!reward.matches()) return false;
-		String name = reward.group(1).strip();
+		// gemstones come with their symbol in front ("☠ Fine Onyx Gemstone x2", like SkyHanni's corpse tracker shows)
+		String name = reward.group(1).replaceFirst("^[^\\p{L}\\p{N}]+", "").strip();
 		if (!name.isEmpty()) triggerDropEffect(name);
 		return true;
 	}
