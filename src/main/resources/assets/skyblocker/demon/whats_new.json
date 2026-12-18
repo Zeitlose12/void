@@ -1,7 +1,6 @@
 {
- "version": "105",
+ "version": "106",
  "lines": [
-  "Inferno minion calculator: /demon -> Helpers -> Open - profit, fuel costs and your Chili Pepper goal.",
-  "RNG drop cards for Frozen Corpse loot, Iconographic tooltips in Bazaar & AH, custom names in the normal tab list."
+  "Drop cards now play one after the other when several drops come at once (e.g. two items from one corpse)."
  ]
 }

@@ -87,5 +87,6 @@
   - **Iconographic**: its item tooltips now also work in the Demon look of the Bazaar and AH.
   - **Custom names** in Minecraft's normal tab list also when another mod changes the line. Note: SkyblockAddons' Compact Tab List can't show custom colours (the name turns white) - switch it off or use another tab list.
   - Newest fixes from Skyblocker.
+- **Demon 106:** **Drop cards one after the other** – when several drops on your list come at once (e.g. Shattered Locket and Skeleton Key out of one corpse), each card plays to the end and the next one follows (up to 5 waiting), instead of the last one replacing the others.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

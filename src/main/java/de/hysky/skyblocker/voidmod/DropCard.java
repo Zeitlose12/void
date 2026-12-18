@@ -33,7 +33,8 @@ import de.hysky.skyblocker.utils.scheduler.Scheduler;
 
 /**
  * Void's drop card: the real item on a card that pops in under a big title, with a shine and a few
- * sparkles, then fades out. One card at a time; a new drop replaces the old one.
+ * sparkles, then fades out. One card at a time; drops that come while a card shows wait in line (up to 5) and
+ * follow one after the other - e.g. Shattered Locket and Skeleton Key out of the same corpse.
  * Drawn on the HUD only while a card is showing, so it costs nothing the rest of the time.
  */
 public final class DropCard {
@@ -42,6 +43,12 @@ public final class DropCard {
 	private static @Nullable Card current;
 
 	private record Card(ItemStack stack, DropDesign design, String price, String tier, int tierColor, int dyeColor, long start) {}
+
+	/** A drop waiting for its card. */
+	private record Waiting(ItemStack stack, DropDesign design, @Nullable String tier) {}
+
+	private static final int MAX_WAITING = 5;
+	private static final java.util.ArrayDeque<Waiting> WAITING = new java.util.ArrayDeque<>();
 
 	private DropCard() {}
 
@@ -56,6 +63,20 @@ public final class DropCard {
 	/** Show a card for this item. {@code tier} replaces the rarity line (e.g. "◆ DIAMOND" for trophy fish). */
 	public static void show(ItemStack stack, DropDesign design, @Nullable String tier) {
 		if (stack.isEmpty()) return;
+		Card c = current;
+		if (c != null && System.currentTimeMillis() - c.start <= life()) {
+			// a card is showing: this one comes right after it
+			if (WAITING.size() < MAX_WAITING) WAITING.add(new Waiting(stack.copy(), design, tier));
+			return;
+		}
+		start(stack, design, tier);
+	}
+
+	private static long life() {
+		return (long) (VoidDrops.get().seconds * 1000);
+	}
+
+	private static void start(ItemStack stack, DropDesign design, @Nullable String tier) {
 		String price = "";
 		try {
 			OptionalDouble p = ItemUtils.getItemPrice(stack.getSkyblockApiId());
@@ -122,9 +143,11 @@ public final class DropCard {
 		if (c == null) return;
 		long now = System.currentTimeMillis();
 		long t = now - c.start;
-		long life = (long) (VoidDrops.get().seconds * 1000);
+		long life = life();
 		if (t > life) {
 			current = null;
+			Waiting next = WAITING.poll();
+			if (next != null) start(next.stack(), next.design(), next.tier());
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
