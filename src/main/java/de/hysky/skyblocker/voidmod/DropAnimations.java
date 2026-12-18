@@ -13,7 +13,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -437,7 +436,7 @@ final class DropAnimations {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.level != null) {
 				try {
-					ArmorStand stand = new ArmorStand(EntityType.ARMOR_STAND, mc.level);
+					ArmorStand stand = new ArmorStand(mc.level, 0, 0, 0);
 					stand.setShowArms(true);
 					stand.setNoBasePlate(true);
 					stand.setItemSlot(EquipmentSlot.HEAD, helmet.copy());

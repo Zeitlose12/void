@@ -44,7 +44,7 @@ public final class DropCard {
 	private static @Nullable Card current;
 
 	private record Card(ItemStack stack, DropDesign design, String price, String tier, int tierColor, int dyeColor, long start,
-			@Nullable DropAnimations.Group group) {}
+			DropAnimations.@Nullable Group group) {}
 
 	/** A drop waiting for its card (group: several drops at once for the Ore / Corpse looks). */
 	private record Waiting(ItemStack stack, DropDesign design, @Nullable String tier, @Nullable List<ItemStack> group, @Nullable String corpse) {}
