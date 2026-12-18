@@ -58,7 +58,7 @@ public class Relics {
 	public static void init() {
 		ClientLifecycleEvents.CLIENT_STARTED.register(Relics::loadRelics);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(Relics::saveFoundRelics);
-		ClientCommandRegistrationCallback.EVENT.register(Relics::registerCommands);
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("relics")) ClientCommandRegistrationCallback.EVENT.register(Relics::registerCommands);
 		LevelRenderExtractionCallback.EVENT.register(Relics::extractRendering);
 		ClientReceiveMessageEvents.ALLOW_GAME.register(Relics::onChatMessage);
 	}

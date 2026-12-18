@@ -14,6 +14,16 @@ public final class DemonBars {
 		return "DEMON".equals(VoidSettings.get().barStyle);
 	}
 
+	/** Dungeon map in Demon's look (switch in /demon → Settings). */
+	public static boolean map() {
+		return VoidHudStyle.ENABLED && "DEMON".equals(VoidSettings.get().mapStyle);
+	}
+
+	/** Party finder in Demon's look (switch in /demon → Settings). */
+	public static boolean partyFinder() {
+		return VoidHudStyle.ENABLED && "DEMON".equals(VoidSettings.get().partyFinderStyle);
+	}
+
 	/** The empty track (7 px high, like Skyblocker's). */
 	public static void track(GuiGraphicsExtractor g, int x, int y, int w, boolean ghost) {
 		if (w <= 2) return;

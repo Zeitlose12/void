@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
 /**
  * A more bare-bones version of Vanilla's Popup Screen. Meant to be extended.
  */
-public class AbstractPopupScreen extends Screen {
+public class AbstractPopupScreen extends Screen implements de.hysky.skyblocker.voidmod.DemonSkin {
 	private static final Identifier BACKGROUND_TEXTURE = Identifier.withDefaultNamespace("popup/background");
 	public final Screen backgroundScreen;
 
@@ -41,6 +41,11 @@ public class AbstractPopupScreen extends Screen {
 	 * These are the inner positions and size of the popup, not outer
 	 */
 	public static void extractPopupBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+		if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) {
+			// Demon: a floating glass panel instead of Minecraft's popup sprite
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, x - 8, y - 8, x + width + 8, y + height + 8, 1f);
+			return;
+		}
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_TEXTURE, x - 18, y - 18, width + 36, height + 36);
 	}
 

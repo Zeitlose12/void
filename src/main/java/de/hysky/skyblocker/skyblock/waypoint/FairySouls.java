@@ -75,7 +75,7 @@ public class FairySouls {
 	public static void init() {
 		loadFairySouls();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(FairySouls::saveFoundFairySouls);
-		ClientCommandRegistrationCallback.EVENT.register(FairySouls::registerCommands);
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("fairySouls")) ClientCommandRegistrationCallback.EVENT.register(FairySouls::registerCommands);
 		LevelRenderExtractionCallback.EVENT.register(FairySouls::extractRendering);
 		ClientReceiveMessageEvents.ALLOW_GAME.register(FairySouls::onChatMessage);
 	}

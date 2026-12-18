@@ -34,8 +34,8 @@ public class VoidDropsScreen extends Screen {
 	private int pageX;
 	private int pageY;
 	private static final int ROW = 24;
-	private static final int GLFW_ESCAPE = 256;
-	private static final int GLFW_BACKSPACE = 259;
+	private static final int GLFW_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
 	/** Every item once, with the name you search for (for books: the enchantment). Built on first use. */
 	private static @Nullable List<Entry> index;
 	private final @Nullable Screen parent;
@@ -73,7 +73,14 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	@Override
+	public void removed() {
+		de.hysky.skyblocker.voidmod.DemonTextInput.stop(this);
+		super.removed();
+	}
+
+	@Override
 	protected void init() {
+		de.hysky.skyblocker.voidmod.DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 	}
 
@@ -142,13 +149,18 @@ public class VoidDropsScreen extends Screen {
 		if (frameItems != null) return frameItems;
 		List<DemonFrame.Item> items = new ArrayList<>();
 		List<String> names = VoidMenuScreen.categoryNames(this.parent);
+		items.add(new DemonFrame.Item("start", "Start", VoidMenuScreen.START_ICON, false, () -> openMenu("start")));
+		items.add(DemonFrame.header("Skyblocker features", false));
 		for (int i = 0; i < names.size(); i++) {
 			String key = "c" + i;
 			items.add(new DemonFrame.Item(key, names.get(i), DemonIcons.forName(names.get(i)), false, () -> openMenu(key)));
 		}
+		items.add(DemonFrame.header("Demon tools", true));
 		items.add(new DemonFrame.Item("hud", "Edit HUD", new ItemStack(net.minecraft.world.item.Items.ITEM_FRAME), true, () -> openMenu("hud")));
 		items.add(new DemonFrame.Item("meter", "RNG Meter", VoidMenuScreen.METER_ICON, true, () -> openMenu("meter")));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK), true, () -> { }));
+		items.add(new DemonFrame.Item("dyes", "Dyes", VoidMenuScreen.DYES_ICON, true, () -> this.minecraft.gui.setScreen(new DemonDyesScreen(this.parent).still())));
+		items.add(DemonFrame.header("Settings", true));
 		items.add(new DemonFrame.Item("discord", "Discord", new ItemStack(net.minecraft.world.item.Items.NAME_TAG), true, () -> openMenu("discord")));
 		items.add(new DemonFrame.Item("settings", "Settings", new ItemStack(net.minecraft.world.item.Items.COMPARATOR), true, () -> openMenu("settings")));
 		frameItems = items;
@@ -219,13 +231,14 @@ public class VoidDropsScreen extends Screen {
 		int vx = x + 14 + this.ui.width("Vol");
 		g.text(this.ui, Component.literal("Vol"), x + 10, y + 4, Glass.TEXT_DIM, true);
 		canvas.button(g, this.ui, mx, my, vx, y, 16, 16, "−", false, () -> {
-			d.volume = Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
+			// 10 % steps up to 100 %, then 50 % steps up to 500 %
+			d.volume = d.volume > 1.01f ? Math.max(1f, Math.round((d.volume - 0.5f) * 10) / 10f) : Math.max(0f, Math.round((d.volume - 0.1f) * 10) / 10f);
 			VoidDrops.save();
 		});
 		Glass.tile(g, vx + 18, y, vx + 58, y + 16, 1f, false);
 		g.centeredText(this.ui, Component.literal(d.volume < 0.01f ? "off" : vol), vx + 38, y + 4, Glass.TEXT);
 		canvas.button(g, this.ui, mx, my, vx + 60, y, 16, 16, "+", false, () -> {
-			d.volume = Math.min(1f, Math.round((d.volume + 0.1f) * 10) / 10f);
+			d.volume = d.volume >= 0.99f ? Math.min(5f, Math.round((d.volume + 0.5f) * 10) / 10f) : Math.min(1f, Math.round((d.volume + 0.1f) * 10) / 10f);
 			VoidDrops.save();
 		});
 
@@ -855,7 +868,7 @@ public class VoidDropsScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
-		if (event.button() == 1 && !nameBox) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && !nameBox) {
 			// right-click on one of your own tabs: rename / delete
 			int x = canvas.x(event.x()) - pageX;
 			int y = canvas.y(event.y()) - pageY;
@@ -871,7 +884,7 @@ public class VoidDropsScreen extends Screen {
 			}
 			return false;
 		}
-		if (event.button() != 0) return false;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		searchFocused = false;
 		boolean hit = canvas.click(event.x(), event.y());
 		VoidDrops.save();
@@ -908,7 +921,7 @@ public class VoidDropsScreen extends Screen {
 		if (nameBox) {
 			if (event.key() == GLFW_ESCAPE) nameBox = false;
 			else if (event.key() == GLFW_BACKSPACE && !nameText.isEmpty()) nameText = nameText.substring(0, nameText.length() - 1);
-			else if (event.key() == 257 || event.key() == 335) confirmName(VoidDrops.get());
+			else if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) confirmName(VoidDrops.get());
 			return true;
 		}
 		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null)) {

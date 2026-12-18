@@ -73,7 +73,7 @@ public final class VoidDrops {
 		/** Dyes and trophy fish / frogs you switched off (item ids). */
 		public Set<String> offDyes = new LinkedHashSet<>();
 		public Set<String> offTrophy = new LinkedHashSet<>();
-		/** Sound volume of a drop card, 0 (off) to 1. */
+		/** Sound volume of a drop card, 0 (off) to 5 (500 %). */
 		public float volume = 1f;
 		public List<Entry> drops = new ArrayList<>();
 	}

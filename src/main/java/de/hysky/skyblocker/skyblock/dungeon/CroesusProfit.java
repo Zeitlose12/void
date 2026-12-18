@@ -117,6 +117,11 @@ public class CroesusProfit extends SimpleContainerSolver implements TooltipAdder
 		return 16;
 	}
 
+	/** Demon: what a Croesus chest is worth after its price (for the side panel). */
+	public DoubleBooleanPair profitOf(ItemStack chest) {
+		return getChestValue(chest);
+	}
+
 	@SuppressWarnings("deprecation")
 	private DoubleBooleanPair getChestValue(ItemStack chest) {
 		double chestValue = 0;

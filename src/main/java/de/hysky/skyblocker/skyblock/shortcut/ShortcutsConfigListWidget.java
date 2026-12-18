@@ -36,6 +36,17 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.CommonColors;
 
 public class ShortcutsConfigListWidget extends ContainerObjectSelectionList<ShortcutsConfigListWidget.AbstractShortcutEntry> {
+	/** Demon: no full-width Minecraft bars and list texture - the list sits on Demon's glass panel. */
+	@Override
+	protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListSeparators(graphics);
+	}
+
+	@Override
+	protected void extractListBackground(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListBackground(graphics);
+	}
+
 	private static final int TEXT_Y_OFFSET = 5 + 2;
 	private static final int TEXT_FIELD_PADDING = 2;
 	private final ShortcutsConfigScreen screen;

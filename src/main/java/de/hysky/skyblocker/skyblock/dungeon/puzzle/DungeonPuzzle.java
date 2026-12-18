@@ -38,7 +38,7 @@ public abstract class DungeonPuzzle implements Tickable, Renderable, Resettable 
 				shouldSolve = true;
 			}
 		});
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("dungeons").then(literal("puzzle").then(literal(puzzleName).then(literal("solve").executes(context -> {
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("puzzleSolver")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("dungeons").then(literal("puzzle").then(literal(puzzleName).then(literal("solve").executes(context -> {
 			Room currentRoom = DungeonManager.getCurrentRoom();
 			if (currentRoom != null) {
 				reset();

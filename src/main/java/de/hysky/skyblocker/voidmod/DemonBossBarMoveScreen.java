@@ -49,7 +49,7 @@ public class DemonBossBarMoveScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		float[] r = rect();
-		if (event.button() == 0 && event.x() >= r[0] && event.x() <= r[0] + r[2] && event.y() >= r[1] && event.y() <= r[1] + r[3]) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && event.x() >= r[0] && event.x() <= r[0] + r[2] && event.y() >= r[1] && event.y() <= r[1] + r[3]) {
 			dragging = true;
 			grabX = event.x() - (r[0] + r[2] / 2f);
 			grabY = event.y() - r[1];

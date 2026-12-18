@@ -63,6 +63,14 @@ public final class DemonFrame {
 			Component name = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
 			g.text(ui, name, 12, 11, Glass.accent(), true);
 			g.text(ui, Component.literal(version()), 16 + ui.width(name), 11, Glass.TEXT_DIM, true);
+			String on = DemonOnline.label();
+			int room = SIDE - 6 - (20 + ui.width(name) + ui.width(version()));
+			// "· 1 online", or shorter "· 1 on" / "· 1" when the version is long (v100, v100.1)
+			if (!on.isEmpty() && ui.width(on) > room) on = on.replace(" online", " on");
+			if (!on.isEmpty() && ui.width(on) > room) on = on.replace(" on", "");
+			if (!on.isEmpty() && ui.width(on) <= room) {
+				g.text(ui, Component.literal(on), 20 + ui.width(name) + ui.width(version()), 11, 0xFF97C459, true);
+			}
 			// header panel: page name and what it is
 			Glass.floating(g, SIDE + GAP, 0, W, HEADER + 8, 1f);
 			Component pageName = Component.literal(page).withStyle(ChatFormatting.BOLD);
@@ -82,6 +90,11 @@ public final class DemonFrame {
 			g.text(ui, title, 12, 10, Glass.accent(), true);
 			int vx = 16 + ui.width(title);
 			g.text(ui, Component.literal(version()), vx, 10, Glass.TEXT_DIM, true);
+			String on = DemonOnline.label();
+			if (!on.isEmpty()) {
+				g.text(ui, Component.literal(on), vx + ui.width(version()) + 4, 10, 0xFF97C459, true);
+				vx += ui.width(on) + 4;
+			}
 			int px = vx + ui.width(version()) + 8;
 			Component pageText = Component.literal("› " + page);
 			g.text(ui, pageText, px, 10, Glass.TEXT_DIM, true);
@@ -100,7 +113,10 @@ public final class DemonFrame {
 		if (version == null) {
 			String v = de.hysky.skyblocker.SkyblockerMod.VERSION;
 			int i = v.lastIndexOf("demon.");
-			version = i >= 0 ? "v" + v.substring(i + 6) : v;
+			String n = i >= 0 ? v.substring(i + 6) : v;
+			// "62+26.2" (the jar adds the Minecraft version) -> "62"
+			int plus = n.indexOf('+');
+			version = "v" + (plus > 0 ? n.substring(0, plus) : n);
 		}
 		return version;
 	}
@@ -119,32 +135,68 @@ public final class DemonFrame {
 		canvas.hit(x, y, x + 16, y + 14, close);
 	}
 
+	/** A group title in the sidebar ("Skyblocker features", "Demon tools" …): only text, no click. */
+	public static Item header(String label, boolean bottom) {
+		return new Item("#" + label, label, null, bottom, () -> {});
+	}
+
+	private static boolean isHeader(Item i) {
+		return i.key.startsWith("#");
+	}
+
+	private static final int HEADER_ROW = 12;
+
 	private static void sidebar(GuiGraphicsExtractor g, Font ui, DemonCanvas canvas, int mx, int my, List<Item> items, String activeKey,
 			int x0, int y0, int x1, int y1, boolean floating) {
 		int top = 0;
+		int topHeaders = 0;
 		int bottom = 0;
+		int bottomHeaders = 0;
 		for (Item i : items) {
-			if (i.bottom) bottom++;
-			else top++;
+			if (i.bottom) {
+				if (isHeader(i)) bottomHeaders++;
+				else bottom++;
+			} else if (isHeader(i)) {
+				topHeaders++;
+			} else {
+				top++;
+			}
 		}
-		int bottomH = bottom * (floating ? 19 : 16);
-		int room = y1 - y0 - bottomH - 10;
+		int brow = floating ? 19 : 16;
+		int bottomH = bottom * brow + bottomHeaders * HEADER_ROW;
+		int room = y1 - y0 - bottomH - 10 - topHeaders * HEADER_ROW;
 		// rows get a bit tighter when there are many categories, so everything always fits
 		int row = Math.max(13, Math.min(floating ? 20 : 17, top == 0 ? 17 : room / top));
 		int y = y0;
 		for (Item i : items) {
 			if (i.bottom) continue;
+			if (isHeader(i)) {
+				y = groupTitle(g, ui, i.label, x0, y);
+				continue;
+			}
 			entry(g, ui, canvas, mx, my, i, i.key.equals(activeKey), x0, y, x1, row, floating);
 			y += row;
 		}
 		int by = y1 - bottomH;
 		g.fill(x0 + 8, by - 5, x1 - 8, by - 4, Glass.argb(0.12f, 0xFFFFFF));
-		int brow = floating ? 19 : 16;
 		for (Item i : items) {
 			if (!i.bottom) continue;
+			if (isHeader(i)) {
+				by = groupTitle(g, ui, i.label, x0, by);
+				continue;
+			}
 			entry(g, ui, canvas, mx, my, i, i.key.equals(activeKey), x0, by, x1, brow, floating);
 			by += brow;
 		}
+	}
+
+	private static int groupTitle(GuiGraphicsExtractor g, Font ui, String label, int x0, int y) {
+		g.pose().pushMatrix();
+		g.pose().translate(x0 + 10, y + 3);
+		g.pose().scale(0.75f, 0.75f);
+		g.text(ui, Component.literal(label), 0, 0, 0xFF7C8190, false);
+		g.pose().popMatrix();
+		return y + HEADER_ROW;
 	}
 
 	private static void entry(GuiGraphicsExtractor g, Font ui, DemonCanvas canvas, int mx, int my, Item item, boolean active,

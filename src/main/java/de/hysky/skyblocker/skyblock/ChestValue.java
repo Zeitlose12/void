@@ -139,6 +139,7 @@ public class ChestValue {
 				Component title = screen.getTitle();
 				String titleString = title.getString();
 				RewardChestType chestType = DUNGEON_CHESTS.contains(titleString) ? RewardChestType.DUNGEON : KUUDRA_CHESTS.contains(titleString) ? RewardChestType.KUUDRA : null;
+				if (de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED && demonPanel(genericContainerScreen, titleString, chestType)) return;
 
 				if (chestType != null) {
 					if (SkyblockerConfigManager.get().dungeons.dungeonChestProfit.enableProfitCalculator) {
@@ -167,6 +168,77 @@ public class ChestValue {
 				}
 			}
 		});
+	}
+
+	private static final Pattern CROESUS_TITLE = Pattern.compile("(?:(?:Master )?Catacombs - Flo.*)|(?:Kuudra - .*)");
+	private static final Pattern CROESUS_CHEST = Pattern.compile("^(?:Wood|Gold|Diamond|Emerald|Obsidian|Bedrock|Free Chest|Paid Chest)$");
+
+	/**
+	 * Demon: a glass panel next to the container instead of text in the title - the value of a backpack or ender
+	 * chest (worked out by itself), the profit of a dungeon/Kuudra reward chest, and all Croesus chests compared.
+	 * Updated once a second. Returns false when Skyblocker's own way should be used.
+	 */
+	private static boolean demonPanel(ContainerScreen screen, String title, @Nullable RewardChestType chestType) {
+		AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) screen;
+		de.hysky.skyblocker.voidmod.DemonSidePanel panel = new de.hysky.skyblocker.voidmod.DemonSidePanel(acc.getX() + acc.getImageWidth() + 4, acc.getY());
+		java.util.function.Consumer<de.hysky.skyblocker.voidmod.DemonSidePanel> update;
+		if (chestType != null) {
+			if (!SkyblockerConfigManager.get().dungeons.dungeonChestProfit.enableProfitCalculator) return false;
+			update = p -> {
+				Component profit = getRewardChestProfit(screen.getMenu(), chestType);
+				if (profit != null) p.set(Component.literal("Chest profit"), profit, List.of());
+			};
+		} else if (CROESUS_TITLE.matcher(title).matches()) {
+			if (!SkyblockerConfigManager.get().dungeons.dungeonChestProfit.croesusProfit) return false;
+			update = p -> {
+				List<Object[]> chests = new java.util.ArrayList<>();
+				ChestMenu menu = screen.getMenu();
+				for (int i = 0; i < menu.getRowCount() * 9; i++) {
+					ItemStack stack = menu.getSlot(i).getItem();
+					if (stack.isEmpty() || !CROESUS_CHEST.matcher(stack.getHoverName().getString()).matches()) continue;
+					it.unimi.dsi.fastutil.doubles.DoubleBooleanPair v = de.hysky.skyblocker.skyblock.dungeon.CroesusProfit.INSTANCE.profitOf(stack);
+					chests.add(new Object[]{stack.getHoverName(), v.leftDouble(), v.rightBoolean()});
+				}
+				chests.sort((a, b) -> Double.compare((double) b[1], (double) a[1]));
+				List<de.hysky.skyblocker.voidmod.DemonSidePanel.Line> lines = new java.util.ArrayList<>();
+				for (Object[] c : chests) {
+					long v = (long) (double) c[1];
+					lines.add(new de.hysky.skyblocker.voidmod.DemonSidePanel.Line((Component) c[0], Component.literal((v > 0 ? "+" : v < 0 ? "-" : "") + de.hysky.skyblocker.voidmod.DemonRngMeter.shortNumber(Math.abs(v))).withStyle(getProfitColor((boolean) c[2], v))));
+				}
+				Component best = chests.isEmpty() || (double) chests.getFirst()[1] <= 0 ? null : Component.literal("Best: ").append((Component) chests.getFirst()[0]);
+				p.set(Component.literal("Croesus"), best, lines);
+			};
+		} else if (SkyblockerConfigManager.get().uiAndVisuals.chestValue.enableChestValue && (title.contains("Backpack (Slot") || title.startsWith("Ender Chest ("))) {
+			// every item with count, price each and together; movable and scrollable (Demon 68)
+			String name = title.startsWith("Ender Chest") ? title : title.replaceAll("\\s*\\(Slot #?(\\d+)\\)", " $1");
+			de.hysky.skyblocker.voidmod.DemonValuePanel.attach(screen, false, () -> name, () -> {
+				ChestMenu menu = screen.getMenu();
+				List<ItemStack> list = new java.util.ArrayList<>();
+				// the first row is Hypixel's bar (arrows, glass panes), the items start below it
+				for (int i = 9; i < menu.getRowCount() * 9; i++) list.add(menu.getSlot(i).getItem());
+				return list;
+			}, () -> acc.getX() + acc.getImageWidth() + 4, acc::getY);
+			return true;
+		} else {
+			return false;
+		}
+		Screens.getWidgets(screen).add(panel);
+		// work it out again as soon as Hypixel sends or changes an item (checked every tick, cheap), at least every 2 s
+		long[] last = {Long.MIN_VALUE};
+		int[] ticks = {0};
+		ScreenEvents.afterTick(screen).register(_ -> {
+			long key = 17;
+			ChestMenu menu = screen.getMenu();
+			for (int i = 0; i < menu.getRowCount() * 9; i++) {
+				ItemStack st = menu.getSlot(i).getItem();
+				key = key * 31 + System.identityHashCode(st) + st.getCount();
+			}
+			if (key != last[0] || ++ticks[0] % 40 == 0) {
+				last[0] = key;
+				update.accept(panel);
+			}
+		});
+		return true;
 	}
 
 	private static @Nullable Component getRewardChestProfit(ChestMenu handler, RewardChestType chestType) {

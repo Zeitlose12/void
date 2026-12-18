@@ -53,14 +53,17 @@ public class RngMeterWidget extends ElementBasedWidget {
 			// the HUD editor shows an example
 			addElement(Elements.iconTextComponent(SlayerType.SVEN.dropIcon, Component.literal("Sven Packmaster T5").withStyle(ChatFormatting.GRAY)));
 			addElement(Elements.progressComponent(icon("Overflux Capacitor"), Component.literal("Overflux Capacitor").withStyle(ChatFormatting.GOLD),
-					Component.literal("31.2k / 50k XP · 62%"), 62f, 0xFF55FF));
+					Component.literal("62%"), 62f, 0xFF55FF));
+			addElement(new PlainTextElement(Component.literal("31.2k / 50k XP").withStyle(ChatFormatting.WHITE)));
 			addElement(new PlainTextElement(Component.literal("~13 bosses left").withStyle(ChatFormatting.YELLOW)));
 			return;
 		}
 		addElement(Elements.iconTextComponent(s.icon(), Component.literal(s.head()).withStyle(ChatFormatting.GRAY)));
 		Component item = Component.literal(s.item()).withColor(s.itemColor());
 		if (s.percent() >= 0 && s.progress() != null) {
-			addElement(Elements.progressComponent(icon(s.item()), item, Component.literal(s.progress()), s.percent(), 0xFF55FF));
+			// only the percent goes into the bar (it has a fixed width), the numbers get their own line
+			addElement(Elements.progressComponent(icon(s.item()), item, Component.literal(String.format(java.util.Locale.ROOT, "%.0f%%", Math.floor(s.percent()))), s.percent(), 0xFF55FF));
+			addElement(new PlainTextElement(Component.literal(s.progress()).withStyle(ChatFormatting.WHITE)));
 			if (s.bosses() != null) addElement(new PlainTextElement(Component.literal(s.bosses()).withStyle(ChatFormatting.YELLOW)));
 		} else {
 			addElement(new PlainTextElement(item));

@@ -55,7 +55,7 @@ import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
 import static de.hysky.skyblocker.skyblock.item.tooltip.BackpackPreview.getStorageIndexFromTitle;
 
 
-public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlayScreenHandler> {
+public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlayScreenHandler> implements de.hysky.skyblocker.voidmod.DemonSkin {
 	private static final Minecraft CLIENT = Minecraft.getInstance();
 	private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
 	private static final FallbackedTexture<Identifier> BACKGROUND = FallbackedTexture.ofGuiSprite(
@@ -240,6 +240,43 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 		return super.isHovering(slot, xm, ym) && (grid == null || slot.container instanceof Inventory || grid.getGridRectangle().containsPoint((int) xm, (int) ym));
 	}
 
+	/** Demon: frosted-glass look (switch in /demon → Settings); Skyblocker's look is the default. */
+	private static boolean glass() {
+		return de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED && "DEMON".equals(de.hysky.skyblocker.voidmod.VoidSettings.get().storageStyle);
+	}
+
+	@Override
+	public boolean demonSkin() {
+		return glass();
+	}
+
+	/** Demon value panel: is a backpack / Ender Chest page open (not the plain storage menu)? */
+	public boolean demonHasOpen() {
+		return grid != null && grid.openBackpack != null;
+	}
+
+	/** Demon value panel: name of the open backpack / Ender Chest page. */
+	public String demonOpenName() {
+		return grid != null && grid.openBackpack != null ? grid.openBackpack.label : "Storage";
+	}
+
+	/** Demon value panel: the items of the open backpack / Ender Chest page (without Hypixel's top bar). */
+	public List<ItemStack> demonOpenItems() {
+		List<ItemStack> list = new ArrayList<>();
+		if (!demonHasOpen()) return list;
+		for (int i = 9; i < handler.getContainer().getContainerSize(); i++) list.add(handler.getContainer().getItem(i));
+		return list;
+	}
+
+	/** Demon value panel: default place, left of the player inventory. */
+	public int demonPanelX() {
+		return this.leftPos - 176 - 6;
+	}
+
+	public int demonPanelY() {
+		return this.topPos + getHeight() - 3;
+	}
+
 	@Override
 	protected void init() {
 		super.init();
@@ -301,6 +338,15 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 	}
 
 	@Override
+	protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		if (!glass()) {
+			super.extractLabels(graphics, mouseX, mouseY);
+			return;
+		}
+		graphics.text(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, de.hysky.skyblocker.voidmod.Glass.TEXT_DIM, false);
+	}
+
+	@Override
 	protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
 		if (slot.container instanceof Inventory || grid == null) {
 			super.extractSlot(graphics, slot, mouseX, mouseY);
@@ -352,9 +398,42 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 		}
 	}
 
+	/** Demon style B: one slot as a soft hollow - a dark square with a thin shadow along its top. */
+	private static void hollow(GuiGraphicsExtractor graphics, int sx, int sy) {
+		graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x40000000);
+		graphics.fill(sx + 1, sy + 1, sx + 17, sy + 2, 0x59000000);
+	}
+
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractBackground(graphics, mouseX, mouseY, a);
+		if (glass()) {
+			// Demon: frosted glass - one glass window for the backpacks, one for your inventory, soft slot tiles
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, getLeftPos(), this.topPos, getLeftPos() + getWidth(), this.topPos + getHeight(), 1f);
+			int iy = this.topPos + getHeight() - 3;
+			de.hysky.skyblocker.voidmod.Glass.floating(graphics, this.leftPos, iy, this.leftPos + 176, iy + 90, 1f);
+			// style B: one dark field behind the inventory and one behind the hotbar (from the real slot places), slots as soft hollows
+			int[] main = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+			int[] bar = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+			for (Slot slot : this.menu.slots) {
+				if (!(slot.container instanceof Inventory) || slot.getContainerSlot() >= 36) continue;
+				int[] box = slot.getContainerSlot() < 9 ? bar : main;
+				box[0] = Math.min(box[0], slot.x);
+				box[1] = Math.min(box[1], slot.y);
+				box[2] = Math.max(box[2], slot.x + 16);
+				box[3] = Math.max(box[3], slot.y + 16);
+			}
+			for (int[] box : new int[][]{main, bar}) {
+				if (box[0] > box[2]) continue;
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, this.leftPos + box[0] - 2, this.topPos + box[1] - 2, this.leftPos + box[2] + 2, this.topPos + box[3] + 2,
+						de.hysky.skyblocker.voidmod.Glass.argb(0.22f, 0x000000));
+			}
+			for (Slot slot : this.menu.slots) {
+				if (!(slot.container instanceof Inventory)) continue;
+				hollow(graphics, this.leftPos + slot.x - 1, this.topPos + slot.y - 1);
+			}
+			return;
+		}
 		//render background
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND.get(), getLeftPos(), this.topPos, getWidth(), getHeight());
 		//render inventory
@@ -442,6 +521,11 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 		}
 
 		@Override
+		protected boolean smoothScroll() {
+			return de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED;
+		}
+
+		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks) {
 			super.extractWidgetRenderState(context, mouseX, mouseY, deltaTicks);
 
@@ -504,6 +588,21 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 
 
 		private void customInventorySize(GuiGraphicsExtractor graphics, int x, int y, int rows, int columns) {
+			if (glass()) {
+				// Demon: a glass card with soft slot tiles instead of the chest texture
+				int w = columns * SLOT_SIZE + EDGE_PADDING * 2;
+				int h = HEADER_H + rows * SLOT_SIZE + EDGE_PADDING;
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, x, y, x + w, y + h, open
+						? de.hysky.skyblocker.voidmod.Glass.argb(0.16f, de.hysky.skyblocker.voidmod.Glass.accentRgb())
+						: de.hysky.skyblocker.voidmod.Glass.argb(0.06f, 0xFFFFFF));
+				de.hysky.skyblocker.voidmod.Glass.rim(graphics, x, y, x + w, y + h, 0.14f);
+				// style B: one dark field per backpack, the slots as soft hollows
+				int gx = x + EDGE_PADDING;
+				int gy = y + HEADER_H;
+				de.hysky.skyblocker.voidmod.Glass.round(graphics, gx - 1, gy - 1, gx + columns * SLOT_SIZE + 1, gy + rows * SLOT_SIZE + 1, de.hysky.skyblocker.voidmod.Glass.argb(0.22f, 0x000000));
+				for (int i = 0; i < rows * columns; i++) hollow(graphics, gx + i % columns * SLOT_SIZE, gy + i / columns * SLOT_SIZE);
+				return;
+			}
 			//top
 			extractSection(graphics, x, y, columns, HEADER_H, 0);
 
@@ -545,7 +644,7 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 
 			//render label
 			Font textRenderer = CLIENT.font;
-			graphics.text(textRenderer, label, x + 8, y + 6, 0xFF404040, false);
+			graphics.text(textRenderer, label, x + 8, y + 6, glass() ? (open ? de.hysky.skyblocker.voidmod.Glass.TEXT : de.hysky.skyblocker.voidmod.Glass.TEXT_DIM) : 0xFF404040, false);
 
 			//darken unused slots to show they don't actually exist
 			for (int i = size() - 9; i < rows * columns; ++i) {
@@ -596,10 +695,18 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 			renderCustomBackpack(graphics, mouseX, mouseY, getX(), getY(), rows, columns, label, storage);
 			//outline open
 			if (open) {
-				graphics.outline(getX(), getY(), getWidth(), getHeight(), Color.yellow.getRGB());
+				if (glass()) {
+					de.hysky.skyblocker.voidmod.Glass.rimColor(graphics, getX(), getY(), getRight(), getBottom(), 0.9f, de.hysky.skyblocker.voidmod.Glass.accentRgb());
+				} else {
+					graphics.outline(getX(), getY(), getWidth(), getHeight(), Color.yellow.getRGB());
+				}
 			}
 			if (isHovered() && !open) {
-				graphics.fill(getX(), getY(), getRight(), getBottom(), ARGB.white(0.1f));
+				if (glass()) {
+					de.hysky.skyblocker.voidmod.Glass.round(graphics, getX(), getY(), getRight(), getBottom(), ARGB.white(0.06f));
+				} else {
+					graphics.fill(getX(), getY(), getRight(), getBottom(), ARGB.white(0.1f));
+				}
 			}
 		}
 

@@ -1423,7 +1423,7 @@
     "skyblocker.dungeons.splits.bloodOpen": "Blood Room开启",
     "skyblocker.dungeons.splits.witherKing": "凋灵王",
     "skyblocker.dungeons.splits.bloodClear": "Blood Room清空",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.config.helpers.hoppitysHunt.sendEggFoundMessages": "发送找到彩蛋消息",
     "skyblocker.config.helpers.hoppitysHunt.sendEggFoundMessages.@Tooltip": "当从Skyblocker WebSocket收到新的彩蛋位置时发送消息。",
     "skyblocker.config.helpers.hoppitysHunt.waypointType": "彩蛋路径点类型",

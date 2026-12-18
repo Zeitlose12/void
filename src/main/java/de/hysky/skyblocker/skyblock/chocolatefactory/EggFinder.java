@@ -91,7 +91,7 @@ public class EggFinder {
 			if (!isSpring) clearEggs();
 		});
 
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("eggFinder")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {
 			dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("eggFinder").then(literal("shareLocation").then(argument("eggType", EggTypeArgumentType.eggType())
 					.executes(context -> {
 						EggType eggType = context.getArgument("eggType", EggType.class);

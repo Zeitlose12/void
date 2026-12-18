@@ -97,7 +97,7 @@ public class VisitorHelper extends AbstractWidget {
 			Screens.getWidgets(screen).add(new VisitorHelper(xOffset, yOffset));
 		});
 
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) ->
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("garden")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) ->
 				dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("garden").then(literal("visitors")
 						.then(literal("removeAll").executes(ctx -> {
 							activeVisitors.clear();

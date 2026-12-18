@@ -205,7 +205,7 @@ public final class DemonWidgetMenu {
 			}
 			return true;
 		}
-		if (event.button() == 1) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
 			PositionedWidget hovered = editor.voidHovered();
 			if (hovered != null) {
 				open(editor, hovered);

@@ -42,6 +42,46 @@ public final class DemonSupercraft {
 				.replaceAll(" +", " ");
 	}
 
+	/** When you last clicked Craft / Amount in Demon's recipe window: Hypixel opens the same recipe again after it. */
+	private static long craftAt;
+
+	/**
+	 * Called before "Craft", "Max" or "Amount": Hypixel shows the recipe again afterwards (after the amount sign too),
+	 * so a menu with this recipe's name in the next minute stays in Demon's look.
+	 */
+	public static void continueAfterCraft() {
+		craftAt = System.currentTimeMillis();
+	}
+
+	/**
+	 * "/recipe golden_tooth" or "/recipe Golden Tooth" typed by you: the recipe menu Hypixel opens for it is shown in
+	 * Demon's look too.
+	 */
+	@de.hysky.skyblocker.annotations.Init
+	public static void initRecipeCommand() {
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(command -> {
+			String c = command.trim();
+			if (!c.toLowerCase(Locale.ENGLISH).startsWith("recipe ")) return;
+			String item = c.substring(7).trim();
+			if (item.isEmpty()) return;
+			String name = item.replace('_', ' ');
+			expected = name.toLowerCase(Locale.ENGLISH);
+			expectedId = item.toLowerCase(Locale.ENGLISH);
+			lastName = titleCase(name);
+			expectedAt = System.currentTimeMillis();
+		});
+	}
+
+	private static String titleCase(String s) {
+		StringBuilder out = new StringBuilder();
+		for (String w : s.toLowerCase(Locale.ENGLISH).split(" +")) {
+			if (w.isEmpty()) continue;
+			if (!out.isEmpty()) out.append(' ');
+			out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+		}
+		return out.toString();
+	}
+
 	/** Called right before a click in Demon's recipe window that makes Hypixel open another menu. */
 	public static void continueNext() {
 		continueAt = System.currentTimeMillis();
@@ -91,6 +131,15 @@ public final class DemonSupercraft {
 			return true;
 		}
 		continueAt = 0;
+		// the same recipe again after Craft / Max / the amount sign
+		if (craftAt != 0 && System.currentTimeMillis() - craftAt < 60_000 && !shop && !lastName.isEmpty()) {
+			String t = clean(titleLowercase);
+			String n = clean(lastName.toLowerCase(Locale.ENGLISH));
+			if (!t.isEmpty() && (t.equals(n) || t.startsWith(n) || n.startsWith(t))) {
+				continued = true;
+				return true;
+			}
+		}
 		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
 		// '"TERMINATOR" Recipes' is Hypixel's list to pick one of several recipes: see chooser()
 		if (CHOOSER.matcher(titleLowercase.trim()).matches()) return false;

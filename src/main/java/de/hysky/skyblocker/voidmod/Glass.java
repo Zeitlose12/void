@@ -3,7 +3,7 @@ package de.hysky.skyblocker.voidmod;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Demon's Liquid Glass look, drawn with plain fills so it costs next to nothing:
+ * Demon's frosted-glass look, drawn with plain fills so it costs next to nothing:
  * a see-through dark body with rounded corners (like Light), a light rim, a soft highlight along the top edge.
  * The accent colour and how strong the glass is come from Settings → Look.
  */

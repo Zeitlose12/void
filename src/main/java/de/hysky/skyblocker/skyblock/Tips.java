@@ -99,7 +99,7 @@ public class Tips {
 
 	@Init
 	public static void init() {
-		ClientCommandRegistrationCallback.EVENT.register(Tips::registerTipsCommand);
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("tips")) ClientCommandRegistrationCallback.EVENT.register(Tips::registerTipsCommand);
 		SkyblockEvents.JOIN.register(Tips::sendNextTip);
 		Collections.shuffle(TIPS);
 	}

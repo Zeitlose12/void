@@ -76,6 +76,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private final long openedAt = System.currentTimeMillis();
 	/** "Bazaar" or "Auction" - which of the two the Demon windows you are clicking through belong to. */
 	private static String kind = "";
+	private static final java.util.regex.Pattern OWN_AUCTION = java.util.regex.Pattern.compile("This is your own auction");
 
 	public VoidChestScreen(ChestMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, 176, 166);
@@ -83,14 +84,33 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (t.contains("bazaar")) kind = "Bazaar";
 		else if (t.contains("auction")) kind = "Auction";
 		else if (DemonSupercraft.isChooser(t)) kind = "Recipe";
+		// a Bazaar item page opened straight away ("Catacombs Misc. ➜ Kismet Feather"): lay it out like the Bazaar
+		else if (t.contains("\u279c") && System.currentTimeMillis() - bazaarAt < 60_000) kind = "Bazaar";
 		// Hypixel swaps menus on every click: no pop-in when one Demon window follows another
 		net.minecraft.client.gui.screens.Screen before = Minecraft.getInstance().gui.screen();
 		if (before instanceof VoidChestScreen || before instanceof DemonWaitScreen) canvas.noAnimation();
 	}
 
+	/** When you last were in the Bazaar (a Bazaar menu, or /bz typed): Bazaar item pages ("Catacombs Misc. ➜ Kismet Feather") don't say "Bazaar". */
+	private static long bazaarAt;
+
+	@de.hysky.skyblocker.annotations.Init
+	public static void initBazaarMemory() {
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(command -> {
+			String c = command.toLowerCase(java.util.Locale.ROOT);
+			if (c.equals("bz") || c.startsWith("bz ") || c.equals("bazaar") || c.startsWith("bazaar ")) bazaarAt = System.currentTimeMillis();
+		});
+	}
+
 	/** Bazaar and Auction House menus that get Demon's layout (and any menu opened from one of them). */
 	public static boolean wants(String titleLowercase) {
 		if (!VoidGlassScreens.ENABLED || !VoidSettings.get().voidLayout) return false;
+		if (titleLowercase.contains("bazaar")) bazaarAt = System.currentTimeMillis();
+		// a Bazaar item or category page opened straight away (/bz <item>, search): "<Category> ➜ <Item>" right after the Bazaar
+		if (titleLowercase.contains("\u279c") && System.currentTimeMillis() - bazaarAt < 60_000) {
+			bazaarAt = System.currentTimeMillis();
+			return true;
+		}
 		// menus where you pick an item from your own inventory stay Hypixel's (Demon hides the inventory)
 		if (titleLowercase.contains("bazaar") || titleLowercase.equals("auctions browser") || titleLowercase.startsWith("auctions: ")
 				|| titleLowercase.endsWith("auction house") || titleLowercase.equals("manage auctions") || titleLowercase.startsWith("your bids")) {
@@ -110,6 +130,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	@Override
 	protected void init() {
 		super.init();
+		canvas.userScale = VoidSettings.get().shopSize / 100f;
 		canvas.layout(this.width, this.height);
 		ui = DemonFont.get(DemonFont.pixels(canvas));
 	}
@@ -122,8 +143,16 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private ItemStack item(int slot) {
 		if (showingLast && lastItems != null && slot < lastItems.length) return lastItems[slot];
-		return this.menu.getSlot(slot).getItem();
+		ItemStack real = this.menu.getSlot(slot).getItem();
+		// the button you just clicked: the game empties it until Hypixel answers - keep showing it (display only, never in the menu)
+		if (real.isEmpty() && slot == clickedSlot && System.currentTimeMillis() - clickedAt < 1500) return clickedItem;
+		return real;
 	}
+
+	/** The menu button clicked last, shown until Hypixel's answer arrives (no "Air" flash). Display only. */
+	private int clickedSlot = -1;
+	private long clickedAt;
+	private ItemStack clickedItem = ItemStack.EMPTY;
 
 	/** True while Hypixel hasn't sent this menu's items yet and the previous window's items are shown instead. */
 	private boolean waiting() {
@@ -328,7 +357,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		floating = Glass.floatingShops();
 		Layout l = layout();
 		boolean item = !l.browser() && itemPage(l);
-		boolean grid = !l.browser() && gridMenu();
+		// small Auction House pages (BIN view, confirm …): every button where Hypixel puts it, like the classic menu
+		boolean grid = !l.browser() && (gridMenu() || kind.equals("Auction") && !ahHub() && l.content.size() + l.actions.size() <= 10);
 		boolean invInBrowser = l.browser() && kind.equals("Bazaar");
 		// window size like the previews: lists big, an item page medium, a few buttons small
 		int nw;
@@ -365,7 +395,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			winW = nw;
 			winH = nh;
 			canvas.resize(nw, nh);
-			canvas.layout(this.width, this.height);
+			canvas.userScale = VoidSettings.get().shopSize / 100f;
+		canvas.layout(this.width, this.height);
 		}
 		int mx = canvas.x(mouseX);
 		int my = canvas.y(mouseY);
@@ -411,7 +442,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			for (Component c : net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) lines.add(c.getVisualOrderText());
 			tipLines = lines;
 		}
-		g.setTooltipForNextFrame(this.font, tipLines, (screenW, screenH, x, y, w, h) -> {
+		// Iconographic (tooltip mod) only styles a tooltip when it knows the item behind it
+		DemonIconographic.withItem(stack, () -> g.setTooltipForNextFrame(this.font, tipLines, (screenW, screenH, x, y, w, h) -> {
 			int tx = x + 12;
 			if (tx + w > screenW - 4) tx = Math.max(4, x - 16 - w);
 			int ty;
@@ -424,7 +456,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				ty = Math.max(4, Math.min(y - 12, screenH - h - 4));
 			}
 			return new org.joml.Vector2i(tx, ty);
-		}, mouseX, mouseY, false);
+		}, mouseX, mouseY, false));
 	}
 
 	private static final int CELL = 22;
@@ -489,6 +521,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		for (int s = 0; s < rows() * 9; s++) {
 			ItemStack st = item(s);
 			if (empty(st)) continue;
+			// "Buy Item Right Now" on your own auction can't be used: left out
+			if (de.hysky.skyblocker.utils.ItemUtils.getLoreLineIfMatch(st, OWN_AUCTION) != null) continue;
 			slot(g, mx, my, s, st, x0 + (s % 9) * CELL, y0 + (s / 9) * CELL, true);
 		}
 		inventory(g, mx, my, x0, y0 + rows() * CELL + 8);
@@ -1111,6 +1145,11 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		// through the normal slot click, so Skyblocker's item protection and Light's Bazaar lock still apply
 		// a recipe picked in Hypixel's recipe list opens in Demon's recipe window
 		if (kind.equals("Recipe") && slot < rows() * 9) DemonSupercraft.continueNext();
+		if (slot < rows() * 9) {
+			clickedSlot = slot;
+			clickedAt = System.currentTimeMillis();
+			clickedItem = this.menu.getSlot(slot).getItem().copy();
+		}
 		this.slotClicked(this.menu.getSlot(slot), slot, button, ContainerInput.PICKUP);
 		// Hypixel's menu items can't be taken; never show one on the cursor while waiting for the server
 		this.menu.setCarried(ItemStack.EMPTY);
@@ -1130,10 +1169,10 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		pendingButton = event.button() == 1 ? 1 : 0;
+		pendingButton = event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT ? 1 : 0;
 		// while the old items are still shown, clicks would hit the wrong slots
 		if (showingLast) return true;
-		if (event.button() == 0 || event.button() == 1) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
 			if (!canvas.click(event.x(), event.y())) armedSlot = -1;
 		}
 		return true;

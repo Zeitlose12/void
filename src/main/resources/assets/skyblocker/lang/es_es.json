@@ -227,7 +227,7 @@
     "emi.category.skyblocker.skyblock_crafting": "Elaboración (Skyblock)",
     "skyblocker.bars.config.explanation": "¡Bienvenido a la pantalla de configuración de las barras de estado!\n\nArrastra y suelta las barras para ajustarlas a un punto de anclaje (cuadrados blancos), a barras existentes o colócalas donde quieras.\nPuedes hacer clic derecho para editar varias propiedades.\nAl pasar el ratón entre dos barras (el cursor debería cambiar), puedes cambiar su tamaño.\n\nTodo se guarda al salir.",
     "skyblocker.bars.config.commonPosition.RIGHT": "Derecha",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.bars.config.commonPosition.OFF": "Apagado",
     "skyblocker.bars.config.explanationTitle": "¿Qué es esto?",
     "skyblocker.waypoints.throughWalls": "Ver a través de paredes",

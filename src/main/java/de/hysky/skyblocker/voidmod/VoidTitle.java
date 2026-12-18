@@ -244,6 +244,31 @@ public final class VoidTitle {
 		g.text(font, Component.literal(levelPart + sep), tx, py + 3, Glass.TEXT, false);
 		tx += font.width(levelPart + sep);
 		if (!pursePart.isEmpty()) g.text(font, Component.literal(pursePart), tx, py + 3, Glass.GOLD, false);
+
+		// stats card left of the menu (your skin stands on the right)
+		if (d.statsCard) {
+			DemonStats.refresh(false);
+			java.util.List<DemonStats.Stat> lines = DemonStats.lines();
+			int menuLeft = 2 * menuCenter - menuRight;
+			float sc = Math.max(1f, Math.min(2f, d.statsScale));
+			int ch = DemonStats.height(d.statsStyle, lines.size());
+			// shrink if the space left of the menu is too small for the chosen size
+			sc = Math.min(sc, (menuLeft - 16) / (float) DemonStats.W);
+			sc = Math.min(sc, (screen.height - 8) / (float) ch);
+			if (sc >= 0.75f) {
+				float cw = DemonStats.W * sc;
+				float h = ch * sc;
+				float cx = menuLeft / 2f - cw / 2f;
+				// below the big name line (it is wider than the menu and would run into the card)
+				float cy = Math.max(py + 2, Math.min(screen.height - h - 4, joinY + 20 - h / 2f));
+				var pose = g.pose();
+				pose.pushMatrix();
+				pose.translate(cx, cy);
+				pose.scale(sc, sc);
+				DemonStats.draw(g, font, 0, 0, d.statsStyle, name, lines);
+				pose.popMatrix();
+			}
+		}
 	}
 
 	/** "[544] Name Σ" centred at (cx, y): level in your level colour, name in your gradient, then your emblem. */

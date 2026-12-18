@@ -22,7 +22,6 @@ public final class VoidHidden {
 			"skyblocker.config.general.updateNotifications",
 			"skyblocker.config.general.acceptReparty",
 			"skyblocker.config.uiAndVisuals.teleportOverlay",
-			"skyblocker.config.uiAndVisuals.storageOverlay",
 			"skyblocker.config.uiAndVisuals.radialMenu",
 			"skyblocker.config.uiAndVisuals.bazaarQuickQuantities",
 			"skyblocker.config.uiAndVisuals.backpackPreviewWithoutShift",
@@ -71,6 +70,20 @@ public final class VoidHidden {
 			"skyblocker.config.otherLocations.rift",
 			"skyblocker.config.otherLocations.end");
 
+	/**
+	 * Commands of features Demon doesn't have: they are not registered at all (Skyblocker's profile viewer, tips,
+	 * calculator, chat rules, egg finder, reparty, dungeon solvers and room preview, garden, fairy souls, Diana,
+	 * Spider's Den relics).
+	 */
+	private static final java.util.Set<String> DROPPED_COMMANDS = java.util.Set.of(
+			"profileViewer", "tips", "calculator", "chatRules", "eggFinder", "reparty", "deviceSolver", "puzzleSolver",
+			"roomPreview", "garden", "fairySouls", "diana", "relics");
+
+	/** False for the commands of features Demon leaves out (see {@link #DROPPED_COMMANDS}). */
+	public static boolean keepCommands(String feature) {
+		return !DROPPED_COMMANDS.contains(feature);
+	}
+
 	private VoidHidden() {}
 
 	public static String key(Component name) {
@@ -98,7 +111,7 @@ public final class VoidHidden {
 		boolean restored = de.hysky.skyblocker.VoidConfigCopy.restoredFromSkyblocker();
 		boolean changed = false;
 		for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
-			for (OptionGroup group : category.groups()) {
+			for (OptionGroup group : groups(category)) {
 				String groupKey = key(group.name());
 				for (Option<?> option : group.options()) {
 					String k = key(option.name());
@@ -121,6 +134,27 @@ public final class VoidHidden {
 		return changed;
 	}
 
+	/** All groups of a category, including the options without a group (Skyblocker's "root group"). */
+	static List<OptionGroup> groups(ConfigCategory category) {
+		OptionGroup root = category.rootGroup();
+		if (root == null) return category.groups();
+		List<OptionGroup> all = new java.util.ArrayList<>(category.groups().size() + 1);
+		all.add(root);
+		all.addAll(category.groups());
+		return all;
+	}
+
+	/** Demon 67: Skyblocker's storage overlay is back and switched on once (Grundsteuer wants it); after that it's your switch. */
+	private static boolean storageBack67() {
+		VoidSettings.Data d = VoidSettings.get();
+		if (d.storageBack67) return false;
+		d.storageBack67 = true;
+		VoidSettings.save();
+		if (SkyblockerConfigManager.get().uiAndVisuals.storageOverlay.enabled) return false;
+		SkyblockerConfigManager.get().uiAndVisuals.storageOverlay.enabled = true;
+		return true;
+	}
+
 	private static boolean startsWithAny(String key) {
 		for (String k : BACK_IN_57) {
 			if (key.startsWith(k)) return true;
@@ -132,7 +166,7 @@ public final class VoidHidden {
 		try {
 			boolean changed = false;
 			for (ConfigCategory category : SkyblockerConfigManager.voidCategories()) {
-				for (OptionGroup group : category.groups()) {
+				for (OptionGroup group : groups(category)) {
 					boolean groupHidden = hidden(group.name());
 					for (Option<?> option : group.options()) {
 						if (!(groupHidden || hidden(option.name())) || option.type() != Boolean.class) continue;
@@ -146,7 +180,7 @@ public final class VoidHidden {
 				}
 			}
 			for (ConfigCategory category : SkyblockerConfigManager.voidExcludedCategories()) {
-				for (OptionGroup group : category.groups()) {
+				for (OptionGroup group : groups(category)) {
 					for (Option<?> option : group.options()) {
 						if (option.type() != Boolean.class) continue;
 						@SuppressWarnings("unchecked")
@@ -159,6 +193,7 @@ public final class VoidHidden {
 				}
 			}
 			changed |= backIn57();
+			changed |= storageBack67();
 			if (changed) SkyblockerConfigManager.voidSave();
 		} catch (Exception e) {
 			com.mojang.logging.LogUtils.getLogger().warn("[Demon] Could not switch off hidden features", e);

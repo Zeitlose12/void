@@ -30,11 +30,10 @@ import de.hysky.skyblocker.utils.Location;
 import de.hysky.skyblocker.utils.Utils;
 
 /**
- * Void's HUD editor panel on the left of Skyblocker's editor (all its features stay: drag, resize, hide,
- * remove, options): every widget of this island with an on/off switch, Kompakt (tidy columns) or Frei,
- * "One layout for all islands" and, for the selected widget, "Only on this island".
- * With one layout on, closing the editor copies what you set here to every island - except widgets
- * marked "only on this island" and widgets an island doesn't have (they keep their own place).
+ * Demon's HUD editor panel on the left of Skyblocker's editor (all its features stay: drag, resize, hide,
+ * remove, options): every widget with an on/off switch, Compact or Free, and HUD / Tab list.
+ * The HUD is the same on every island (closing the editor copies it everywhere, except widgets marked "only on
+ * this island"); the Tab list is set per island - pick the island at the top, or copy one island to all.
  */
 public final class VoidHud {
 	private static final int PANEL_W = 150;
@@ -53,9 +52,11 @@ public final class VoidHud {
 		});
 		ScreenEvents.AFTER_INIT.register((_, screen, _, height) -> {
 			if (!(screen instanceof WidgetsConfigurationScreen editor)) return;
+			islandList = false;
 			ScreenEvents.afterExtract(screen).register((_, g, mouseX, mouseY, _) -> drawPanel(g, editor, height, mouseX, mouseY));
 			ScreenMouseEvents.allowMouseClick(screen).register((_, event) -> !clickPanel(editor, height, event.x(), event.y(), event.button()));
 			ScreenMouseEvents.allowMouseScroll(screen).register((_, mouseX, mouseY, _, scrollY) -> {
+				if (islandList) return false;
 				if (!overPanel(editor, height, mouseX, mouseY)) return true;
 				scroll = Math.max(0, scroll + (scrollY < 0 ? 1 : -1));
 				return false;
@@ -73,7 +74,7 @@ public final class VoidHud {
 
 	private static boolean overPanel(WidgetsConfigurationScreen editor, int height, double mx, double my) {
 		if (editor.voidSidePanelLeft()) return false;
-		int w = collapsed ? 16 : PANEL_W;
+		int w = collapsed ? COLLAPSED_W : PANEL_W;
 		return mx >= 4 && mx < 4 + w && my >= top() && my < height - 4;
 	}
 
@@ -84,8 +85,10 @@ public final class VoidHud {
 		int x0 = 4;
 		int y0 = top();
 		if (collapsed) {
-			Glass.panel(g, x0, y0, x0 + 16, y0 + 20, 1f);
-			g.text(font, Component.literal("▸"), x0 + 5, y0 + 6, Glass.TEXT, false);
+			boolean ch = mx >= x0 && mx < x0 + COLLAPSED_W && my >= y0 && my < y0 + 28;
+			Glass.panel(g, x0, y0, x0 + COLLAPSED_W, y0 + 28, 1f);
+			if (ch) Glass.round(g, x0 + 2, y0 + 2, x0 + COLLAPSED_W - 2, y0 + 26, Glass.argb(0.14f, 0xFFFFFF));
+			bigArrow(g, font, "▸", x0 + COLLAPSED_W / 2, y0 + 8, ch);
 			return;
 		}
 		editor.voidSnapshot();
@@ -93,7 +96,10 @@ public final class VoidHud {
 		int y1 = height - 4;
 		Glass.panel(g, x0, y0, x1, y1, 1f);
 		g.text(font, Component.literal("Edit HUD").withStyle(ChatFormatting.BOLD), x0 + 8, y0 + 8, Glass.TEXT, false);
-		g.text(font, Component.literal("◂"), x1 - 12, y0 + 8, Glass.TEXT_DIM, false);
+		// fold the list away: a proper button, not a tiny arrow
+		boolean fh = mx >= x1 - 24 && mx < x1 - 4 && my >= y0 + 3 && my < y0 + 19;
+		Glass.round(g, x1 - 24, y0 + 3, x1 - 4, y0 + 19, Glass.argb(fh ? 0.22f : 0.10f, 0xFFFFFF));
+		bigArrow(g, font, "◂", x1 - 14, y0 + 6, fh);
 
 		// Kompakt | Frei
 		int sy = y0 + 22;
@@ -103,10 +109,20 @@ public final class VoidHud {
 		g.centeredText(font, Component.literal("Compact"), x0 + 8 + half / 2, sy + 3, d.hudCompact ? Glass.TEXT : Glass.TEXT_DIM);
 		g.centeredText(font, Component.literal("Free"), x0 + 8 + half + half / 2, sy + 3, d.hudCompact ? Glass.TEXT_DIM : Glass.TEXT);
 
-		// one layout
+		// HUD: the same everywhere / Tab list: which island
 		int oy = sy + 20;
-		g.text(font, Component.literal("One layout for all islands"), x0 + 8, oy + 2, Glass.TEXT, false);
-		Glass.toggle(g, x1 - 26, oy + 1, d.hudOneLayout, 1f);
+		boolean tabLayer = editor.voidLayer() == WidgetManager.ScreenLayer.MAIN_TAB;
+		if (tabLayer) {
+			boolean ih = mx >= x0 + 8 && mx < x1 - 8 && my >= oy && my < oy + 14;
+			g.fill(x0 + 8, oy, x1 - 8, oy + 14, Glass.argb(ih || islandList ? 0.16f : 0.08f, 0xFFFFFF));
+			Glass.rimColor(g, x0 + 8, oy, x1 - 8, oy + 14, 0.6f, Glass.tabColor());
+			String isl = "Island: " + editor.getCurrentLocation().toString();
+			while (isl.length() > 9 && font.width(isl) > PANEL_W - 34) isl = isl.substring(0, isl.length() - 2) + "…";
+			g.text(font, Component.literal(isl), x0 + 12, oy + 3, Glass.TEXT, false);
+			g.text(font, Component.literal(islandList ? "▴" : "▾"), x1 - 16, oy + 3, Glass.TEXT, false);
+		} else {
+			g.text(font, Component.literal("● Same on every island"), x0 + 8, oy + 3, Glass.accentLight(), false);
+		}
 
 		// background darkness slider
 		int by = oy + 18;
@@ -138,10 +154,10 @@ public final class VoidHud {
 		g.text(font, Component.literal("More options ›"), x0 + 8, ly + 23, oh ? Glass.accent() : Glass.TEXT_DIM, false);
 
 		int listTop = listTop(oy);
-		if (selected != null) {
+		if (selected != null && !tabLayer) {
 			boolean only = d.hudIslandOnly.contains(selected.getInternalID());
-			g.text(font, Component.literal("Only on this island"), x0 + 8, listTop + 2, d.hudOneLayout ? Glass.TEXT : Glass.TEXT_DIM, false);
-			Glass.toggle(g, x1 - 26, listTop + 1, only, d.hudOneLayout ? 1f : 0.4f);
+			g.text(font, Component.literal("Only on this island"), x0 + 8, listTop + 2, Glass.TEXT, false);
+			Glass.toggle(g, x1 - 26, listTop + 1, only, 1f);
 			listTop += 16;
 		}
 		g.fill(x0 + 6, listTop, x1 - 6, listTop + 1, Glass.argb(0.14f, 0xFFFFFF));
@@ -149,10 +165,18 @@ public final class VoidHud {
 
 		// widget list in two groups: HUD features and info from Hypixel's tab list
 		int resetY = y1 - 20;
+		if (tabLayer) {
+			// copy this island's tab list to every island (click twice)
+			int cy = resetY - 18;
+			boolean chh = mx >= x0 + 8 && mx < x1 - 8 && my >= cy && my < cy + 14;
+			boolean armed = copyArmedAt > 0 && System.currentTimeMillis() - copyArmedAt < 4000;
+			g.fill(x0 + 8, cy, x1 - 8, cy + 14, Glass.argb(chh ? 0.20f : 0.08f, armed ? 0xFF5A5A : 0xFFFFFF));
+			g.centeredText(font, Component.literal(armed ? "Click again to copy" : "Copy to all islands"), (x0 + x1) / 2, cy + 3, armed ? 0xFFFF9B9B : Glass.TEXT_DIM);
+		}
 		boolean resetHover = mx >= x0 + 8 && mx < x1 - 8 && my >= resetY && my < resetY + 14;
 		g.fill(x0 + 8, resetY, x1 - 8, resetY + 14, Glass.argb(resetHover ? 0.22f : 0.10f, 0xFFFFFF));
 		g.centeredText(font, Component.literal("↺ Reset"), (x0 + x1) / 2, resetY + 3, Glass.TEXT);
-		List<Row> rows = rows(editor, listTop, resetY - 4);
+		List<Row> rows = rows(editor, listTop, resetY - 4 - (tabLayer ? 18 : 0));
 		for (Row row : rows) {
 			int ry = row.y;
 			if (row.widget == null) {
@@ -176,8 +200,82 @@ public final class VoidHud {
 			g.text(font, Component.literal(name), x0 + 9, ry + 3, dim ? 0xFF8A8F9C : Glass.TEXT, false);
 			Glass.toggle(g, x1 - 26, ry + 2, editor.voidIsShown(w), dim ? 0.6f : 1f);
 		}
-		if (moreBelow) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10, Glass.TEXT_DIM);
+		if (moreBelow) g.centeredText(font, Component.literal("Scroll: more"), (x0 + x1) / 2, resetY - 10 - (tabLayer ? 18 : 0), Glass.TEXT_DIM);
+		if (tabLayer && islandList) drawIslands(g, font, editor, mx, my);
 	}
+
+	private static final int COLLAPSED_W = 20;
+	/** The island list next to the panel (Tab list only). */
+	private static boolean islandList;
+	private static long copyArmedAt;
+
+	/** A bigger arrow (1.6×) for fold / unfold. */
+	private static void bigArrow(GuiGraphicsExtractor g, Font font, String arrow, int cx, int y, boolean hover) {
+		g.pose().pushMatrix();
+		g.pose().translate(cx, y);
+		g.pose().scale(1.6f, 1.6f);
+		g.text(font, Component.literal(arrow), -font.width(arrow) / 2, 0, hover ? Glass.accentLight() : Glass.TEXT, false);
+		g.pose().popMatrix();
+	}
+
+	private static List<Location> islands() {
+		List<Location> all = new ArrayList<>(WidgetManager.ALLOWED_LOCATIONS);
+		all.sort(java.util.Comparator.comparing(Location::toString));
+		return all;
+	}
+
+	private static final int ISLAND_COLS = 3;
+	private static final int ISLAND_COL_W = 112;
+	private static final int ISLAND_ROW_H = 14;
+	/** Where the island picker was drawn (clicks use the same place). */
+	private static int islX;
+	private static int islY;
+	private static int islRows;
+
+	/** The island picker: a dark window in the middle of the screen, everything behind it dimmed and not clickable. */
+	private static void drawIslands(GuiGraphicsExtractor g, Font font, WidgetsConfigurationScreen editor, int mx, int my) {
+		List<Location> all = islands();
+		islRows = (all.size() + ISLAND_COLS - 1) / ISLAND_COLS;
+		int w = ISLAND_COLS * ISLAND_COL_W + 16;
+		int h = islRows * ISLAND_ROW_H + 34;
+		islX = (g.guiWidth() - w) / 2;
+		islY = Math.max(4, (g.guiHeight() - h) / 2);
+		g.nextStratum();
+		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0xB0000000);
+		Glass.round(g, islX, islY, islX + w, islY + h, 0xF2101218);
+		Glass.rimColor(g, islX, islY, islX + w, islY + h, 0.7f, Glass.tabColor());
+		g.text(font, Component.literal("Tab list for which island?").withStyle(ChatFormatting.BOLD), islX + 10, islY + 9, Glass.TEXT, false);
+		String hint = "Click outside = cancel";
+		g.text(font, Component.literal(hint), islX + w - 10 - font.width(hint), islY + 9, Glass.TEXT_DIM, false);
+		for (int i = 0; i < all.size(); i++) {
+			Location loc = all.get(i);
+			int cx = islX + 8 + (i / islRows) * ISLAND_COL_W;
+			int cy = islY + 26 + (i % islRows) * ISLAND_ROW_H;
+			boolean cur = loc == editor.getCurrentLocation();
+			boolean hov = mx >= cx && mx < cx + ISLAND_COL_W - 4 && my >= cy && my < cy + ISLAND_ROW_H - 1;
+			if (cur || hov) Glass.round(g, cx, cy, cx + ISLAND_COL_W - 4, cy + ISLAND_ROW_H - 1, Glass.argb(cur ? 0.34f : 0.14f, cur ? Glass.tabColor() : 0xFFFFFF));
+			String name = loc.toString();
+			while (name.length() > 3 && font.width(name) > ISLAND_COL_W - 14) name = name.substring(0, name.length() - 2) + "…";
+			g.text(font, Component.literal(name), cx + 5, cy + 3, cur || hov ? Glass.TEXT : 0xFFB8BDC8, false);
+		}
+	}
+
+	/** Any click while the picker is open: pick an island, or close it. Nothing behind it gets the click. */
+	private static boolean clickIslands(WidgetsConfigurationScreen editor, double mx, double my) {
+		List<Location> all = islands();
+		int col = (int) Math.floor((mx - islX - 8) / ISLAND_COL_W);
+		int row = (int) Math.floor((my - islY - 26) / ISLAND_ROW_H);
+		int i = col * islRows + row;
+		if (col >= 0 && col < ISLAND_COLS && row >= 0 && row < islRows && i < all.size()) {
+			Location old = editor.getCurrentLocation();
+			editor.setCurrentScreenLayer(editor.voidLayer());
+			sync(old);
+			editor.setCurrentLocation(all.get(i));
+		}
+		islandList = false;
+		return true;
+	}
+
 	private static boolean moreBelow;
 
 	private static int listTop(int oy) {
@@ -224,7 +322,13 @@ public final class VoidHud {
 
 	/** True when the click was on the panel (then the editor doesn't get it). */
 	private static boolean clickPanel(WidgetsConfigurationScreen editor, int height, double mx, double my, int button) {
-		if (!overPanel(editor, height, mx, my) || button != 0) return false;
+		if (islandList) {
+			// the picker is open: nothing behind it can be clicked
+			if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return clickIslands(editor, mx, my);
+			islandList = false;
+			return true;
+		}
+		if (!overPanel(editor, height, mx, my) || button != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		VoidSettings.Data d = VoidSettings.get();
 		int x0 = 4;
 		int y0 = top();
@@ -239,8 +343,9 @@ public final class VoidHud {
 			VoidSettings.save();
 			return true;
 		}
-		if (my < y0 + 20 && mx > x1 - 18) {
+		if (my < y0 + 20 && mx >= x1 - 24) {
 			collapsed = true;
+			islandList = false;
 			return true;
 		}
 		int sy = y0 + 22;
@@ -252,12 +357,23 @@ public final class VoidHud {
 			return true;
 		}
 		int oy = sy + 20;
+		boolean tabLayer = editor.voidLayer() == WidgetManager.ScreenLayer.MAIN_TAB;
 		if (my >= oy && my < oy + 14) {
-			d.hudOneLayout = !d.hudOneLayout;
-			VoidSettings.save();
+			if (tabLayer) islandList = !islandList;
 			return true;
 		}
-		HudWidget selected = editor.voidSelectedWidget();
+		if (tabLayer && my >= height - 4 - 20 - 18 && my < height - 4 - 20 - 4) {
+			long now = System.currentTimeMillis();
+			if (copyArmedAt > 0 && now - copyArmedAt < 4000) {
+				copyArmedAt = 0;
+				editor.setCurrentScreenLayer(editor.voidLayer());
+				copyTab(editor.getCurrentLocation());
+			} else {
+				copyArmedAt = now;
+			}
+			return true;
+		}
+		HudWidget selected = tabLayer ? null : editor.voidSelectedWidget();
 		int by = oy + 18;
 		if (my >= by && my < by + 14) {
 			int tx0 = x1 - 8 - TRACK_W;
@@ -301,25 +417,56 @@ public final class VoidHud {
 		return true;
 	}
 
-	/** Copies the layout of {@code source} to every other island (see the class description). */
+	/**
+	 * The HUD (what is always on screen) is the same on every island: what you set on {@code source} is copied to
+	 * all others - except widgets marked "only on this island" and widgets an island can't have. Removed HUD
+	 * widgets disappear everywhere too. The Tab list is NOT copied: every island has its own.
+	 */
 	public static void sync(@Nullable Location source) {
 		VoidSettings.Data d = VoidSettings.get();
-		if (!d.hudOneLayout || source == null || !WidgetManager.ALLOWED_LOCATIONS.contains(source)) return;
+		if (source == null || !WidgetManager.ALLOWED_LOCATIONS.contains(source)) return;
+		try {
+			LayerConfig src = WidgetManager.getScreenConfig(source).get(WidgetManager.ScreenLayer.HUD);
+			for (Location loc : WidgetManager.ALLOWED_LOCATIONS) {
+				if (loc == source) continue;
+				LayerConfig dst = WidgetManager.getScreenConfig(loc).get(WidgetManager.ScreenLayer.HUD);
+				for (Map.Entry<String, WidgetConfig> e : src.widgets().entrySet()) {
+					String id = e.getKey();
+					if (d.hudIslandOnly.contains(id)) continue;
+					HudWidget widget = WidgetManager.WIDGET_INSTANCES.get(id);
+					if (widget == null || !widget.getInformation().available().test(loc)) continue;
+					WidgetConfig cfg = e.getValue();
+					dst.widgets().put(id, new WidgetConfig(cfg.config().map(JsonObject::deepCopy), cfg.position()));
+				}
+				// taken off the HUD here (and possible here) -> off everywhere
+				dst.widgets().keySet().removeIf(id -> {
+					if (src.widgets().containsKey(id) || d.hudIslandOnly.contains(id)) return false;
+					HudWidget widget = WidgetManager.WIDGET_INSTANCES.get(id);
+					return widget != null && widget.getInformation().available().test(source);
+				});
+			}
+			WidgetManager.saveConfig();
+		} catch (Exception e) {
+			LogUtils.getLogger().warn("[Demon] Could not copy the HUD layout to the other islands", e);
+		}
+	}
+
+	/** "Copy to all islands" in the Tab list: this island's tab layout (and hidden tab widgets) everywhere. */
+	private static void copyTab(Location source) {
+		if (!WidgetManager.ALLOWED_LOCATIONS.contains(source)) return;
 		try {
 			ScreenConfig from = WidgetManager.getScreenConfig(source);
 			for (Location loc : WidgetManager.ALLOWED_LOCATIONS) {
 				if (loc == source) continue;
 				ScreenConfig to = WidgetManager.getScreenConfig(loc);
-				for (WidgetManager.ScreenLayer layer : WidgetManager.ScreenLayer.values()) {
+				for (WidgetManager.ScreenLayer layer : new WidgetManager.ScreenLayer[]{WidgetManager.ScreenLayer.MAIN_TAB, WidgetManager.ScreenLayer.SECONDARY_TAB}) {
 					LayerConfig src = from.get(layer);
 					LayerConfig dst = to.get(layer);
+					dst.widgets().clear();
 					for (Map.Entry<String, WidgetConfig> e : src.widgets().entrySet()) {
-						String id = e.getKey();
-						if (d.hudIslandOnly.contains(id)) continue;
-						HudWidget widget = WidgetManager.WIDGET_INSTANCES.get(id);
+						HudWidget widget = WidgetManager.WIDGET_INSTANCES.get(e.getKey());
 						if (widget == null || !widget.getInformation().available().test(loc)) continue;
-						WidgetConfig cfg = e.getValue();
-						dst.widgets().put(id, new WidgetConfig(cfg.config().map(JsonObject::deepCopy), cfg.position()));
+						dst.widgets().put(e.getKey(), new WidgetConfig(e.getValue().config().map(JsonObject::deepCopy), e.getValue().position()));
 					}
 				}
 				try {
@@ -331,7 +478,7 @@ public final class VoidHud {
 			}
 			WidgetManager.saveConfig();
 		} catch (Exception e) {
-			LogUtils.getLogger().warn("[Demon] Could not copy the HUD layout to the other islands", e);
+			LogUtils.getLogger().warn("[Demon] Could not copy the tab list to the other islands", e);
 		}
 	}
 }

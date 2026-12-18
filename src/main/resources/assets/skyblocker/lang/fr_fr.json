@@ -1435,7 +1435,7 @@
     "skyblocker.waypoints.groupType.normal": "Normal",
     "skyblocker.waypoints.throughWalls": "Afficher à Travers les Murs",
     "skyblocker.waypoints.waypointType": "Type de Marqueur",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.config.helpers.hoppitysHunt": "Hoppity’s Hunt",
     "skyblocker.config.helpers.hoppitysHunt.enableEggFinder.@Tooltip": "Surligne les Oeufs en Chocolat pendant la Hoppity's Hunt.\nLes oeufs nouvellement découverts sont automatiquement partagés entre les joueurs qui ont activé cette fonctionnalité.",
     "skyblocker.config.helpers.hoppitysHunt.sendEggFoundMessages": "Envoyer les Messages des Oeufs Trouvés",

@@ -27,7 +27,7 @@ public class CalculatorCommand {
 
 	@Init
 	public static void init() {
-		ClientCommandRegistrationCallback.EVENT.register(CalculatorCommand::calculate);
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("calculator")) ClientCommandRegistrationCallback.EVENT.register(CalculatorCommand::calculate);
 	}
 
 	private static void calculate(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext registryAccess) {

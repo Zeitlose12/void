@@ -25,6 +25,8 @@ public final class DemonCanvas {
 	public int maxPixels = 3;
 	/** Largest size relative to Minecraft's GUI scale (1 = exactly Minecraft's size, like Light). */
 	public float maxScale = 1f;
+	/** Extra size the user chose (below 1: smaller than Minecraft's GUI size, not snapped to whole pixels). */
+	public float userScale = 1f;
 	private final List<Hit> hits = new ArrayList<>();
 	private final long openedAt = System.currentTimeMillis();
 	private boolean animate = true;
@@ -55,6 +57,7 @@ public final class DemonCanvas {
 		pixels = Math.min(pixels, Math.max(1, (int) Math.round(gui * maxScale)));
 		float s = pixels / (float) gui;
 		if (s < 1f) s = Math.min(1f, fit);
+		if (userScale > 0f && userScale < 1f) s = Math.min(s * userScale, fit);
 		scale = s;
 		ox = (screenW - w * scale) / 2f;
 		oy = (screenH - h * scale) / 2f;
@@ -67,6 +70,7 @@ public final class DemonCanvas {
 
 	public void begin(GuiGraphicsExtractor g) {
 		hits.clear();
+		rightHits.clear();
 		clips.clear();
 		offX = 0;
 		offY = 0;
@@ -178,6 +182,27 @@ public final class DemonCanvas {
 		hits.add(new Hit(ax, ay, bx, by, action));
 	}
 
+	/** A target for the right mouse button (no clip, no offset: for fixed buttons). */
+	private final List<Hit> rightHits = new ArrayList<>();
+
+	public void rightHit(int ax, int ay, int bx, int by, Runnable action) {
+		rightHits.add(new Hit(ax + offX, ay + offY, bx + offX, by + offY, action));
+	}
+
+	/** Runs the topmost right-click target under the mouse; true if there was one. */
+	public boolean clickRight(double screenX, double screenY) {
+		int x = x(screenX);
+		int y = y(screenY);
+		for (int i = rightHits.size() - 1; i >= 0; i--) {
+			Hit hit = rightHits.get(i);
+			if (x >= hit.ax && x < hit.bx && y >= hit.ay && y < hit.by) {
+				hit.action.run();
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Runs the topmost click target under the mouse; true if there was one. */
 	public boolean click(double screenX, double screenY) {
 		int x = x(screenX);
@@ -202,6 +227,21 @@ public final class DemonCanvas {
 		String t = text;
 		while (t.length() > 1 && font.width(t + "…") > width) t = t.substring(0, t.length() - 1);
 		return t + "…";
+	}
+
+	/** Shortens a text component with "…" until it fits, keeping its colour. */
+	public static net.minecraft.network.chat.Component fitComponent(Font font, net.minecraft.network.chat.Component text, int width) {
+		if (font.width(text) <= width) return text;
+		net.minecraft.network.chat.Style style = text.getStyle();
+		if (style.getColor() == null) {
+			for (net.minecraft.network.chat.Component part : text.getSiblings()) {
+				if (part.getStyle().getColor() != null) {
+					style = part.getStyle();
+					break;
+				}
+			}
+		}
+		return net.minecraft.network.chat.Component.literal(fit(font, text.getString(), width)).withStyle(style);
 	}
 
 	/** Splits text into lines that fit (also on line breaks, so no "LF" boxes show up). */

@@ -71,7 +71,7 @@ public class MythologicalRitual {
 		UseItemCallback.EVENT.register(MythologicalRitual::onUseItem);
 		ClientReceiveMessageEvents.ALLOW_GAME.register(MythologicalRitual::onChatMessage);
 		ClientPlayConnectionEvents.JOIN.register((_, _, _) -> reset());
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("diana")
+		if (de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("diana")) ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> dispatcher.register(literal(SkyblockerMod.NAMESPACE).then(literal("diana")
 				.then(literal("clearGriffinBurrows").executes(_ -> {
 					reset();
 					return Command.SINGLE_SUCCESS;

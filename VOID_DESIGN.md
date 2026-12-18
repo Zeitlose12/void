@@ -1,6 +1,6 @@
 # Void – design plan
 
-Look: Liquid Glass (frosted panels, soft borders, real blur behind the window). Every redesigned screen is only a new look on top of Hypixel's own menu: each button clicks the real Hypixel slot, Void never clicks by itself.
+Look: frosted glass (frosted panels, soft borders, real blur behind the window). Every redesigned screen is only a new look on top of Hypixel's own menu: each button clicks the real Hypixel slot, Void never clicks by itself.
 
 ## Auction House (redo of Skyblocker's fancy AH)
 Skyblocker has: category tabs left (6), search field, sort (Highest / Lowest / Ending soon / Random), rarity filter, type (All / BIN / Auction), reset filters, back, cheap-BIN highlight, auction view with price / bid and buy button.

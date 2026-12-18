@@ -24,7 +24,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -43,10 +42,8 @@ import de.hysky.skyblocker.utils.scheduler.Scheduler;
 
 public class SkyblockerCreditsScreen extends Screen {
 	private static final Logger LOGGER = LogUtils.getLogger();
-	private static final Component TITLE = Component.literal("Skyblocker Credits");
+	private static final Component TITLE = Component.literal("Demon Credits");
 	private static final Identifier CREDITS_FILE = SkyblockerMod.id("credits.json");
-	private static final Identifier LOGO = SkyblockerMod.id("logo.png");
-	private static final Identifier VIGNETTE = Identifier.withDefaultNamespace("textures/misc/credits_vignette.png");
 	private static final Music SKYBLOCKER_CREDITS_MUSIC = new Music(SoundEvents.MUSIC_DISC_CREATOR, 0, 0, true);
 	private static final Component SECTION_HEADING = Component.literal("================").withStyle(ChatFormatting.WHITE);
 	private static final float SPEEDUP_FACTOR = 5f;
@@ -56,6 +53,8 @@ public class SkyblockerCreditsScreen extends Screen {
 	private final List<FormattedCharSequence> lines = new ArrayList<>();
 	private final List<Component> narratorComponents = new ArrayList<>();
 	private final IntSet centredLines = new IntOpenHashSet();
+	private final IntSet headingLines = new IntOpenHashSet();
+	private boolean headingNext;
 	private int totalScrollLength;
 	private boolean speedupActive;
 	private final IntSet speedupModifiers = new IntOpenHashSet();
@@ -87,11 +86,7 @@ public class SkyblockerCreditsScreen extends Screen {
 	public void tick() {
 		this.minecraft.getMusicManager().tick();
 		this.minecraft.getSoundManager().tick(false);
-		float maxScroll = this.totalScrollLength + this.height + this.height + 24;
-
-		if (this.scroll > maxScroll) {
-			this.onClose();
-		}
+		// Demon: scrolled by hand, so it never closes on its own
 	}
 
 	@Override
@@ -132,6 +127,40 @@ public class SkyblockerCreditsScreen extends Screen {
 					.map(Person::getName)
 					.toList();
 
+			// Demon: Demon's own credits first, then everything from Skyblocker
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addCreditsLine(Component.literal("Demon").withStyle(ChatFormatting.LIGHT_PURPLE), true, true);
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addEmptyLine();
+			this.addEmptyLine();
+			this.addCreditsLine(Component.literal("Made by Grundsteuer").withStyle(ChatFormatting.WHITE), true, true);
+			this.addEmptyLine();
+			this.addCreditsLine(Component.literal("A fork of Skyblocker - every Skyblocker feature").withStyle(ChatFormatting.GRAY), true, true);
+			this.addCreditsLine(Component.literal("and the base of this mod are the work of").withStyle(ChatFormatting.GRAY), true, true);
+			this.addCreditsLine(Component.literal("the Skyblocker team, listed below.").withStyle(ChatFormatting.GRAY), true, true);
+			this.addEmptyLine();
+			this.addEmptyLine();
+			this.addCreditsLine(Component.literal("Thanks to").withStyle(ChatFormatting.YELLOW), true, true);
+			this.addEmptyLine();
+			String[][] thanks = {
+					{"DyeAddons by Anlg", "dye data and formulas (Apache-2.0)"},
+					{"SBO by SkyblockOverhaul", "idea: Tracking from /stats (Apache-2.0)"},
+					{"SkyHanni", "ideas for the RNG Meter and the slayer profit tracker"},
+					{"SkyHanni-REPO", "slayer profit item list (MIT)"},
+					{"SkyHelper-Networth", "where Hypixel keeps wardrobe and toolkits"}};
+			for (String[] t : thanks) {
+				this.addCreditsLine(Component.literal(t[0]).withStyle(ChatFormatting.WHITE), true, true);
+				this.addCreditsLine(Component.literal(t[1]).withStyle(ChatFormatting.GRAY), true, true);
+				this.addEmptyLine();
+			}
+			this.addEmptyLine();
+			this.addEmptyLine();
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addCreditsLine(Component.literal("Skyblocker").withStyle(ChatFormatting.GOLD), true, true);
+			this.addCreditsLine(SECTION_HEADING, true, false);
+			this.addEmptyLine();
+			this.addEmptyLine();
+
 			this.addCreditsLine(SECTION_HEADING, true, false);
 			this.addCreditsLine(Component.literal("Authors").withStyle(ChatFormatting.YELLOW), true, true);
 			this.addCreditsLine(SECTION_HEADING, true, false);
@@ -139,7 +168,7 @@ public class SkyblockerCreditsScreen extends Screen {
 			this.addEmptyLine();
 
 			for (Author author : credits.authors()) {
-				this.addCreditsLine(author.asText(), false, true);
+				this.addCreditsLine(author.asText(), true, true);
 				this.addEmptyLine();
 			}
 
@@ -164,8 +193,10 @@ public class SkyblockerCreditsScreen extends Screen {
 			this.addEmptyLine();
 			this.addEmptyLine();
 
-			for (String contributor : contributors) {
-				this.addCreditsLine(Component.literal(contributor).withStyle(ChatFormatting.WHITE), false, true);
+			// Demon: three names per line, so the list isn't endless
+			for (int c = 0; c < contributors.size(); c += 3) {
+				String row = String.join("   ·   ", contributors.subList(c, Math.min(contributors.size(), c + 3)));
+				this.addCreditsLine(Component.literal(row).withStyle(ChatFormatting.WHITE), true, true);
 			}
 			this.addCreditsLine(Component.literal("and any other code contributors not listed").withStyle(ChatFormatting.WHITE), false, true);
 			this.addEmptyLine();
@@ -232,11 +263,19 @@ public class SkyblockerCreditsScreen extends Screen {
 	}
 
 	private void addEmptyLine() {
+		// Demon: never two empty lines in a row
+		if (!this.lines.isEmpty() && this.lines.getLast() == FormattedCharSequence.EMPTY) return;
 		this.lines.add(FormattedCharSequence.EMPTY);
 		this.narratorComponents.add(CommonComponents.EMPTY);
 	}
 
 	private void addCreditsLine(Component text, boolean centred, boolean narratable) {
+		// Demon: no "=====" rules - the title between them becomes a glass bar instead
+		if (text == SECTION_HEADING) {
+			this.headingNext = !this.headingNext;
+			return;
+		}
+		if (this.headingNext) this.headingLines.add(this.lines.size());
 		if (centred) {
 			this.centredLines.add(this.lines.size());
 		}
@@ -248,56 +287,65 @@ public class SkyblockerCreditsScreen extends Screen {
 		}
 	}
 
+	/**
+	 * Demon: a glass panel instead of the scrolling vanilla-style credits. "◆ Demon" big in the accent colour on top,
+	 * all credits under it, scrolled with the mouse wheel (the old scroll started below the screen, so it looked empty).
+	 */
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		this.extractVignette(graphics);
-
-		this.scroll = Math.max(0f, this.scroll + a * this.scrollSpeed);
-		int logoX = this.width / 2 - 128;
-		int logoY = this.height + 50;
-		float yOffs = -this.scroll;
-
+		int pw = Math.min(480, this.width - 40);
+		int x0 = (this.width - pw) / 2;
+		int y0 = 16;
+		int y1 = this.height - 16;
+		de.hysky.skyblocker.voidmod.Glass.floating(graphics, x0, y0, x0 + pw, y1, 1f);
+		// the name, like on the top left of the menu, just bigger
+		Component name = Component.literal("◆ Demon").withStyle(ChatFormatting.BOLD);
 		graphics.pose().pushMatrix();
-		graphics.pose().translate(0f, yOffs);
-		graphics.nextStratum();
+		graphics.pose().translate(this.width / 2f, y0 + 12);
+		graphics.pose().scale(2f, 2f);
+		graphics.centeredText(this.font, name, 0, 0, de.hysky.skyblocker.voidmod.Glass.accent());
+		graphics.pose().popMatrix();
+		graphics.centeredText(this.font, Component.literal("Credits"), this.width / 2, y0 + 34, de.hysky.skyblocker.voidmod.Glass.TEXT_DIM);
+		int top = y0 + 50;
+		int bottom = y1 - 8;
+		graphics.fill(x0 + 12, top - 4, x0 + pw - 12, top - 3, de.hysky.skyblocker.voidmod.Glass.argb(0.15f, 0xFFFFFF));
 
-		this.extractLogo(graphics, this.width, logoY);
-		int yPos = logoY + 100;
-
+		int contentH = this.lines.size() * 12;
+		float maxScroll = Math.max(0, contentH - (bottom - top));
+		this.scroll = Math.max(0f, Math.min(maxScroll, this.scroll));
+		graphics.enableScissor(x0, top, x0 + pw, bottom);
+		int yPos = top - (int) this.scroll;
 		for (int i = 0; i < this.lines.size(); i++) {
-			if (i == this.lines.size() - 1) {
-				float diff = yPos + yOffs - ((float) this.height / 2 - 6);
-
-				if (diff < 0f) {
-					graphics.pose().translate(0f, -diff);
-				}
-			}
-
-			if (yPos + yOffs + 12f + 8f > 0f && yPos + yOffs < this.height) {
+			if (yPos + 12 > top && yPos < bottom) {
 				FormattedCharSequence line = this.lines.get(i);
-
-				if (this.centredLines.contains(i)) {
-					graphics.centeredText(this.font, line, logoX + 128, yPos, CommonColors.WHITE);
+				if (this.headingLines.contains(i)) {
+					// a soft accent bar with the title, like the section headers in /demon
+					int bx0 = x0 + 24;
+					int bx1 = x0 + pw - 24;
+					de.hysky.skyblocker.voidmod.Glass.round(graphics, bx0, yPos - 3, bx1, yPos + 11,
+							de.hysky.skyblocker.voidmod.Glass.argb(0.16f, de.hysky.skyblocker.voidmod.Glass.accentRgb()));
+					graphics.centeredText(this.font, line, this.width / 2, yPos, CommonColors.WHITE);
+				} else if (this.centredLines.contains(i)) {
+					graphics.centeredText(this.font, line, this.width / 2, yPos, CommonColors.WHITE);
 				} else {
-					graphics.text(this.font, line, logoX, yPos, CommonColors.WHITE);
+					graphics.text(this.font, line, x0 + 16, yPos, CommonColors.WHITE);
 				}
 			}
-
 			yPos += 12;
 		}
-
-		graphics.pose().popMatrix();
+		graphics.disableScissor();
+		if (maxScroll > 0 && this.scroll < maxScroll) {
+			graphics.centeredText(this.font, Component.literal("scroll for more ↓"), this.width / 2, y1 - 10, de.hysky.skyblocker.voidmod.Glass.TEXT_DIM);
+		}
 	}
 
-	private void extractVignette(GuiGraphicsExtractor graphics) {
-		graphics.blit(RenderPipelines.VIGNETTE, VIGNETTE, 0, 0, 0f, 0f, this.width, this.height, this.width, this.height);
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		this.scroll -= (float) verticalAmount * 24f;
+		return true;
 	}
 
-	private void extractLogo(GuiGraphicsExtractor graphics, int width, int heightOffset) {
-		int logoX = width / 2 - 128;
-		graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, logoX, heightOffset, 0f, 0f, 256, 64, 256, 64, CommonColors.WHITE);
-	}
 
 	@Override
 	protected void extractMenuBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {

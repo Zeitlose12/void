@@ -24,6 +24,17 @@ import de.hysky.skyblocker.utils.Formatters;
 import de.hysky.skyblocker.utils.render.GuiHelper;
 
 public class CorpseList extends ContainerObjectSelectionList<RewardList.AbstractEntry> {
+	/** Demon: no full-width Minecraft bars and list texture - the list sits on Demon's glass panel. */
+	@Override
+	protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListSeparators(graphics);
+	}
+
+	@Override
+	protected void extractListBackground(GuiGraphicsExtractor graphics) {
+		if (!de.hysky.skyblocker.voidmod.VoidHudStyle.ENABLED) super.extractListBackground(graphics);
+	}
+
 	private static final Logger LOGGER = LoggerFactory.getLogger(CorpseList.class);
 	private static final int BORDER_COLOR = 0xFF6C7086;
 	private static final int INNER_MARGIN = 2;

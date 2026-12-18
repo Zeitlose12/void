@@ -1387,7 +1387,7 @@
     "skyblocker.shortcuts.keyBinding.tooltip": "Parancs futtatása mikor megnyomsz egy billentyűt.",
     "skyblocker.customArmorTrims.removed": "A tárgy egyedi páncéldísze eltávolítva.",
     "skyblocker.gardenPlots.openDesk": "Asztal Megnyitása",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.config.uiAndVisuals.smoothAOTE.predictive": "Prediktív Algoritmus",
     "skyblocker.config.uiAndVisuals.smoothAOTE.predictive.@Tooltip": "Megjósolja, hogy hol ér véget a teleportálás. Ekkor nem lesz hozzáadott lag, de néh lehet, hogy rossz és ekkor elromlik.",
     "skyblocker.config.hunting.lassoHud": "Lasszó HUD",

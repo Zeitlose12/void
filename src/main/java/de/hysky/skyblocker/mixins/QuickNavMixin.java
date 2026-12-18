@@ -28,6 +28,8 @@ public abstract class QuickNavMixin extends QuickNavScreenMixin {
 	@Inject(method = "init()V", at = @At(value = "TAIL"))
 	protected void skyblocker$initQuickNav(CallbackInfo ci) {
 		Screen instance = (Screen) (Object) this;
+		// Demon's Bazaar / AH window has its own layout: the inventory buttons would lie on top of it
+		if (instance instanceof de.hysky.skyblocker.voidmod.VoidChestScreen) return;
 		if (Utils.isOnSkyblock() && SkyblockerConfigManager.get().quickNav.enableQuickNav && Minecraft.getInstance().player != null && !Minecraft.getInstance().player.isCreative() && !CatharsisCompatibility.isGuiElementHidden("skyblocker:quickNavigation")) {
 			for (QuickNavButton quickNavButton : this.quickNavButtons = QuickNav.init(instance.getTitle().getString().trim())) {
 				instance.addWidget(quickNavButton);

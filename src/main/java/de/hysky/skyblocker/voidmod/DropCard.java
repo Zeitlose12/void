@@ -82,7 +82,19 @@ public final class DropCard {
 		current = new Card(copy, design, price, tierText, tierColor, dye, System.currentTimeMillis());
 		Minecraft mc = Minecraft.getInstance();
 		float volume = VoidDrops.get().volume;
-		if (mc.player != null && volume > 0.01f) mc.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, volume, 1f);
+		if (mc.player != null && volume > 0.01f) playSound(mc, volume);
+	}
+
+	/**
+	 * The drop sound as a menu sound (Master volume, not "Players", so it is as loud as other mods' sounds). Minecraft
+	 * plays one sound at most at 100 %: above that (up to 500 %) it is played several times at once, which is louder.
+	 */
+	static void playSound(Minecraft mc, float volume) {
+		int copies = Math.max(1, (int) Math.ceil(volume - 0.001f));
+		float each = Math.min(1f, volume / copies);
+		for (int i = 0; i < copies; i++) {
+			mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, each));
+		}
 	}
 
 	/** 1.234.567 → "1,2M" like the Light cards. */

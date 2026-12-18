@@ -30,7 +30,7 @@ import net.minecraft.resources.Identifier;
 
 import de.hysky.skyblocker.skyblock.fancybars.BarPositioner.BarLocation;
 
-public class StatusBarsConfigScreen extends Screen {
+public class StatusBarsConfigScreen extends Screen implements de.hysky.skyblocker.voidmod.DemonSkin {
 	private static final Identifier HOTBAR_TEXTURE = Identifier.withDefaultNamespace("hud/hotbar");
 	private static final int HOTBAR_WIDTH = 182;
 	private static final float RESIZE_THRESHOLD = 0.75f;

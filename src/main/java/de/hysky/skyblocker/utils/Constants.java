@@ -20,11 +20,25 @@ public interface Constants {
 	 */
 	Pattern PLAYER_NAME = Pattern.compile("(?:\\[[0-9]+\\] )?(?:[" + Constants.LEVEL_EMBLEMS + "] )?(?:\\[[A-Z+]+\\] )?([A-Za-z0-9_]+)");
 
-	/** Demon: every chat message of the mod starts with "[Demon]" (Skyblocker's original said "[Skyblocker]"). */
+	/** Demon's chat prefix for every message: "◆ Demon » " with "Demon" bold in a pink → purple gradient. */
 	Supplier<MutableComponent> PREFIX = () -> Component.empty()
-			.append(Component.literal("[").withStyle(ChatFormatting.GRAY))
-			.append(Component.literal("Demon").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD))
-			.append(Component.literal("] ").withStyle(ChatFormatting.GRAY));
+			.append(demonGradient("◆ Demon").withStyle(ChatFormatting.BOLD))
+			.append(Component.literal(" » ").withStyle(ChatFormatting.DARK_GRAY));
+
+	/** Text in Demon's pink → purple gradient (one colour per letter). "◆ Demon" uses colours worked out once. */
+	static MutableComponent demonGradient(String string) {
+		if (string.equals("◆ Demon")) {
+			MutableComponent fixed = Component.empty();
+			for (int i = 0; i < string.length(); i++) fixed.append(Component.literal(string.substring(i, i + 1)).withColor(DemonGradient.COLORS[i]));
+			return fixed;
+		}
+		MutableComponent component = Component.empty();
+		int n = Math.max(1, string.length() - 1);
+		for (int i = 0; i < string.length(); i++) {
+			component.append(Component.literal(string.substring(i, i + 1)).withColor(OkLabColor.interpolate(0xFF6AD5, 0x9B6BFF, (float) i / n)));
+		}
+		return component;
+	}
 
 	static Component createSkyblockerGradient(String string) {
 		MutableComponent component = Component.empty();
@@ -35,6 +49,17 @@ public interface Constants {
 		return component;
 	}
 
+
+	/** The colours of "◆ Demon", worked out once (chat listeners build the prefix often). */
+	final class DemonGradient {
+		static final int[] COLORS = new int[7];
+
+		static {
+			for (int i = 0; i < 7; i++) COLORS[i] = OkLabColor.interpolate(0xFF6AD5, 0x9B6BFF, i / 6f);
+		}
+
+		private DemonGradient() {}
+	}
 
 	List<String> SEYMOUR_IDS = List.of("VELVET_TOP_HAT", "CASHMERE_JACKET", "SATIN_TROUSERS", "OXFORD_SHOES");
 

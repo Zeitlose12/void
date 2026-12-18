@@ -230,6 +230,8 @@ public class ProfileViewerScreen extends Screen {
 
 	@Init
 	public static void initClass() {
+		// Demon: Skyblocker's profile viewer is left out - no /pv command, no download of the collections at start
+		if (!de.hysky.skyblocker.voidmod.VoidHidden.keepCommands("profileViewer")) return;
 		fetchCollectionsData(); // caching on launch
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, _) -> {

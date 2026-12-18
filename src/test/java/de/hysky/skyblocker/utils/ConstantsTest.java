@@ -12,6 +12,6 @@ public class ConstantsTest {
 
 	@Test
 	void testPrefix() {
-		Assertions.assertEquals("[Demon] ", Constants.PREFIX.get().getString());
+		Assertions.assertEquals("◆ Demon » ", Constants.PREFIX.get().getString());
 	}
 }

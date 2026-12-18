@@ -1037,7 +1037,7 @@
     "skyblocker.config.dungeons.map.roomLabelType.@Tooltip": "Применяется только к обычным комнатам и комнате-ловушке!",
     "skyblocker.config.dungeons.map.roomLabelType.ROOM_NAME": "Название комнаты",
     "skyblocker.config.dungeons.map.roomLabelType.ROOM_NAME_AND_SECRETS_FOUND": "Название комнаты & секретов найдено",
-    "key.category.skyblocker.main": "Skyblocker",
+    "key.category.skyblocker.main": "Demon",
     "skyblocker.bars.config.commonPosition.RIGHT": "Справа",
     "skyblocker.config.chat.chatRules.screen.ruleScreen.formatting": "Все исходящие сообщения форматируемы с помощью кодов форматирования (с использованием символа &).",
     "skyblocker.config.chat.chatRules.screen.ruleScreen.outputField.@Placeholder": "Оставьте пустым, чтобы ничего не отображалось.",

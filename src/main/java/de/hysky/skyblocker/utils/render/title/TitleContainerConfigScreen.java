@@ -23,7 +23,7 @@ import de.hysky.skyblocker.utils.EnumUtils;
 import de.hysky.skyblocker.utils.render.gui.BasicWidget;
 import de.hysky.skyblocker.utils.render.gui.EmptyWidget;
 
-public class TitleContainerConfigScreen extends HudConfigScreen {
+public class TitleContainerConfigScreen extends HudConfigScreen implements de.hysky.skyblocker.voidmod.DemonSkin {
 	public static final float MIN_TITLE_SCALE = 30f;
 	public static final float MAX_TITLE_SCALE = 140f;
 	// ImmutableSet preserves insertion order

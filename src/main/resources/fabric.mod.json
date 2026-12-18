@@ -3,7 +3,7 @@
   "id": "skyblocker",
   "version": "${version}",
   "name": "Demon",
-  "description": "Hypixel SkyBlock mod by Grundsteuer - a personal fork of Skyblocker with a new look. Skyblocker is made by the authors below (LGPL-3.0).",
+  "description": "Hypixel SkyBlock mod by Grundsteuer - a fork of Skyblocker with a frosted-glass look and own tools. Replaces Skyblocker (don't install both). Skyblocker is made by the authors below (LGPL-3.0). Not affiliated with Hypixel.",
   "authors": ["Grundsteuer (Demon)", "LifeIsAParadox/wohlhabend", "kevinthegreat1", "AzureAaron", "viciscat", "Emirlol", "olim88", "Alex33856"],
   "contributors": ["xMrVizzy", "d3dx9", "ExternalTime", "Zailer43", "TacoMonkey", "KonaeAkira", "Fix3dll", "null2264",
     "HyperSoop", "edgarogh", "TheColdPot", "Julienraptor01", "ADON15c", "catandA", "msg-programs", "lantice3720",
@@ -11,16 +11,22 @@
     "LegendaryLilac", "Ghost-3", "esteban4567890", "Fluboxer", "VeritasDL", "TheDearbear", "BigloBot", "f3shqt",
     "UpFault", "Vricken", "IBeHunting", "nea89o", "GatienDoesStuff"],
   "contact": {
-    "homepage": "https://hysky.de",
-    "sources": "https://github.com/SkyblockerMod/Skyblocker",
-    "issues": "https://github.com/SkyblockerMod/Skyblocker/issues"
+    "homepage": "https://github.com/Zeitlose12/void",
+    "sources": "https://github.com/Zeitlose12/void",
+    "issues": "https://github.com/Zeitlose12/void/issues"
   },
   "license": "LGPL-3.0-or-later",
-  "icon": "assets/skyblocker/icon.png",
+  "icon": "assets/skyblocker/demon_icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
       "de.hysky.skyblocker.SkyblockerMod"
+    ],
+    "iconographic:imc/item": [
+      "de.hysky.skyblocker.voidmod.DemonIconographic::setupItemCompat"
+    ],
+    "skyblockapi:imc/pv-profile": [
+      "de.hysky.skyblocker.voidmod.DemonDyeLive::onPvLoad"
     ],
     "modmenu": [
       "de.hysky.skyblocker.compatibility.modmenu.ModMenuEntry"

@@ -3,6 +3,7 @@ package de.hysky.skyblocker.voidmod;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import org.jspecify.annotations.Nullable;
@@ -56,8 +57,9 @@ public class VoidMenuScreen extends Screen {
 	private static final int SETTINGS = -1;
 	private static final int DISCORD = -2;
 	private static final int METER = -3;
-	private static final int GLFW_ESCAPE = 256;
-	private static final int GLFW_BACKSPACE = 259;
+	private static final int START = -4;
+	private static final int GLFW_ESCAPE = com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+	private static final int GLFW_BACKSPACE = com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE;
 
 	private final @Nullable Screen parent;
 	private final DemonCanvas canvas = new DemonCanvas(W, H);
@@ -69,7 +71,7 @@ public class VoidMenuScreen extends Screen {
 	}
 
 	private final List<ConfigCategory> categories = new ArrayList<>();
-	private int page;
+	private int page = START;
 	private int mainScroll;
 	private int mainHeight;
 	private String query = "";
@@ -87,7 +89,11 @@ public class VoidMenuScreen extends Screen {
 	 * One feature: a group of options (or a single loose option). {@code master} is the group's real on/off
 	 * option if it has one; otherwise the card's switch stands for all its on/off options together.
 	 */
-	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options) {
+	private record Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options, boolean loose) {
+		Card(String title, String category, @Nullable Option<Boolean> master, List<Option<Boolean>> bools, List<Option<?>> options) {
+			this(title, category, master, bools, options, false);
+		}
+
 		boolean hasSwitch() {
 			return master != null || !bools.isEmpty();
 		}
@@ -133,8 +139,13 @@ public class VoidMenuScreen extends Screen {
 		return categoryNames;
 	}
 
+	/** "What's new" lines still to show (null = not looked up yet). */
+	private @org.jspecify.annotations.Nullable List<String> whatsNew;
+
 	@Override
 	protected void init() {
+		if (whatsNew == null) whatsNew = DemonUpdate.whatsNew();
+		DemonTextInput.start(this); // 26.3: letters only arrive while text input is on
 		canvas.layout(this.width, this.height);
 		ui = DemonFont.get(DemonFont.pixels(canvas));
 	}
@@ -144,6 +155,15 @@ public class VoidMenuScreen extends Screen {
 	private List<Card> cards(ConfigCategory category) {
 		List<Card> out = new ArrayList<>();
 		String cat = category.name().getString();
+		// Skyblocker's options without a group: one "More options" block under the features (as single cards
+		// when searching)
+		List<Option<?>> loose = new ArrayList<>();
+		OptionGroup root = category.rootGroup();
+		if (root != null) {
+			for (Option<?> o : root.options()) {
+				if (!VoidHidden.hidden(o.name()) && !(o instanceof LabelOption)) loose.add(o);
+			}
+		}
 		for (OptionGroup group : category.groups()) {
 			if (VoidHidden.hidden(group.name())) continue;
 			List<Option<?>> shown = new ArrayList<>();
@@ -167,6 +187,13 @@ public class VoidMenuScreen extends Screen {
 				if (master == null && isMainSwitch(b, title)) master = b;
 			}
 			out.add(new Card(title, cat, master, bools, shown));
+		}
+		if (!loose.isEmpty()) {
+			if (query.isEmpty()) {
+				out.add(new Card("More options", cat, null, List.of(), loose, true));
+			} else {
+				for (Option<?> o : loose) out.add(new Card(o.name().getString(), cat, bool(o), bool(o) == null ? List.of() : List.of(bool(o)), List.of(o)));
+			}
 		}
 		return out;
 	}
@@ -243,7 +270,7 @@ public class VoidMenuScreen extends Screen {
 			picker = null;
 			this.minecraft.execute(() -> this.minecraft.gui.setScreen(this.parent));
 			if (this.minecraft.player != null) {
-				this.minecraft.player.sendSystemMessage(Component.literal("◆ Demon: the menu hit an error – closed the window instead of crashing.").withStyle(ChatFormatting.RED));
+				this.minecraft.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal("The menu hit an error – closed the window instead of crashing.").withStyle(ChatFormatting.RED)));
 			}
 		}
 	}
@@ -263,17 +290,64 @@ public class VoidMenuScreen extends Screen {
 			settings(g, mx, my);
 		} else if (page == DISCORD && query.isEmpty()) {
 			discord(g, mx, my);
-		} else if (page == METER && query.isEmpty()) {
+		} else if ((page == METER || page == START) && query.isEmpty()) {
 			settings(g, mx, my);
 		} else {
 			main(g, mx, my);
 		}
 		if (picker != null) picker.draw(g, this.ui, canvas, mx, my, W - 10 - DemonColorPicker.W, H - DemonColorPicker.H - 8);
+		if (whatsNew != null && !whatsNew.isEmpty()) whatsNewWindow(g, mx, my);
 		canvas.end(g);
 	}
 
+	/** "What's new in Demon N": once after an update, over the menu; Got it / × / Esc closes it for good. */
+	private void whatsNewWindow(GuiGraphicsExtractor g, int mx, int my) {
+		g.fill(0, 0, W, H, Glass.argb(0.45f, 0x000000));
+		canvas.hit(0, 0, W, H, () -> { });
+		int w = 340;
+		List<String> wrapped = new java.util.ArrayList<>();
+		for (String line : whatsNew) {
+			List<net.minecraft.util.FormattedCharSequence> parts = this.ui.split(Component.literal(line), w - 34);
+			for (int i = 0; i < parts.size(); i++) {
+				StringBuilder sb = new StringBuilder(i == 0 ? "• " : "  ");
+				parts.get(i).accept((_, _, cp) -> {
+					sb.appendCodePoint(cp);
+					return true;
+				});
+				wrapped.add(sb.toString());
+			}
+		}
+		int lh = this.ui.lineHeight + 3;
+		int h = 32 + wrapped.size() * lh + 32;
+		int x0 = (W - w) / 2;
+		int y0 = (H - h) / 2;
+		// solid, so the menu behind doesn't shine through the text
+		Glass.round(g, x0 + 1, y0 + 2, x0 + w + 1, y0 + h + 2, Glass.argb(0.35f, 0x000000));
+		Glass.round(g, x0, y0, x0 + w, y0 + h, 0xF5181A20);
+		Glass.rimColor(g, x0, y0, x0 + w, y0 + h, 0.55f, Glass.accentRgb());
+		g.text(this.ui, Component.literal("◆ What's new in Demon " + DemonUpdate.currentName()).withStyle(ChatFormatting.BOLD), x0 + 12, y0 + 10, Glass.accent(), true);
+		boolean xh = DemonCanvas.over(mx, my, x0 + w - 20, y0 + 6, x0 + w - 6, y0 + 20);
+		g.text(this.ui, Component.literal("×"), x0 + w - 16, y0 + 9, xh ? Glass.TEXT : Glass.TEXT_DIM, false);
+		canvas.hit(x0 + w - 20, y0 + 4, x0 + w - 4, y0 + 20, this::closeWhatsNew);
+		g.fill(x0 + 10, y0 + 24, x0 + w - 10, y0 + 25, Glass.argb(0.10f, 0xFFFFFF));
+		int ly = y0 + 32;
+		for (String line : wrapped) {
+			g.text(this.ui, Component.literal(line), x0 + 14, ly, Glass.TEXT, false);
+			ly += lh;
+		}
+		int bw = this.ui.width("Got it") + 20;
+		canvas.button(g, this.ui, mx, my, x0 + w - 12 - bw, y0 + h - 22, bw, 16, "Got it", true, this::closeWhatsNew);
+	}
+
+	private void closeWhatsNew() {
+		whatsNew = List.of();
+		DemonUpdate.markSeen();
+	}
+
 	private static final net.minecraft.world.item.ItemStack HUD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ITEM_FRAME);
+	static final net.minecraft.world.item.ItemStack START_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHER_STAR);
 	static final net.minecraft.world.item.ItemStack METER_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EXPERIENCE_BOTTLE);
+	static final net.minecraft.world.item.ItemStack DYES_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DYE.magenta());
 	private static final net.minecraft.world.item.ItemStack DROPS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
 	private static final net.minecraft.world.item.ItemStack DISCORD_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG);
 	private static final net.minecraft.world.item.ItemStack SETTINGS_ICON = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COMPARATOR);
@@ -284,11 +358,14 @@ public class VoidMenuScreen extends Screen {
 	private List<DemonFrame.Item> sidebarItems() {
 		if (sidebar != null) return sidebar;
 		List<DemonFrame.Item> items = new ArrayList<>();
+		items.add(new DemonFrame.Item("start", "Start", START_ICON, false, () -> openPage(START)));
+		items.add(DemonFrame.header("Skyblocker features", false));
 		for (int i = 0; i < categories.size(); i++) {
 			final int index = i;
 			String catName = categories.get(i).name().getString();
 			items.add(new DemonFrame.Item("c" + i, catName, DemonIcons.forName(catName), false, () -> openPage(index)));
 		}
+		items.add(DemonFrame.header("Demon tools", true));
 		items.add(new DemonFrame.Item("hud", "Edit HUD", HUD_ICON, true, () -> {
 			// edit the island you are on (Hub when you are not in SkyBlock)
 			Location here = Utils.getLocation();
@@ -297,6 +374,8 @@ public class VoidMenuScreen extends Screen {
 		}));
 		items.add(new DemonFrame.Item("meter", "RNG Meter", METER_ICON, true, () -> openPage(METER)));
 		items.add(new DemonFrame.Item("rng", "RNG Drops", DROPS_ICON, true, () -> this.minecraft.gui.setScreen(new VoidDropsScreen(this.parent).still())));
+		items.add(new DemonFrame.Item("dyes", "Dyes", DYES_ICON, true, () -> this.minecraft.gui.setScreen(new DemonDyesScreen(this.parent).still())));
+		items.add(DemonFrame.header("Settings", true));
 		items.add(new DemonFrame.Item("discord", "Discord", DISCORD_ICON, true, () -> openPage(DISCORD)));
 		items.add(new DemonFrame.Item("settings", "Settings", SETTINGS_ICON, true, () -> openPage(SETTINGS)));
 		sidebar = items;
@@ -308,6 +387,7 @@ public class VoidMenuScreen extends Screen {
 		if (page == SETTINGS) return "settings";
 		if (page == DISCORD) return "discord";
 		if (page == METER) return "meter";
+		if (page == START) return "start";
 		return "c" + page;
 	}
 
@@ -317,6 +397,7 @@ public class VoidMenuScreen extends Screen {
 		if (page == SETTINGS) return "Demon itself: look, title screen, layout";
 		if (page == DISCORD) return "Your \"Playing Demon\" status";
 		if (page == METER) return "Slayer, Catacombs and mining RNG Meters on your HUD";
+		if (page == START) return "What Demon is and where to find things";
 		return "Skyblocker features · click a line for its options";
 	}
 
@@ -325,6 +406,7 @@ public class VoidMenuScreen extends Screen {
 		if (key.equals("settings")) openPage(SETTINGS);
 		else if (key.equals("discord")) openPage(DISCORD);
 		else if (key.equals("meter")) openPage(METER);
+		else if (key.equals("start")) openPage(START);
 		else if (key.startsWith("c")) {
 			try {
 				openPage(Integer.parseInt(key.substring(1)));
@@ -444,6 +526,148 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
+	/** Demon's slayer profit tracker on the Slayers page: on/off, mob kill coins, where it is placed, reset. */
+	private int slayerProfitCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		VoidSettings.Data d = VoidSettings.get();
+		int green = 0x97C459;
+		Object[][] rows = {
+				{"Show slayer profit tracker", d.slayerProfit, (Runnable) () -> d.slayerProfit = !d.slayerProfit},
+				{"Count mob kill coins (like SkyHanni)", d.slayerProfitMobCoins, (Runnable) () -> d.slayerProfitMobCoins = !d.slayerProfitMobCoins},
+				{"Summary in chat when you leave the area or stop", d.slayerSummary, (Runnable) () -> d.slayerSummary = !d.slayerSummary}};
+		int h = 22 + rows.length * 18 + 42;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, green);
+		g.text(this.ui, Component.literal("Slayer profit").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, green), true);
+		g.text(this.ui, Component.literal("Demon"), r - 8 - this.ui.width("Demon"), y + 7, Glass.TEXT_DIM, true);
+		for (int i = 0; i < rows.length; i++) {
+			int ry = y + 22 + i * 18;
+			if (ry + 14 < top || ry > bottom) continue;
+			boolean on = (Boolean) rows[i][1];
+			boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
+			if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
+			g.text(this.ui, Component.literal((String) rows[i][0]), x + 10, ry + 4, Glass.TEXT, true);
+			Glass.toggle(g, r - 30, ry + 3, on, 1f);
+			Runnable flip = (Runnable) rows[i][2];
+			canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> {
+				flip.run();
+				VoidSettings.save();
+			});
+		}
+		int ly = y + 22 + rows.length * 18;
+		if (ly + 12 > top && ly < bottom) {
+			String label = "Slayer Profit widget: ";
+			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
+			int lx = x + 10 + this.ui.width(label);
+			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
+				Location here = Utils.getLocation();
+				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+			});
+			int rw = this.ui.width("Reset session") + 14;
+			canvas.button(g, this.ui, mx, my, r - 8 - rw, ly + 1, rw, ROW - 2, "Reset session", false, DemonSlayerProfit::resetSession);
+		}
+		int iy = ly + 20;
+		if (iy + 12 > top && iy < bottom) {
+			g.text(this.ui, Component.literal("Copy your SkyHanni totals (replaces Demon's total)"), x + 10, iy + 4, Glass.TEXT_DIM, true);
+			int iw = this.ui.width("Import from SkyHanni") + 14;
+			canvas.button(g, this.ui, mx, my, r - 8 - iw, iy + 1, iw, ROW - 2, "Import from SkyHanni", false, DemonSlayerProfit::importSkyHanni);
+		}
+		return y + h + 8;
+	}
+
+	/** Sack value (idea from Light) on the Helpers page: on/off, price, number format, bait sack, where it is placed. */
+	private int sackCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		VoidSettings.Data d = VoidSettings.get();
+		int gold = 0xFFD24A;
+		int h = 22 + 4 * 18 + 22 + 14;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, gold);
+		int hy = y + 22 + 4 * 18 + 22;
+		if (hy + 12 > top && hy < bottom) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "⚠ Open each of your sacks once (/sacks) so Demon knows what is in them.", r - x - 20)),
+					x + 10, hy + 2, 0xFFFAC775, true);
+		}
+		g.text(this.ui, Component.literal("Sack value").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, gold), true);
+		String total = DemonSacks.total() >= 0 ? DemonSacks.format(DemonSacks.total()) + " coins" : "open a sack once";
+		g.text(this.ui, Component.literal(total), r - 8 - this.ui.width(total), y + 7, Glass.TEXT_DIM, true);
+		String[][][] choices = {null, {{"Sell Offer", "Insta-Sell"}}, {{"Short  1,04B", "Full  1.040.322.118"}}, null};
+		String[] labels = {"Show sack value", "Price", "Numbers", "Count the Bait Sack"};
+		for (int i = 0; i < 4; i++) {
+			int ry = y + 22 + i * 18;
+			if (ry + 14 < top || ry > bottom) continue;
+			g.text(this.ui, Component.literal(labels[i]), x + 10, ry + 4, Glass.TEXT, true);
+			final int index = i;
+			if (choices[i] == null) {
+				boolean on = i == 0 ? d.sackValue : d.sackBait;
+				boolean hover = DemonCanvas.over(mx, my, x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom));
+				if (hover) g.fill(x + 4, ry, r - 4, ry + 16, Glass.argb(0.06f, 0xFFFFFF));
+				Glass.toggle(g, r - 30, ry + 3, on, 1f);
+				canvas.hit(x + 4, Math.max(ry, top), r - 4, Math.min(ry + 16, bottom), () -> {
+					if (index == 0) d.sackValue = !d.sackValue;
+					else d.sackBait = !d.sackBait;
+					VoidSettings.save();
+				});
+				continue;
+			}
+			String[] opts = choices[i][0];
+			boolean first = i == 1 ? d.sackOffer : d.sackShort;
+			int cx = r - 8;
+			for (int k = opts.length - 1; k >= 0; k--) {
+				int w = this.ui.width(opts[k]) + 12;
+				int ox = cx - w;
+				boolean sel = (k == 0) == first;
+				boolean hover = DemonCanvas.over(mx, my, ox, ry + 1, cx, ry + 15);
+				Glass.round(g, ox, ry + 1, cx - 2, ry + 15, sel ? Glass.argb(0.30f, Glass.accentRgb()) : Glass.argb(hover ? 0.12f : 0.05f, 0xFFFFFF));
+				g.text(this.ui, Component.literal(opts[k]), ox + 5, ry + 4, sel ? Glass.TEXT : Glass.TEXT_DIM, false);
+				final boolean pickFirst = k == 0;
+				canvas.hit(ox, Math.max(ry + 1, top), cx - 2, Math.min(ry + 15, bottom), () -> {
+					if (index == 1) d.sackOffer = pickFirst;
+					else d.sackShort = pickFirst;
+					VoidSettings.save();
+				});
+				cx = ox - 2;
+			}
+		}
+		int ly = y + 22 + 4 * 18;
+		if (ly + 12 > top && ly < bottom) {
+			String label = "Sack Value widget: ";
+			g.text(this.ui, Component.literal(label), x + 10, ly + 4, Glass.TEXT, true);
+			int lx = x + 10 + this.ui.width(label);
+			boolean lh = DemonCanvas.over(mx, my, lx, ly + 2, lx + this.ui.width("Edit HUD ›"), ly + 14);
+			g.text(this.ui, Component.literal("Edit HUD ›"), lx, ly + 4, lh ? Glass.accentLight() : Glass.accent(), true);
+			canvas.hit(lx, Math.max(ly + 2, top), lx + this.ui.width("Edit HUD ›"), Math.min(ly + 14, bottom), () -> {
+				Location here = Utils.getLocation();
+				Location loc = WidgetManager.ALLOWED_LOCATIONS.contains(here) ? here : Location.HUB;
+				this.minecraft.gui.setScreen(new WidgetsConfigurationScreen(loc, this));
+			});
+			String last = DemonSacks.lastRead();
+			if (last != null) {
+				String t = "sacks read " + last;
+				g.text(this.ui, Component.literal(t), r - 8 - this.ui.width(t), ly + 4, Glass.TEXT_DIM, true);
+			}
+		}
+		return y + h + 8;
+	}
+
+	/** Inferno minion calculator on the Helpers page: a short line and the button that opens it. */
+	private int infernoCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		int h = 40;
+		int orange = 0xFF7A3C;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, orange);
+		if (y + h > top && y < bottom) {
+			g.text(this.ui, Component.literal("Inferno minion calculator").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, orange), true);
+			DemonInferno.Result res = DemonInferno.compute(VoidSettings.get());
+			String line = "Profit per day, fuel costs, drops and your Chili Pepper goal · now ~ " + DemonSacks.format(res.avgProfit()) + " / day";
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, line, r - x - 110)), x + 10, y + 24, Glass.TEXT_DIM, true);
+			canvas.button(g, this.ui, mx, my, r - 8 - 80, y + 12, 80, 16, "Open ›", true,
+					() -> this.minecraft.gui.setScreen(new DemonInfernoScreen(this.parent)));
+		}
+		return y + h + 8;
+	}
+
 	/** The RNG Meter page: Slayer, Catacombs (which floors), Crystal Nucleus and Frozen Corpse. */
 	private int meterBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
 		VoidSettings.Data d = VoidSettings.get();
@@ -528,6 +752,7 @@ public class VoidMenuScreen extends Screen {
 		if (page == SETTINGS) return "Settings";
 		if (page == DISCORD) return "Discord";
 		if (page == METER) return "RNG Meter";
+		if (page == START) return "Start";
 		return page >= 0 && page < categories.size() ? categories.get(page).name().getString() : "";
 	}
 
@@ -579,10 +804,28 @@ public class VoidMenuScreen extends Screen {
 		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Slayer")) {
 			y = gummyCard(g, mx, my, x, r, y, top, bottom);
 			y = rngLink(g, mx, my, x, r, y, top, bottom);
+			y = slayerProfitCard(g, mx, my, x, r, y, top, bottom);
+		}
+		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Helpers")) {
+			y = sackCard(g, mx, my, x, r, y, top, bottom);
+			y = infernoCard(g, mx, my, x, r, y, top, bottom);
 		}
 		String lastCat = null;
 		Card tooltipCard = null;
 		for (Card card : cards) {
+			if (card.loose) {
+				// a line between the features above and the loose options, which are shown directly
+				y += 6;
+				if (y + 12 > top && y < bottom) heading(g, card.title, x, r, y);
+				y += 16;
+				rowLeft = x + 6;
+				rowRight = r - 6;
+				for (Option<?> o : card.options) {
+					if (y + ROW > top && y < bottom) row(g, mx, my, o, y);
+					y += ROW;
+				}
+				continue;
+			}
 			if (!query.isEmpty() && !card.category.equals(lastCat)) {
 				heading(g, card.category, x, r, y);
 				y += 16;
@@ -756,6 +999,27 @@ public class VoidMenuScreen extends Screen {
 			controlW = number(g, mx, my, String.format(Locale.ROOT, "%.2f", fo.binding().get()), right, y,
 					() -> set(fo, Math.max(min, fo.binding().get() - step)),
 					() -> set(fo, Math.min(max, fo.binding().get() + step)));
+		} else if (controller instanceof net.azureaaron.dandelion.api.controllers.StringController) {
+			// text options (Quick Navigation's command, title, tooltip ...): typed right here, Enter keeps it
+			Option<String> so = (Option<String>) o;
+			boolean focused = stringEdit == so;
+			String value = focused ? stringText : String.valueOf(so.binding().get());
+			controlW = Math.min(150, Math.max(70, (rowRight - rowLeft) / 2));
+			int fx = right - controlW;
+			Glass.round(g, fx, y + 1, right, y + ROW - 2, Glass.argb(focused ? 0.40f : 0.22f, 0x000000));
+			if (focused) Glass.rimColor(g, fx, y + 1, right, y + ROW - 2, 0.8f, Glass.accentRgb());
+			String shown = value.isEmpty() && !focused ? "-" : value;
+			// while typing the end of the text stays visible
+			while (focused && shown.length() > 1 && this.ui.width(shown) > controlW - 12) shown = shown.substring(1);
+			if (!focused) shown = DemonCanvas.fit(this.ui, shown, controlW - 8);
+			g.text(this.ui, Component.literal(shown + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "")), fx + 4, y + 3,
+					focused ? Glass.TEXT : Glass.TEXT_DIM, false);
+			if (o.modifiable()) canvas.hit(fx, top, right, bottom, () -> {
+				stringEdit = so;
+				stringText = String.valueOf(so.binding().get());
+				editing = null;
+				searchFocused = false;
+			});
 		} else if (controller instanceof ColourController) {
 			Object value = o.binding().get();
 			int rgb = value instanceof java.awt.Color c ? c.getRGB() & 0xFFFFFF : 0xFFFFFF;
@@ -827,6 +1091,9 @@ public class VoidMenuScreen extends Screen {
 
 	/** Which text field on the Discord page you are typing in ("id" or "text"), or null. */
 	private @Nullable String editing;
+	/** A text option being typed in the feature list (Enter keeps it, Esc goes back, a click elsewhere keeps it). */
+	private @Nullable Option<String> stringEdit;
+	private String stringText = "";
 
 	private void discord(GuiGraphicsExtractor g, int mx, int my) {
 		VoidSettings.Data d = VoidSettings.get();
@@ -897,7 +1164,8 @@ public class VoidMenuScreen extends Screen {
 		int view = contentBottom - contentTop + 4;
 		settingsScroll = Math.max(0, Math.min(settingsScroll, Math.max(0, settingsHeight - view)));
 		canvas.scissor(g, mainL - 2, contentTop - 2, detailR + 2, contentBottom + 2);
-		int end = page == METER ? meterBody(g, mx, my, contentTop - settingsScroll) : settingsBody(g, mx, my, contentTop - settingsScroll);
+		int end = page == METER ? meterBody(g, mx, my, contentTop - settingsScroll)
+				: page == START ? startBody(g, mx, my, contentTop - settingsScroll) : settingsBody(g, mx, my, contentTop - settingsScroll);
 		canvas.unscissor(g);
 		settingsHeight = end + settingsScroll - contentTop + 6;
 		if (settingsHeight > view) {
@@ -946,14 +1214,18 @@ public class VoidMenuScreen extends Screen {
 		VoidSettings.Data d = VoidSettings.get();
 		int l = mainL;
 		int r = detailR - 6;
-
-		// look: menu style, Bazaar & AH style, accent colour, glass strength
 		int y = startY;
-		g.text(this.ui, Component.literal("Look"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
+
+		// tabs, so the page stays short: Look · Title screen · Keybinds · About · Custom name
+		y = tabsRow(g, mx, my, l, r, y);
+		if (settingsTab.equals("TITLE")) return titleSettings(g, mx, my, l, r, y, d);
+		if (settingsTab.equals("NAME")) return nameSettings(g, mx, my, l, r, y, d);
+		if (settingsTab.equals("KEYS")) return keybindSettings(g, mx, my, l, r, y);
+		if (settingsTab.equals("ABOUT")) return aboutSettings(g, mx, my, l, r, y);
+
+		// 1. Demon's own look: menu, colours, glass, font
+		y = section(g, l, r, y, "Demon look", "Menu, colours, glass");
 		y = choiceRow(g, mx, my, l, r, y, "Menu style", STYLES, d.menuStyle, v -> d.menuStyle = v);
-		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
-		y = choiceRow(g, mx, my, l, r, y, "Status bars (health, mana …)", BAR_STYLES, d.barStyle, v -> d.barStyle = v);
 		g.text(this.ui, Component.literal("Accent colour"), l + 6, y + 4, Glass.TEXT, true);
 		int ax = r - 6 - Glass.ACCENTS.length * 18;
 		for (String a : Glass.ACCENTS) {
@@ -982,52 +1254,7 @@ public class VoidMenuScreen extends Screen {
 			d.glassStrength = Math.min(1f, Math.round((d.glassStrength + 0.05f) * 100) / 100f);
 			VoidSettings.save();
 		});
-		y += ROW + 8;
-
-		// title screen
-		g.text(this.ui, Component.literal("Title screen"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
-		Glass.tile(g, l, y, r, y + 44, 1f, false);
-		String name = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
-		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.2f, System.currentTimeMillis());
-		y += 50;
-		y = switchRow(g, mx, my, l, r, y, "Custom title screen", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
-
-		g.text(this.ui, Component.literal("Name colors"), l + 6, y + 4, Glass.TEXT, true);
-		int sx = r - 6;
-		if (d.nameColors.size() > 2) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "−", false, () -> {
-			d.nameColors.remove(d.nameColors.size() - 1);
-			saveTitle();
-		}) - 14 - 4;
-		if (d.nameColors.size() < 5) sx = canvas.button(g, this.ui, mx, my, sx - 14, y + 1, 14, 14, "+", false, () -> {
-			d.nameColors.add(d.nameColors.get(d.nameColors.size() - 1));
-			saveTitle();
-		}) - 14 - 4;
-		for (int i = d.nameColors.size() - 1; i >= 0; i--) {
-			final int index = i;
-			Integer c = VoidNameStyle.color(d.nameColors.get(i));
-			int rgb = c == null ? 0xFFFFFF : c;
-			int x = sx - 18;
-			g.fill(x, y + 2, x + 16, y + 14, 0xFF000000 | rgb);
-			Glass.rim(g, x - 1, y + 1, x + 17, y + 15, 0.6f);
-			canvas.hit(x, y, x + 16, y + 16, () -> picker = new DemonColorPicker(rgb, nc -> {
-				d.nameColors.set(index, String.format(Locale.ROOT, "#%06X", nc));
-				saveTitle();
-			}, () -> picker = null));
-			sx = x - 4;
-		}
-		y += ROW + 2;
-		y = switchRow(g, mx, my, l, r, y, "Bold", d.nameBold, () -> {
-			d.nameBold = !d.nameBold;
-			VoidNameStyle.invalidate();
-		});
-		y = switchRow(g, mx, my, l, r, y, "Wave (colors run through)", d.nameWave, () -> {
-			d.nameWave = !d.nameWave;
-			VoidNameStyle.invalidate();
-		});
-
-		// font of Demon's windows
-		y += 4;
+		y += ROW + 3;
 		g.text(this.ui, Component.literal("Font of Demon windows"), l + 6, y + 3, Glass.TEXT, true);
 		String fontLabel = DemonFont.label(DemonFont.choice()) + " ›";
 		int fw = this.ui.width(fontLabel) + 16;
@@ -1039,32 +1266,353 @@ public class VoidMenuScreen extends Screen {
 		});
 		y += ROW + 2;
 
-		// layout
-		y += 6;
-		g.text(this.ui, Component.literal("Layout"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
+		// 2. Skyblocker's displays: each in Demon's glass or Skyblocker's own look
+		y = section(g, l, r, y + 10, "Skyblocker displays", "Demon or Skyblocker look");
+		y = choiceRow(g, mx, my, l, r, y, "Bazaar, AH & Supercraft style", SHOP_STYLES, d.shopStyle, v -> d.shopStyle = v);
 		y = switchRow(g, mx, my, l, r, y, "Auction House and Bazaar in Demon look", d.voidLayout, () -> d.voidLayout = !d.voidLayout);
-		y += 8;
-		canvas.button(g, this.ui, mx, my, l, y, 170, 16, "Open classic Skyblocker menu", false,
-				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
-		y += 18;
+		if (d.voidLayout) {
+			g.text(this.ui, Component.literal("Bazaar & AH window size"), l + 6, y + 4, Glass.TEXT, true);
+			String size = d.shopSize + " %";
+			int sw = Math.max(34, this.ui.width(size) + 10);
+			int sx = r - 6 - sw - 26;
+			canvas.button(g, this.ui, mx, my, sx, y + 1, 12, ROW - 2, "−", false, () -> {
+				d.shopSize = Math.max(50, d.shopSize - 5);
+				VoidSettings.save();
+			});
+			Glass.tile(g, sx + 13, y + 1, sx + 13 + sw, y + ROW - 1, 1f, false);
+			g.centeredText(this.ui, Component.literal(size), sx + 13 + sw / 2, y + 4, Glass.TEXT);
+			canvas.button(g, this.ui, mx, my, sx + 14 + sw, y + 1, 12, ROW - 2, "+", false, () -> {
+				d.shopSize = Math.min(100, d.shopSize + 5);
+				VoidSettings.save();
+			});
+			y += ROW + 3;
+		}
+		y += 3;
+		y = choiceRow(g, mx, my, l, r, y, "Status bars (health, mana …)", BAR_STYLES, d.barStyle, v -> d.barStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Dungeon map", BAR_STYLES, d.mapStyle, v -> d.mapStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Party finder", BAR_STYLES, d.partyFinderStyle, v -> d.partyFinderStyle = v);
+		y = choiceRow(g, mx, my, l, r, y, "Storage overlay", BAR_STYLES, d.storageStyle, v -> d.storageStyle = v);
 
-		// credits: Demon is a fork of Skyblocker
-		y += 10;
-		g.text(this.ui, Component.literal("Credits"), l, y, Glass.TEXT_DIM, true);
-		y += 12;
+		return y + 6;
+	}
+
+	/** Settings → Title screen: your name and the stats card. */
+	private int titleSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, VoidSettings.Data d) {
+		y = section(g, l, r, y, "Title screen", "Your name on the main menu");
+		Glass.tile(g, l, y, r, y + 44, 1f, false);
+		String name = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
+		VoidTitle.drawHeader(g, this.font, name, (l + r) / 2f, y + 10, 2.2f, System.currentTimeMillis());
+		y += 50;
+		y = switchRow(g, mx, my, l, r, y, "Custom title screen", d.titleScreen, () -> d.titleScreen = !d.titleScreen);
+
+		// stats card on the title screen (values from your demon-stats worker)
+		y += 6;
+		y = switchRow(g, mx, my, l, r, y, "Stats card (left of the menu)", d.statsCard, () -> d.statsCard = !d.statsCard);
+		// stats, networth and the dye API need Hypixel's production key, which is still being reviewed
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "Until Hypixel's API key is ready: open /pv <your name> (SkyBlock Profile Viewer) to load stats", r - l - 12)),
+				l + 6, y + 1, 0xFFFAC775, false);
+		y += 13;
+		if (d.statsCard) {
+			while (d.statsRows.size() < 6) d.statsRows.add("none");
+			String[][] styles = DemonStats.STYLES;
+			int si = Math.max(0, indexOf(styles, d.statsStyle));
+			y = arrowRow(g, mx, my, l, r, y, "Card style", styles[si][0] + " · " + styles[si][1], dir -> {
+				d.statsStyle = styles[Math.floorMod(si + dir, styles.length)][0];
+			});
+			y = arrowRow(g, mx, my, l, r, y, "Card size", Math.round(d.statsScale * 100) + " %", dir -> {
+				d.statsScale = Math.max(1f, Math.min(2f, Math.round((d.statsScale + dir * 0.25f) * 100) / 100f));
+			});
+			for (int i = 0; i < 6; i++) {
+				final int line = i;
+				String[][] opts = DemonStats.OPTIONS;
+				int oi = Math.max(0, indexOf(opts, d.statsRows.get(i)));
+				String label = i == 0 && "D".equals(d.statsStyle) ? "Big value" : "Line " + (i + 1);
+				y = arrowRow(g, mx, my, l, r, y, label, opts[oi][1], dir -> d.statsRows.set(line, opts[Math.floorMod(oi + dir, opts.length)][0]));
+			}
+			// live preview, like the name above
+			DemonStats.refresh(false);
+			java.util.List<DemonStats.Stat> lines = DemonStats.lines();
+			int ch = DemonStats.height(d.statsStyle, lines.size());
+			y += 4;
+			Glass.tile(g, l, y, r, y + ch + 12, 1f, false);
+			String who = this.minecraft == null ? "Name" : this.minecraft.getUser().getName();
+			DemonStats.draw(g, this.ui, (l + r) / 2 - DemonStats.W / 2, y + 6, d.statsStyle, who, lines);
+			y += ch + 18;
+			canvas.button(g, this.ui, mx, my, l + 6, y, 110, 14, "Refresh now", false, () -> DemonStats.refresh(true));
+			y += 20;
+			// what the networth is made of (to compare with SkyCrypt and co.)
+			List<Map.Entry<String, Double>> parts = DemonStats.networthParts();
+			if (!parts.isEmpty()) {
+				g.text(this.ui, Component.literal("Networth parts (worked out in game, see Dyes → Grab from API)"), l + 6, y + 2, Glass.TEXT_DIM, true);
+				y += 14;
+				for (Map.Entry<String, Double> e : parts) {
+					String v = DemonValuePanel.coins(e.getValue());
+					g.text(this.ui, Component.literal(e.getKey()), l + 12, y, 0xFFB8BDC8, false);
+					g.text(this.ui, Component.literal(v), r - 12 - this.ui.width(v), y, 0xFFFAC775, false);
+					y += 11;
+				}
+				y += 6;
+			}
+		}
+
+		return y + 6;
+	}
+
+	/** Settings → About: the classic menu and the credits. */
+	private int aboutSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y) {
+		// 4. other
+		y = section(g, l, r, y, "Online", "Players using Demon right now");
+		VoidSettings.Data od = VoidSettings.get();
+		y = switchRow(g, mx, my, l, r, y, "Count me as online (no name, only a hash, kept 1 hour)", od.countOnline, () -> {
+			od.countOnline = !od.countOnline;
+			VoidSettings.save();
+		});
+		y += 6;
+		y = section(g, l, r, y, "Updates", "Asks GitHub once per start, nothing about you is sent");
+		y = switchRow(g, mx, my, l, r, y, "Tell me when a new Demon is out", od.updateCheck, () -> {
+			od.updateCheck = !od.updateCheck;
+			VoidSettings.save();
+		});
+		y += 6;
+		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Show What's new again", false, () -> whatsNew = DemonUpdate.lines());
+		y += 22;
+		y = section(g, l, r, y, "Other", "");
+		canvas.button(g, this.ui, mx, my, l + 6, y, 170, 16, "Open classic Skyblocker menu", false,
+				() -> this.minecraft.gui.setScreen(SkyblockerConfigManager.createGUI(this)));
+		y += 22;
+
+		// 5. credits: Demon is a fork of Skyblocker
+		y = section(g, l, r, y + 10, "Credits", "");
 		String[] lines = {
 				"Demon " + DemonFrame.version() + " by Grundsteuer - a personal fork of Skyblocker.",
 				"Skyblocker is made by the Skyblocker team and its contributors.",
 				"All Skyblocker features and the base of this mod are their work.",
 				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker.",
-				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod."};
+				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod.",
+				"Dyes: based on DyeAddons by Anlg (Apache-2.0), rebuilt and changed for Demon.",
+				"Reading Tracking from /stats: idea from SBO by SkyblockOverhaul (Apache-2.0).",
+				"Custom names: inspired by SBO's Customizer - SBO's looks always go first.",
+				"Source code and what Demon reads: github.com/Zeitlose12/void"};
 		int h = lines.length * 11 + 12;
 		Glass.round(g, l, y, r, y + h, Glass.argb(0.05f, 0xFFFFFF));
 		for (int i = 0; i < lines.length; i++) {
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, lines[i], r - l - 16)), l + 8, y + 6 + i * 11, i == 0 ? Glass.TEXT : 0xFFB8BDC8, true);
 		}
 		return y + h + 6;
+	}
+
+	/** The Start page: what Demon is, where things are, the keys that matter. Also for people new to mods. */
+	private int startBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
+		int l = mainL;
+		int r = detailR - 6;
+		int y = startY;
+		y = section(g, l, r, y, "Welcome to Demon", "Skyblocker in a new look");
+		String[] intro = {
+				"Everything Skyblocker has, in a glass look, plus own tools.",
+				"Demon never clicks, types or chats for you - it only shows info."};
+		for (String t : intro) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, t, r - l - 12)), l + 6, y, 0xFFB8BDC8, true);
+			y += 12;
+		}
+		y += 6;
+		// where things are: four tiles, a click opens the place
+		String[][] tiles = {
+				{"Skyblocker features", "All options, left side", "c0"},
+				{"Move your HUD", "Demon tools → Edit HUD", "hud"},
+				{"Dyes and RNG", "Demon tools", "dyes"},
+				{"Colours and style", "Settings → Look", "settings"}};
+		int gap = 6;
+		int tw = (r - l - gap) / 2;
+		for (int i = 0; i < tiles.length; i++) {
+			int tx = l + (i % 2) * (tw + gap);
+			int ty = y + (i / 2) * 34;
+			boolean h = DemonCanvas.over(mx, my, tx, ty, tx + tw, ty + 30);
+			Glass.tile(g, tx, ty, tx + tw, ty + 30, 1f, h);
+			g.text(this.ui, Component.literal(tiles[i][0]), tx + 8, ty + 6, Glass.TEXT, true);
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, tiles[i][1], tw - 16)), tx + 8, ty + 18, Glass.TEXT_DIM, false);
+			String key = tiles[i][2];
+			canvas.hit(tx, ty, tx + tw, ty + 30, () -> {
+				if (key.equals("hud") || key.equals("dyes")) {
+					for (DemonFrame.Item it : sidebarItems()) if (it.key().equals(key)) it.action().run();
+				} else {
+					page(key);
+				}
+			});
+		}
+		y += 2 * 34 + 8;
+		y = section(g, l, r, y, "Good to know", "");
+		String[] tips = {
+				"Search: type anywhere in this menu to find an option.",
+				"Item search: hold Ctrl and press K (Settings → Keybinds).",
+				"Bazaar and AH have a \"Classic\" switch to Hypixel's menu.",
+				"Stats and networth: Settings → Title screen (limited for now).",
+				"What Demon reads: github.com/Zeitlose12/void"};
+		for (String t : tips) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "• " + t, r - l - 12)), l + 6, y, 0xFFB8BDC8, true);
+			y += 12;
+		}
+		y += 6;
+		y = section(g, l, r, y, "Left out from Skyblocker", "switched off on purpose");
+		String[] left = {
+				"Grey zone: solvers, auto messages, glow through walls, mouse lock.",
+				"Areas: Foraging, Crimson Isle and Kuudra, Farming, chat filters.",
+				"Extras: tips on load, auto reparty, radial menu, fairy souls …",
+				"Skyblocker's Discord status - Demon has its own.",
+				"Full list: VOID_FEATURES.md on GitHub."};
+		for (String t : left) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "• " + t, r - l - 12)), l + 6, y, 0xFFB8BDC8, true);
+			y += 12;
+		}
+		return y + 6;
+	}
+
+	/** Settings → Custom name: the button into the Customize name menu and who sees which names. */
+	private int nameSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, VoidSettings.Data d) {
+		y = section(g, l, r, y, "Custom name", "Free - other Demon players see it in chat, tab and over your head");
+		int bw = this.ui.width("Customize name ›") + 18;
+		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Customize name ›", true,
+				() -> this.minecraft.gui.setScreen(new DemonNameScreen(this)));
+		g.text(this.ui, Component.literal("Colours, effects and a symbol for your name"), l + 6, y + 4, Glass.TEXT_DIM, false);
+		y += 22;
+		// your look as others see it (still version, like chat)
+		DemonNameLook.Look mine = DemonNames.mine();
+		if (mine != null && this.minecraft != null) {
+			String me = this.minecraft.getUser().getName();
+			Component tag = DemonNameLook.paint(me, mine.name, System.currentTimeMillis(), net.minecraft.network.chat.Style.EMPTY);
+			Glass.tile(g, l, y, r, y + 24, 1f, false);
+			g.centeredText(this.font, tag, (l + r) / 2, y + 8, 0xFFFFFFFF);
+			y += 30;
+		}
+		y = switchRow(g, mx, my, l, r, y, "Use my custom name", d.nameCustom, () -> {
+			d.nameCustom = !d.nameCustom;
+			VoidSettings.save();
+			VoidNameStyle.invalidate();
+			DemonNames.upload(_ -> { });
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names in chat", d.namesOthersChat, () -> {
+			d.namesOthersChat = !d.namesOthersChat;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names in the tab list", d.namesOthersTab, () -> {
+			d.namesOthersTab = !d.namesOthersTab;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' names over their heads", d.namesOthersHead, () -> {
+			d.namesOthersHead = !d.namesOthersHead;
+			VoidSettings.save();
+		});
+
+		// your Hypixel rank: SkyBlock's name tag doesn't show it, Demon learns it from your own chat line
+		Component rank = DemonNames.myRank();
+		if (rank == null) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "⚠ Write one message in chat so Demon knows your rank ([MVP+] ...) for your name.", r - l - 12)),
+					l + 6, y + 1, 0xFFFAC775, false);
+		} else {
+			g.text(this.ui, Component.literal("✔ Your rank: ").withColor(0x97C459).append(rank), l + 6, y + 1, 0xFF97C459, false);
+		}
+		y += 15;
+		y = switchRow(g, mx, my, l, r, y, "Show my Demon name instead of my SBO name", d.nameOverSbo, () -> {
+			d.nameOverSbo = !d.nameOverSbo;
+			VoidSettings.save();
+			DemonNames.refresh();
+			DemonNames.upload(_ -> { });
+		});
+		for (String hint : new String[]{
+				"On: other Demon players see your Demon colours, even if you also have an SBO name.",
+				"Off: players with SBO see your SBO name. Your badge shows either way."}) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, hint, r - l - 12)), l + 6, y + 1, Glass.TEXT_DIM, false);
+			y += 11;
+		}
+		y += 7;
+		// your UUID (badges are given out by UUID on the Demon server)
+		if (this.minecraft != null && this.minecraft.player != null) {
+			String uuid = this.minecraft.player.getUUID().toString().replace("-", "");
+			g.text(this.ui, Component.literal("Your UUID: " + uuid), l + 6, y + 4, Glass.TEXT_DIM, false);
+			int cw = this.ui.width("Copy") + 14;
+			canvas.button(g, this.ui, mx, my, r - 6 - cw, y, cw, 16, "Copy", false, () -> this.minecraft.keyboardHandler.setClipboard(uuid));
+			y += 22;
+		}
+		return y;
+	}
+
+	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}, {"NAME", "Custom name"}};
+	private static String settingsTab = "LOOK";
+
+	/** The tab chips at the top of Settings (same pills as the choice rows). */
+	private int tabsRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y) {
+		int x = l + 2;
+		for (String[] o : SETTINGS_TABS) {
+			int ow = this.ui.width(o[1]) + 16;
+			boolean on = o[0].equals(settingsTab);
+			boolean h = DemonCanvas.over(mx, my, x, y, x + ow, y + 16);
+			if (on) {
+				Glass.round(g, x, y, x + ow, y + 16, Glass.argb(0.30f, Glass.accentRgb()));
+				Glass.rimColor(g, x, y, x + ow, y + 16, 0.8f, Glass.accentRgb());
+			} else {
+				Glass.round(g, x, y, x + ow, y + 16, Glass.argb(h ? 0.10f : 0.05f, 0xFFFFFF));
+			}
+			g.text(this.ui, Component.literal(o[1]), x + 8, y + 4, on ? Glass.TEXT : Glass.TEXT_DIM, true);
+			String key = o[0];
+			canvas.hit(x, y, x + ow, y + 16, () -> {
+				settingsTab = key;
+				settingsScroll = 0;
+				picker = null;
+			});
+			x += ow + 4;
+		}
+		return y + 24;
+	}
+
+	/** Settings → Keybinds: every Demon key and where to change it. */
+	private int keybindSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y) {
+		y = section(g, l, r, y, "Keybinds", "Options → Controls → Key Binds → Demon");
+		if (this.minecraft == null) return y;
+		for (net.minecraft.client.KeyMapping k : this.minecraft.options.keyMappings) {
+			if (k.getCategory() != de.hysky.skyblocker.SkyblockerMod.KEYBINDING_CATEGORY || k.getName().contains("debug")) continue;
+			String key = k.isUnbound() ? "not set" : k.getTranslatedKeyMessage().getString();
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, Component.translatable(k.getName()).getString(), r - l - 120)), l + 6, y + 3, Glass.TEXT, true);
+			g.text(this.ui, Component.literal(key), r - 6 - this.ui.width(key), y + 3, k.isUnbound() ? Glass.TEXT_DIM : 0xFFFAC775, true);
+			y += ROW - 2;
+		}
+		y += 6;
+		canvas.button(g, this.ui, mx, my, l + 6, y, 130, 16, "Change keys ›", false,
+				() -> this.minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, this.minecraft.options)));
+		return y + 24;
+	}
+
+	/** A section header: a tinted bar with the title in bold and a short hint on the right; returns the y below it. */
+	private int section(GuiGraphicsExtractor g, int l, int r, int y, String title, String hint) {
+		Glass.round(g, l, y, r, y + 18, Glass.argb(0.12f, Glass.accentRgb()));
+		g.fill(l + 1, y + 4, l + 3, y + 14, Glass.accent());
+		g.text(this.ui, Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD), l + 8, y + 5, Glass.TEXT, true);
+		if (!hint.isEmpty()) {
+			g.text(this.ui, Component.literal(hint), r - 6 - this.ui.width(hint), y + 5, Glass.TEXT_DIM, false);
+		}
+		return y + 24;
+	}
+
+	/** A row "label  ‹ value ›"; dir is -1 or +1. Returns the new y. */
+	private int arrowRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, String value,
+			java.util.function.IntConsumer step) {
+		g.text(this.ui, Component.literal(label), l + 6, y + 4, Glass.TEXT, true);
+		int vw = Math.max(110, this.ui.width(value) + 12);
+		int nx = r - 6 - vw - 26;
+		canvas.button(g, this.ui, mx, my, nx, y + 1, 12, ROW - 2, "‹", false, () -> {
+			step.accept(-1);
+			VoidSettings.save();
+		});
+		Glass.tile(g, nx + 13, y + 1, nx + 13 + vw, y + ROW - 1, 1f, false);
+		g.centeredText(this.ui, Component.literal(value), nx + 13 + vw / 2, y + 4, Glass.TEXT);
+		canvas.button(g, this.ui, mx, my, nx + 14 + vw, y + 1, 12, ROW - 2, "›", false, () -> {
+			step.accept(1);
+			VoidSettings.save();
+		});
+		return y + ROW + 2;
+	}
+
+	private static int indexOf(String[][] options, String key) {
+		for (int i = 0; i < options.length; i++) if (options[i][0].equals(key)) return i;
+		return -1;
 	}
 
 	private int switchRow(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, String label, boolean on, Runnable toggle) {
@@ -1075,11 +1623,6 @@ public class VoidMenuScreen extends Screen {
 			VoidSettings.save();
 		});
 		return y + ROW + 2;
-	}
-
-	private static void saveTitle() {
-		VoidSettings.save();
-		VoidNameStyle.invalidate();
 	}
 
 	// ---- input --------------------------------------------------------------------------------------------
@@ -1099,13 +1642,17 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
-		if (event.button() != 0) return false;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		int mx = canvas.x(event.x());
 		int my = canvas.y(event.y());
 		if (picker != null && picker.contains(mx, my) && picker.mouse(mx, my, true)) return true;
 		boolean wasFocused = searchFocused;
 		searchFocused = false;
 		editing = null;
+		if (stringEdit != null) {
+			set(stringEdit, stringText.strip());
+			stringEdit = null;
+		}
 		if (canvas.click(event.x(), event.y())) return true;
 		if (picker != null && !picker.contains(mx, my)) picker = null;
 		return wasFocused;
@@ -1126,7 +1673,7 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		int mx = canvas.x(mouseX);
-		if (mx >= mainL && (page == SETTINGS || page == METER) && query.isEmpty()) {
+		if (mx >= mainL && (page == SETTINGS || page == METER || page == START) && query.isEmpty()) {
 			settingsScroll = Math.max(0, settingsScroll - (int) (scrollY * 20));
 			return true;
 		}
@@ -1141,6 +1688,10 @@ public class VoidMenuScreen extends Screen {
 	@Override
 	public boolean charTyped(CharacterEvent event) {
 		if (listeningKey != null) return true;
+		if (stringEdit != null) {
+			if (event.isAllowedChatCharacter() && stringText.length() < 256) stringText += event.codepointAsString();
+			return true;
+		}
 		if (editing != null && event.isAllowedChatCharacter()) return editField(event.codepointAsString(), false, false);
 		if (!event.isAllowedChatCharacter()) return false;
 		if (!searchFocused && Character.isWhitespace(event.codepoint())) return false;
@@ -1154,11 +1705,31 @@ public class VoidMenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (whatsNew != null && !whatsNew.isEmpty() && event.key() == GLFW_ESCAPE) {
+			closeWhatsNew();
+			return true;
+		}
 		if (listeningKey != null) {
 			listeningKey.setKey(event.key() == GLFW_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(event));
 			KeyMapping.resetMapping();
 			if (this.minecraft != null) this.minecraft.options.save();
 			listeningKey = null;
+			return true;
+		}
+		if (stringEdit != null) {
+			if (event.key() == GLFW_ESCAPE) {
+				stringEdit = null;
+			} else if (event.isConfirmation()) {
+				set(stringEdit, stringText.strip());
+				stringEdit = null;
+			} else if (event.key() == GLFW_BACKSPACE && !stringText.isEmpty()) {
+				stringText = event.hasControlDown() ? "" : stringText.substring(0, stringText.length() - 1);
+			} else if (event.isSelectAll()) {
+				stringText = "";
+			} else if (event.isPaste() && this.minecraft != null) {
+				String all = stringText + this.minecraft.keyboardHandler.getClipboard().strip();
+				stringText = all.length() > 256 ? all.substring(0, 256) : all;
+			}
 			return true;
 		}
 		if (editing != null) {
@@ -1205,6 +1776,7 @@ public class VoidMenuScreen extends Screen {
 
 	@Override
 	public void removed() {
+		DemonTextInput.stop(this);
 		if (dirty) SkyblockerConfigManager.voidSave();
 		dirty = false;
 		VoidSettings.save();
