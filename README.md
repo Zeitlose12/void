@@ -68,6 +68,7 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
 - **Custom names** – your own name look (colours, gradient, effects, presets) in chat, Tab list and above your head for other Demon users; badges for a few players
 - **Sack value HUD** – the value of all your sacks, Sell Offer or Insta-Sell
+- **Inferno minion calculator** – profit, fuel costs, drops and your Chili Pepper goal
 - **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour; Session / Total, saved per profile) and Re-heated Gummy warning and timer
 
 Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).

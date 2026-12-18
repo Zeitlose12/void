@@ -1,7 +1,7 @@
 {
- "version": "104",
+ "version": "105",
  "lines": [
-  "Custom names: your own name look in chat, Tab list and above your head - /demon -> Settings -> Custom name.",
-  "Badges, Sack value HUD, Bazaar & AH look off by default with a size setting, Supercraft amount and slayer tracker fixes."
+  "Inferno minion calculator: /demon -> Helpers -> Open - profit, fuel costs and your Chili Pepper goal.",
+  "RNG drop cards for Frozen Corpse loot, Iconographic tooltips in Bazaar & AH, custom names in the normal tab list."
  ]
 }

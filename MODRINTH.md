@@ -20,6 +20,7 @@ Demon keeps everything Skyblocker does and gives it a new home: one clean menu, 
 - 🖥️ **Own title screen** with your stats and networth
 - ✏️ **Custom names** – your own name look for other Demon users, with badges
 - 💰 **Sack value HUD** – what all your sacks are worth
+- 🔥 **Inferno minion calculator** – profit per day and your Chili Pepper goal
 
 Everything in one menu: **`/demon`**
 

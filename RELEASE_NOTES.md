@@ -82,5 +82,10 @@
   - **Quick Navigation**: the command of each button can be typed straight into the `/demon` menu.
   - **Supercraft**: "Amount…" asks for the amount with Hypixel's own sign (one click = one click), `/recipe <item>` opens the Demon look, and the menu stays in the Demon look after crafting.
   - **Slayer profit**: supercrafted items (e.g. Golden Tooth) are no longer counted as drops, exactly like SkyHanni; mob kill coins always stay in the last row, also while scrolling.
+- **Demon 105:** **Inferno minion calculator** – `/demon` → Helpers → "Open ›": profit per day, fuel costs (cheaper of buying and crafting), drops per day (safe / luck) and your Chili Pepper goal (10 to 10,000). Speed with Flycatchers, Beacon, Minion Expanders, Postcard, Scorched Power Crystal, Mithril Infusion; tier, fuel and Flycatchers are read when you open an Inferno minion.
+  - **RNG drop cards for Frozen Corpses**: items from a corpse's loot list in the Glacite Mineshafts get their card when they are on your RNG drop list.
+  - **Iconographic**: its item tooltips now also work in the Demon look of the Bazaar and AH.
+  - **Custom names** in Minecraft's normal tab list also when another mod changes the line. Note: SkyblockAddons' Compact Tab List can't show custom colours (the name turns white) - switch it off or use another tab list.
+  - Newest fixes from Skyblocker.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
