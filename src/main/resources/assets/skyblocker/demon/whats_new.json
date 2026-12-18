@@ -1,6 +1,7 @@
 {
- "version": "106",
+ "version": "107",
  "lines": [
-  "Drop cards now play one after the other when several drops come at once (e.g. two items from one corpse)."
+  "New drop looks: Ore and Corpse (all drops of a corpse pop out together), Dye Fly-in.",
+  "Pick each drop's look from a list - /demon drops. Bold, bigger names and prices."
  ]
 }

@@ -706,15 +706,16 @@ final class DropAnimations {
 			item(g, gr.items().get(i), x, y, 3f * bounce);
 			if (sinceLand < 0) continue;
 			float a2 = clamp((sinceLand - 120) / 250f) * alpha;
-			int maxW = (int) (spacing / 1.05f) - 6;
+			// bold letters are a bit wider: leave room for that
+			int maxW = (int) ((spacing / 1.2f - 6) * 0.88f);
 			pose.pushMatrix();
 			pose.translate(tx, rowY + 30);
-			pose.scale(1.05f, 1.05f);
+			pose.scale(1.2f, 1.2f);
 			String name = DemonCanvas.fit(font, DropCard.displayName(gr.items().get(i)), maxW);
-			g.centeredText(font, Component.literal(name), 0, 0, Glass.argb(a2, 0xFFFFFF));
+			g.centeredText(font, Component.literal(name).withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(a2, 0xFFFFFF));
 			if (!gr.prices().get(i).isEmpty()) {
 				pose.translate(0, 11);
-				pose.scale(1.2f, 1.2f);
+				pose.scale(1.1f, 1.1f);
 				g.centeredText(font, priceText(gr.prices().get(i)), 0, 0, Glass.argb(a2, 0xFAC775));
 			}
 			pose.popMatrix();
@@ -987,11 +988,11 @@ final class DropAnimations {
 		Matrix3x2fStack pose = g.pose();
 		pose.pushMatrix();
 		pose.translate(cx, y);
-		pose.scale(1.45f, 1.45f);
-		g.centeredText(font, Component.literal(DropCard.displayName(stack)), 0, 0, Glass.argb(a, 0xFFFFFF));
+		pose.scale(1.6f, 1.6f);
+		g.centeredText(font, Component.literal(DropCard.displayName(stack)).withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(a, 0xFFFFFF));
 		if (!price.isEmpty()) {
 			pose.translate(0, 11);
-			pose.scale(1.2f, 1.2f);
+			pose.scale(1.1f, 1.1f);
 			g.centeredText(font, priceText(price), 0, 0, Glass.argb(a, 0xFAC775));
 		}
 		pose.popMatrix();
