@@ -90,7 +90,6 @@
 		"accessors.SlotAccessor",
 		"accessors.SpriteContentsAccessor",
 		"adaptivetooltips.ScrollTrackerMixin",
-		"skyhanni.SkyHanniTabLineMixin",
 		"discordipc.ConnectionMixin",
 		"jgit.SystemReaderMixin",
 		"jgit.UrlConfigMixin",
