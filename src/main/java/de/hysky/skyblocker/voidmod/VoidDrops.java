@@ -69,8 +69,6 @@ public final class VoidDrops {
 		public String rainbowStyle = "ANIMATION";
 		public String crimsonStyle = "ANIMATION";
 		public String dyeStyle = "ANIMATION";
-		/** Which Frozen Corpse the Corpse look shows: VANGUARD (default), LAPIS, UMBER, TUNGSTEN or AUTO (the one you opened). */
-		public String corpseLook = "VANGUARD";
 		/** Your own categories for the drop list (e.g. "Kuudra"); a drop in one has category "C:" + name. */
 		public List<String> customCategories = new ArrayList<>();
 		/** Dyes and trophy fish / frogs you switched off (item ids). */

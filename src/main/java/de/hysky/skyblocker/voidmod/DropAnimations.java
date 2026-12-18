@@ -79,8 +79,19 @@ final class DropAnimations {
 			case RAINBOW -> supernova(g, font, stack, price, t, alpha, cx, cy, sw, sh, now);
 			case CRIMSON -> bloodMoon(g, font, stack, price, t, alpha, cx, cy, sw, sh);
 			case DYE -> {
-				if ("INK".equals(VoidDrops.get().dyeStyle)) inkBloom(g, font, stack, price, accent, t, alpha, cx, cy, now);
-				else paint(g, font, stack, price, accent, t, alpha, cx, cy, now);
+				// dyes: further into the middle of the screen and twice as big (as far as the screen allows)
+				float dcy = sh * 0.42f;
+				float big = Math.max(1f, Math.min(2f, sh * 0.9f / 320f));
+				Matrix3x2fStack pose = g.pose();
+				pose.pushMatrix();
+				pose.translate(cx, dcy);
+				pose.scale(big, big);
+				pose.translate(-cx, -dcy);
+				String style = VoidDrops.get().dyeStyle;
+				if ("INK".equals(style)) inkBloom(g, font, stack, price, accent, t, alpha, cx, dcy, now);
+				else if ("FLY".equals(style)) flyIn(g, font, stack, price, accent, t, alpha, cx, dcy, now);
+				else paint(g, font, stack, price, accent, t, alpha, cx, dcy, now);
+				pose.popMatrix();
 			}
 			default -> reel(g, font, stack, design, price, t, alpha, cx, cy, now);
 		}
@@ -170,8 +181,8 @@ final class DropAnimations {
 		if (t > REEL_MS + 150 && !price.isEmpty()) {
 			pose.pushMatrix();
 			pose.translate(cx, cy + 28);
-			pose.scale(1.4f, 1.4f);
-			g.centeredText(font, Component.literal(price), 0, 0, Glass.argb(clamp((t - REEL_MS - 150) / 250f) * alpha, 0xFAC775));
+			pose.scale(1.7f, 1.7f);
+			g.centeredText(font, priceText(price), 0, 0, Glass.argb(clamp((t - REEL_MS - 150) / 250f) * alpha, 0xFAC775));
 			pose.popMatrix();
 		}
 	}
@@ -318,6 +329,86 @@ final class DropAnimations {
 		nameAndPrice(g, font, stack, price, t, 1300, alpha, cx, cy + 50);
 	}
 
+	// ---- Dye (Fly-in): like the totem animation it flies in spinning, but then it stays, with effects ----
+
+	private static void flyIn(GuiGraphicsExtractor g, Font font, ItemStack stack, String price, int color, long t, float alpha,
+			float cx, float cy, long now) {
+		int light = mix(color, 0xFFFFFF, 0.5f);
+		long fly = 700;
+		Matrix3x2fStack pose = g.pose();
+		// shock wave and flash when it arrives
+		if (t > fly - 60 && t < fly + 600) {
+			float k = (t - fly + 60) / 660f;
+			if (k < 0.3f) disc(g, cx, cy, 20 + k * 220, 20 + k * 220, Glass.argb((0.3f - k) * 2.2f * alpha, 0xFFFFFF));
+			ring(g, cx, cy, 18 + k * 160, 18 + k * 160, Glass.argb((1 - k) * alpha, color));
+			ring(g, cx, cy, 10 + k * 110, 10 + k * 110, Glass.argb((1 - k) * 0.7f * alpha, light));
+		}
+		if (t > fly) {
+			float a = clamp((t - fly) / 400f) * alpha;
+			// glow behind it, breathing
+			float breath = 1f + 0.08f * (float) Math.sin(now / 380.0);
+			disc(g, cx, cy, 70 * breath, 70 * breath, Glass.argb(0.16f * a, color));
+			disc(g, cx, cy, 44 * breath, 44 * breath, Glass.argb(0.22f * a, light));
+			// rings that keep pulsing out
+			for (int r = 0; r < 2; r++) {
+				float pulse = ((now + r * 700) % 1400) / 1400f;
+				ring(g, cx, cy, 30 + pulse * 60, 30 + pulse * 60, Glass.argb((1 - pulse) * 0.6f * a, color));
+			}
+			// colour bubbles rising and sparkles twinkling around it
+			for (int i = 0; i < 8; i++) {
+				float ph = ((now + i * 300) % 2400) / 2400f;
+				float bx = cx - 60 + i * 17 + (float) Math.sin(now / 500.0 + i) * 4;
+				float by = cy + 50 - ph * 120;
+				disc(g, bx, by, 2.5f, 2.5f, Glass.argb((1 - ph) * 0.8f * a, i % 3 == 0 ? light : color));
+			}
+			for (int i = 0; i < 12; i++) {
+				float tw = (float) Math.abs(Math.sin(now / 170.0 + i * 1.9));
+				float x = cx + (float) Math.cos(i * 2.4) * (52 + i * 4);
+				float y = cy + (float) Math.sin(i * 1.7) * 48;
+				int sa = Glass.argb(a * tw, 0xFFFFFF);
+				g.fill((int) x, (int) y - 3, (int) x + 1, (int) y + 4, sa);
+				g.fill((int) x - 3, (int) y, (int) x + 4, (int) y + 1, sa);
+			}
+		}
+		// the dye: flies in from below, small and far, spinning like a totem (turning around itself and tilting),
+		// overshoots, then floats in the middle
+		float scale;
+		float turn;
+		float tilt;
+		float y;
+		if (t < fly) {
+			float p = t / (float) fly;
+			scale = 0.4f + backOut(p) * 3.6f;
+			turn = (float) Math.cos(p * Math.PI * 4);
+			tilt = (1f - p) * 1.6f;
+			y = cy + 110 * (1f - p) * (1f - p);
+		} else {
+			scale = 4f + 0.12f * (float) Math.sin(now / 420.0);
+			turn = 1f;
+			tilt = 0.08f * (float) Math.sin(now / 700.0);
+			y = cy + 5 * (float) Math.sin(now / 520.0);
+		}
+		if (alpha > 0.35f) {
+			pose.pushMatrix();
+			pose.translate(cx, y);
+			pose.rotate(tilt);
+			// turning around itself: squeeze it sideways (a thin edge when it's side-on)
+			pose.scale(scale * Math.max(0.08f, Math.abs(turn)), scale);
+			g.item(stack, -8, -8);
+			pose.popMatrix();
+		}
+		// title and price
+		if (t > 900) {
+			float a = clamp((t - 900) / 300f) * alpha;
+			pose.pushMatrix();
+			pose.translate(cx, cy - 92);
+			pose.scale(2.2f, 2.2f);
+			g.centeredText(font, Component.literal("DYE DROP!").withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(a, color));
+			pose.popMatrix();
+		}
+		nameAndPrice(g, font, stack, price, t, 950, alpha, cx, cy + 58);
+	}
+
 	// ---- Dye (Ink Bloom): one drop falls into water, the colour blooms out in curling clouds ----
 
 	private static void inkBloom(GuiGraphicsExtractor g, Font font, ItemStack stack, String price, int color, long t, float alpha,
@@ -402,13 +493,6 @@ final class DropAnimations {
 	record Group(DropDesign design, String title, int color, List<ItemStack> items, List<String> prices, double total,
 			@Nullable LivingEntity model, ItemStack source) {}
 
-	/** The corpse looks to pick from in the drop settings: VANGUARD → LAPIS → UMBER → TUNGSTEN → AUTO. */
-	static final String[] CORPSE_LOOKS = {"VANGUARD", "LAPIS", "UMBER", "TUNGSTEN", "AUTO"};
-
-	static String corpseLookLabel(String look) {
-		return "AUTO".equals(look) ? "Matching" : look.charAt(0) + look.substring(1).toLowerCase(java.util.Locale.ROOT);
-	}
-
 	/** Corpse armor as Hypixel dresses the Frozen Corpses (helmet ids as Skyblocker's corpse finder knows them). */
 	private static String armorPrefix(String corpse) {
 		return switch (corpse) {
@@ -450,8 +534,8 @@ final class DropAnimations {
 			prices.add(p > 0 ? "≈ " + DropCard.coins(p) : "");
 		}
 		if (design == DropDesign.CORPSE) {
-			String look = VoidDrops.get().corpseLook == null ? "VANGUARD" : VoidDrops.get().corpseLook;
-			String type = "AUTO".equals(look) ? (corpse == null ? "VANGUARD" : corpse.toUpperCase(java.util.Locale.ROOT)) : look;
+			// always the corpse you opened (Matching); Vanguard for a test or a drop outside a corpse
+			String type = corpse == null ? "VANGUARD" : corpse.toUpperCase(java.util.Locale.ROOT);
 			String prefix = armorPrefix(type);
 			int color = corpseColor(type);
 			ItemStack head = repo(prefix + "HELMET", repo("SKYBLOCK_CORPSE_" + type, leather(Items.LEATHER_HELMET, color)));
@@ -486,16 +570,20 @@ final class DropAnimations {
 	}
 
 	/**
-	 * The ore (or the corpse) shakes and cracks, bursts, and every drop pops out one after the other, flies in an arc,
-	 * lands with a bounce in a row and keeps glowing; name, price and the total below.
+	 * The ore (or the corpse) glows up from inside, shakes harder and harder with dust falling off, cracks, then bursts
+	 * with a flash, a shock wave, flying chunks and glitter; every drop pops out with a sparkle trail, lands with a flash
+	 * and a bounce, and keeps a pulsing ring and rising sparks; name, price and the total below.
 	 */
 	static void drawGroup(GuiGraphicsExtractor g, Font font, Group gr, long t, long life, float alpha, long now) {
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
-		float cx = sw / 2f;
-		float cy = sh * 0.30f;
-		int n = gr.items().size();
 		boolean corpse = gr.design() == DropDesign.CORPSE;
+		// the whole scene shakes for a moment when it bursts
+		float kick = t >= BURST_AT && t < BURST_AT + 260 ? (1f - (t - BURST_AT) / 260f) * 4f : 0f;
+		float cx = sw / 2f + (float) Math.sin(t / 9.0) * kick;
+		float cy = sh * 0.30f + (float) Math.cos(t / 11.0) * kick;
+		int n = gr.items().size();
+		int light = mix(gr.color(), 0xFFFFFF, 0.5f);
 		Matrix3x2fStack pose = g.pose();
 
 		// title
@@ -506,48 +594,71 @@ final class DropAnimations {
 		g.centeredText(font, Component.literal(gr.title()).withStyle(ChatFormatting.BOLD), 0, -4, Glass.argb(alpha, gr.color()));
 		pose.popMatrix();
 
-		// the source: grows in, shakes harder and harder, cracks, then the ore bursts / the corpse stays
+		// the source
 		float grow = backOut(clamp(t / 300f));
 		float k0 = clamp(t / (float) BURST_AT);
 		float shake = t < BURST_AT ? (float) Math.sin(t / 14.0) * k0 * k0 * 6f : 0f;
 		if (t < BURST_AT || corpse) {
-			// glow behind it
-			disc(g, cx, cy - 6, 34 * grow, 34 * grow, Glass.argb(0.18f * alpha * (corpse ? 1f : k0), gr.color()));
+			// it glows up from inside, stronger and stronger
+			float glow = corpse && t >= BURST_AT ? 0.5f : k0;
+			disc(g, cx, cy - 6, (30 + 22 * glow) * grow, (30 + 22 * glow) * grow, Glass.argb(0.10f + 0.22f * glow * alpha, gr.color()));
+			disc(g, cx, cy - 6, (16 + 12 * glow) * grow, (16 + 12 * glow) * grow, Glass.argb(0.25f * glow * alpha, light));
 			if (corpse) {
 				drawCorpse(g, gr, cx + shake, cy, grow, alpha);
 			} else {
 				item(g, gr.source(), cx + shake, cy - 6, 4.2f * grow);
-				// cracks spreading over the ore
-				int crack = Glass.argb(alpha * k0, 0xFFFFFF);
-				for (int i = 0; i < 5; i++) {
-					double a = i * 1.26 + 0.4;
-					float len = 26 * k0 * (0.6f + rnd(i, 9) * 0.5f);
-					line(g, cx + shake, cy - 6, cx + shake + (float) Math.cos(a) * len, cy - 6 + (float) Math.sin(a) * len, crack);
+				// glowing cracks spreading over the ore
+				for (int i = 0; i < 7; i++) {
+					double a = i * 0.9 + 0.4;
+					float len = 30 * k0 * (0.5f + rnd(i, 9) * 0.6f);
+					float bx = cx + shake + (float) Math.cos(a) * len * 0.55f;
+					float by = cy - 6 + (float) Math.sin(a) * len * 0.55f;
+					line(g, cx + shake, cy - 6, bx, by, Glass.argb(alpha * k0, light));
+					line(g, bx, by, bx + (float) Math.cos(a + 0.6) * len * 0.45f, by + (float) Math.sin(a + 0.6) * len * 0.45f, Glass.argb(alpha * k0 * 0.8f, 0xFFFFFF));
+				}
+			}
+			// dust and pebbles fall off while it shakes
+			if (t < BURST_AT) {
+				for (int i = 0; i < 10; i++) {
+					float ph = ((t + i * 137) % 700) / 700f;
+					float x = cx + (rnd(i, 21) - 0.5f) * 56;
+					float y = cy + 18 + ph * ph * 44;
+					int size = 1 + (int) (rnd(i, 23) * 3);
+					g.fill((int) x, (int) y, (int) x + size, (int) y + size, Glass.argb((1 - ph) * alpha * k0, corpse ? 0xCFEFFF : i % 2 == 0 ? 0x5A6570 : 0x8A96A0));
 				}
 			}
 		}
-		// little frost / stone bits jump off while it shakes
-		if (t < BURST_AT) {
-			for (int i = 0; i < 6; i++) {
-				float ph = ((t + i * 170) % 520) / 520f;
-				float x = cx + (rnd(i, 21) - 0.5f) * 50;
-				float y = cy - 6 - ph * 26;
-				g.fill((int) x, (int) y, (int) x + 2, (int) y + 2, Glass.argb((1 - ph) * alpha * k0, corpse ? 0xCFEFFF : gr.color()));
+		// burst: flash, two shock waves, chunks that spin away and fall, glitter that drizzles down
+		if (t >= BURST_AT) {
+			long b = t - BURST_AT;
+			if (b < 260) disc(g, cx, cy - 6, 20 + b * 1.1f, 20 + b * 1.1f, Glass.argb((1f - b / 260f) * 0.75f * alpha, 0xFFFFFF));
+			for (int w2 = 0; w2 < 2; w2++) {
+				float k = clamp((b - w2 * 140) / 700f);
+				if (k > 0 && k < 1) ring(g, cx, cy - 6, 12 + k * (130 + w2 * 40), (12 + k * (130 + w2 * 40)) * 0.8f, Glass.argb((1 - k) * alpha, w2 == 0 ? gr.color() : 0xFFFFFF));
 			}
-		}
-		// burst: flash, ring, shards that fly and fall
-		if (t >= BURST_AT && t < BURST_AT + 900) {
-			float k = (t - BURST_AT) / 900f;
-			if (k < 0.25f) disc(g, cx, cy - 6, 20 + k * 260, 20 + k * 260, Glass.argb((0.25f - k) * 2.4f * alpha, 0xFFFFFF));
-			ring(g, cx, cy - 6, 14 + k * 110, 14 + k * 110, Glass.argb((1 - k) * alpha, gr.color()));
-			for (int i = 0; i < 26; i++) {
-				double a = i / 26.0 * Math.PI * 2 + rnd(i, 3) * 0.4;
-				float d = 8 + k * 120 * (0.5f + rnd(i, 5) * 0.8f);
-				float x = cx + (float) Math.cos(a) * d;
-				float y = cy - 6 + (float) Math.sin(a) * d + k * k * 70;
-				int s = 2 + (int) (rnd(i, 7) * 3);
-				int col = corpse ? (i % 3 == 0 ? 0xFFFFFF : gr.color()) : (i % 2 == 0 ? 0x4A5560 : 0x7FD8FF);
-				g.fill((int) x, (int) y, (int) x + s, (int) y + s, Glass.argb((1 - k) * alpha, col));
+			float k = clamp(b / 1100f);
+			if (k < 1) {
+				for (int i = 0; i < 30; i++) {
+					double a = i / 30.0 * Math.PI * 2 + rnd(i, 3) * 0.4;
+					float speed = 0.5f + rnd(i, 5) * 0.9f;
+					float x = cx + (float) Math.cos(a) * 150 * speed * k;
+					float y = cy - 6 + (float) Math.sin(a) * 110 * speed * k + k * k * 120;
+					int size = corpse ? 2 + (int) (rnd(i, 7) * 2) : 3 + (int) (rnd(i, 7) * 4);
+					int col = corpse ? (i % 3 == 0 ? 0xFFFFFF : gr.color()) : (i % 3 == 0 ? 0x7FD8FF : i % 3 == 1 ? 0x4A5560 : 0x6A7580);
+					// a chunk that tumbles: drawn as a square and a slanted one
+					g.fill((int) x, (int) y, (int) x + size, (int) y + size, Glass.argb((1 - k) * alpha, col));
+					if (!corpse && size > 4) g.fill((int) x + 1, (int) y - 1, (int) x + size - 1, (int) y + size + 1, Glass.argb((1 - k) * alpha * 0.7f, shade(col, 0.7f)));
+				}
+			}
+			// glitter drizzles down after the burst
+			for (int i = 0; i < 16; i++) {
+				float ph = ((b + i * 173) % 1400) / 1400f;
+				if (b < 200 || b > 2600) break;
+				float x = cx + (rnd(i, 41) - 0.5f) * 220;
+				float y = cy - 60 + ph * 150;
+				int sa = Glass.argb((float) Math.sin(ph * Math.PI) * alpha * 0.9f, i % 2 == 0 ? 0xFFFFFF : light);
+				g.fill((int) x, (int) y - 1, (int) x + 1, (int) y + 2, sa);
+				g.fill((int) x - 1, (int) y, (int) x + 2, (int) y + 1, sa);
 			}
 		}
 
@@ -559,31 +670,38 @@ final class DropAnimations {
 			long from = BURST_AT + 80 + i * POP_EVERY;
 			float p = clamp((t - from) / (float) FLIGHT);
 			if (p <= 0) continue;
-			float e = 1f - (1f - p) * (1f - p) * (1f - p);
 			float tx = cx + (i - (n - 1) / 2f) * spacing;
-			float x = cx + (tx - cx) * e;
-			float y = (cy - 10) + (rowY - (cy - 10)) * e - 80f * (float) Math.sin(Math.min(1f, e) * Math.PI);
 			long sinceLand = t - from - FLIGHT;
-			if (sinceLand >= 0) {
-				// glow and turning rays behind the item once it landed
-				float ga = clamp(sinceLand / 300f) * alpha;
-				disc(g, tx, rowY, 26, 26, Glass.argb(0.22f * ga, gr.color()));
-				for (int r = 0; r < 8; r++) {
-					double a = r / 8.0 * Math.PI * 2 + now / 900.0;
-					line(g, tx + (float) Math.cos(a) * 14, rowY + (float) Math.sin(a) * 14, tx + (float) Math.cos(a) * 30, rowY + (float) Math.sin(a) * 30,
-							Glass.argb(0.35f * ga, gr.color()));
+			if (p < 1f) {
+				// sparkle trail behind the flying drop
+				for (int tr = 1; tr <= 5; tr++) {
+					float q = Math.max(0, p - tr * 0.05f);
+					float qe = 1f - (1f - q) * (1f - q) * (1f - q);
+					float qx = cx + (tx - cx) * qe;
+					float qy = (cy - 10) + (rowY - (cy - 10)) * qe - 80f * (float) Math.sin(qe * Math.PI);
+					int ta = Glass.argb(alpha * (1f - tr / 6f) * 0.8f, tr % 2 == 0 ? 0xFFFFFF : gr.color());
+					g.fill((int) qx - 1, (int) qy - 1, (int) qx + 2, (int) qy + 2, ta);
 				}
-				// sparkles
-				for (int s2 = 0; s2 < 3; s2++) {
-					float ph = ((now + s2 * 333 + i * 97) % 1000) / 1000f;
-					float sx = tx + (rnd(s2 + i * 5, 31) - 0.5f) * 44;
-					float sy = rowY + (rnd(s2 + i * 5, 37) - 0.5f) * 40;
-					int sa = Glass.argb((float) Math.sin(ph * Math.PI) * ga, 0xFFFFFF);
-					g.fill((int) sx, (int) sy - 2, (int) sx + 1, (int) sy + 3, sa);
-					g.fill((int) sx - 2, (int) sy, (int) sx + 3, (int) sy + 1, sa);
+			} else {
+				float ga = clamp(sinceLand / 300f) * alpha;
+				// a flash when it lands
+				if (sinceLand < 220) disc(g, tx, rowY, 14 + sinceLand * 0.12f, 14 + sinceLand * 0.12f, Glass.argb((1f - sinceLand / 220f) * 0.7f * alpha, 0xFFFFFF));
+				// soft glow and a ring that keeps pulsing out
+				disc(g, tx, rowY, 24, 24, Glass.argb(0.20f * ga, gr.color()));
+				float pulse = ((now + i * 260) % 1300) / 1300f;
+				ring(g, tx, rowY, 14 + pulse * 22, 14 + pulse * 22, Glass.argb((1f - pulse) * 0.7f * ga, gr.color()));
+				// sparks rising up from it
+				for (int s2 = 0; s2 < 5; s2++) {
+					float ph = ((now + s2 * 211 + i * 97) % 1200) / 1200f;
+					float sx = tx + (rnd(s2 + i * 7, 31) - 0.5f) * 34;
+					float sy = rowY + 10 - ph * 40;
+					int sa = Glass.argb((float) Math.sin(ph * Math.PI) * ga, s2 % 2 == 0 ? 0xFFFFFF : light);
+					g.fill((int) sx, (int) sy, (int) sx + 2, (int) sy + 2, sa);
 				}
 			}
-			// a little bounce when it lands
+			float e = 1f - (1f - p) * (1f - p) * (1f - p);
+			float x = cx + (tx - cx) * e;
+			float y = (cy - 10) + (rowY - (cy - 10)) * e - 80f * (float) Math.sin(Math.min(1f, e) * Math.PI);
 			float bounce = sinceLand >= 0 && sinceLand < 260 ? 1f + 0.25f * (float) Math.sin(sinceLand / 260.0 * Math.PI) : 1f;
 			item(g, gr.items().get(i), x, y, 3f * bounce);
 			if (sinceLand < 0) continue;
@@ -594,7 +712,11 @@ final class DropAnimations {
 			pose.scale(1.05f, 1.05f);
 			String name = DemonCanvas.fit(font, DropCard.displayName(gr.items().get(i)), maxW);
 			g.centeredText(font, Component.literal(name), 0, 0, Glass.argb(a2, 0xFFFFFF));
-			if (!gr.prices().get(i).isEmpty()) g.centeredText(font, Component.literal(gr.prices().get(i)), 0, 11, Glass.argb(a2, 0xFAC775));
+			if (!gr.prices().get(i).isEmpty()) {
+				pose.translate(0, 11);
+				pose.scale(1.2f, 1.2f);
+				g.centeredText(font, priceText(gr.prices().get(i)), 0, 0, Glass.argb(a2, 0xFAC775));
+			}
 			pose.popMatrix();
 		}
 		// total
@@ -602,9 +724,9 @@ final class DropAnimations {
 			float a3 = clamp((t - lastLand - 250) / 300f) * alpha;
 			String sum = n + (n == 1 ? " drop" : " drops") + (gr.total() > 0 ? " · ≈ " + DropCard.coins(gr.total()) + " Coins" : "");
 			pose.pushMatrix();
-			pose.translate(cx, rowY + 62);
+			pose.translate(cx, rowY + 66);
 			pose.scale(1.4f, 1.4f);
-			g.centeredText(font, Component.literal(sum), 0, 0, Glass.argb(a3, 0x6FE3A5));
+			g.centeredText(font, Component.literal(sum).withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(a3, 0x6FE3A5));
 			pose.popMatrix();
 		}
 	}
@@ -867,8 +989,17 @@ final class DropAnimations {
 		pose.translate(cx, y);
 		pose.scale(1.45f, 1.45f);
 		g.centeredText(font, Component.literal(DropCard.displayName(stack)), 0, 0, Glass.argb(a, 0xFFFFFF));
-		if (!price.isEmpty()) g.centeredText(font, Component.literal(price), 0, 11, Glass.argb(a, 0xFAC775));
+		if (!price.isEmpty()) {
+			pose.translate(0, 11);
+			pose.scale(1.2f, 1.2f);
+			g.centeredText(font, priceText(price), 0, 0, Glass.argb(a, 0xFAC775));
+		}
 		pose.popMatrix();
+	}
+
+	/** Every price in the drop looks: gold and bold. */
+	static Component priceText(String price) {
+		return Component.literal(price).withStyle(ChatFormatting.BOLD);
 	}
 
 	static void frame(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, DropDesign design, float alpha, long now) {

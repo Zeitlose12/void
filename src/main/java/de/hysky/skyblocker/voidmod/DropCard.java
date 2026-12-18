@@ -256,8 +256,8 @@ public final class DropCard {
 			float a2 = Math.min(1f, (t - 700) / 300f) * out;
 			pose.pushMatrix();
 			pose.translate(cx, top + 26 + H + 8);
-			pose.scale(1.6f, 1.6f);
-			g.centeredText(font, Component.literal(c.price), 0, 0, Glass.argb(a2, 0xFAC775));
+			pose.scale(1.8f, 1.8f);
+			g.centeredText(font, DropAnimations.priceText(c.price), 0, 0, Glass.argb(a2, 0xFAC775));
 			pose.popMatrix();
 		}
 		pose.popMatrix();
