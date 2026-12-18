@@ -47,7 +47,8 @@ public final class VoidDrops {
 
 		public DropDesign design() {
 			DropDesign d = DropDesign.byName(design, DropDesign.RNG);
-			// dye and trophy looks are only for dyes and trophy fish / frogs
+			// dye and trophy looks are only for dyes and trophy fish / frogs, Ore and Corpse only for Mining drops
+			if (d.miningOnly() && !DropCategory.MINING.name().equals(category)) return DropDesign.RNG;
 			return d == DropDesign.DYE || d == DropDesign.TROPHY ? DropDesign.RNG : d;
 		}
 	}

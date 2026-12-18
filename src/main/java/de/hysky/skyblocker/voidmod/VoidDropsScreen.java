@@ -503,7 +503,7 @@ public class VoidDropsScreen extends Screen {
 		g.fill(chipX, ry + 3, chipX + 80, ry + 18, Glass.argb(ch ? 0.5f : 0.32f, design.color(now, 0)));
 		g.centeredText(this.ui, Component.literal(design.label + " ›"), chipX + 40, ry + 7, Glass.TEXT);
 		canvas.hit(chipX, ry + 3, chipX + 80, ry + 18, () -> {
-			e.design = e.design().nextForDrop().name();
+			e.design = e.design().nextForDrop(DropCategory.MINING.name().equals(e.category)).name();
 			VoidDrops.save();
 		});
 		canvas.button(g, this.ui, mx, my, cw - 64, ry + 3, 22, 15, "▶", false, () -> DropCard.show(s, e.design(), null));

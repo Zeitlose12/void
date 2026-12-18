@@ -1,5 +1,6 @@
 package de.hysky.skyblocker.voidmod;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalDouble;
@@ -42,10 +43,11 @@ public final class DropCard {
 	private static final int H = 150;
 	private static @Nullable Card current;
 
-	private record Card(ItemStack stack, DropDesign design, String price, String tier, int tierColor, int dyeColor, long start) {}
+	private record Card(ItemStack stack, DropDesign design, String price, String tier, int tierColor, int dyeColor, long start,
+			@Nullable DropAnimations.Group group) {}
 
-	/** A drop waiting for its card. */
-	private record Waiting(ItemStack stack, DropDesign design, @Nullable String tier) {}
+	/** A drop waiting for its card (group: several drops at once for the Ore / Corpse looks). */
+	private record Waiting(ItemStack stack, DropDesign design, @Nullable String tier, @Nullable List<ItemStack> group, @Nullable String corpse) {}
 
 	private static final int MAX_WAITING = 5;
 	private static final java.util.ArrayDeque<Waiting> WAITING = new java.util.ArrayDeque<>();
@@ -63,17 +65,68 @@ public final class DropCard {
 	/** Show a card for this item. {@code tier} replaces the rarity line (e.g. "◆ DIAMOND" for trophy fish). */
 	public static void show(ItemStack stack, DropDesign design, @Nullable String tier) {
 		if (stack.isEmpty()) return;
-		Card c = current;
-		if (c != null && System.currentTimeMillis() - c.start <= life()) {
+		if (design.miningOnly()) {
+			showGroup(design, null, List.of(stack));
+			return;
+		}
+		if (busy()) {
 			// a card is showing: this one comes right after it
-			if (WAITING.size() < MAX_WAITING) WAITING.add(new Waiting(stack.copy(), design, tier));
+			if (WAITING.size() < MAX_WAITING) WAITING.add(new Waiting(stack.copy(), design, tier, null, null));
 			return;
 		}
 		start(stack, design, tier);
 	}
 
+	/**
+	 * Several drops at once in one animation (Ore / Corpse looks): they all pop out of the ore or the corpse.
+	 * {@code corpse} = LAPIS, UMBER, TUNGSTEN or VANGUARD (null = Vanguard for the corpse look).
+	 */
+	public static void showGroup(DropDesign design, @Nullable String corpse, List<ItemStack> stacks) {
+		List<ItemStack> items = new ArrayList<>();
+		for (ItemStack s : stacks) if (!s.isEmpty() && items.size() < 8) items.add(s.copy());
+		if (items.isEmpty()) return;
+		if (busy()) {
+			if (WAITING.size() < MAX_WAITING) WAITING.add(new Waiting(items.getFirst(), design, null, items, corpse));
+			return;
+		}
+		startGroup(design, corpse, items);
+	}
+
+	private static boolean busy() {
+		Card c = current;
+		return c != null && System.currentTimeMillis() - c.start <= lifeOf(c);
+	}
+
 	private static long life() {
 		return (long) (VoidDrops.get().seconds * 1000);
+	}
+
+	/** Group animations take a bit longer: every drop pops out one after the other. */
+	private static long lifeOf(Card c) {
+		return c.group == null ? life() : Math.max(life(), 2600 + 420L * c.group.items().size());
+	}
+
+	/** "≈ 1,2M Coins", or "" without a price. */
+	static String priceText(ItemStack stack) {
+		double p = priceOf(stack);
+		return p > 0 ? "≈ " + coins(p) + " Coins" : "";
+	}
+
+	static double priceOf(ItemStack stack) {
+		try {
+			OptionalDouble p = ItemUtils.getItemPrice(stack.getSkyblockApiId());
+			return p.isPresent() ? p.getAsDouble() : 0;
+		} catch (Exception _) {
+			return 0;
+		}
+	}
+
+	private static void startGroup(DropDesign design, @Nullable String corpse, List<ItemStack> items) {
+		DropAnimations.Group group = DropAnimations.group(design, corpse, items);
+		current = new Card(items.getFirst(), design, "", "", design.color, design.color, System.currentTimeMillis(), group);
+		Minecraft mc = Minecraft.getInstance();
+		float volume = VoidDrops.get().volume;
+		if (mc.player != null && volume > 0.01f) playSound(mc, volume);
 	}
 
 	private static void start(ItemStack stack, DropDesign design, @Nullable String tier) {
@@ -100,7 +153,7 @@ public final class DropCard {
 		}
 		ItemStack copy = stack.copy();
 		if (DropAnimations.animated(design)) DropAnimations.prepare(design, copy);
-		current = new Card(copy, design, price, tierText, tierColor, dye, System.currentTimeMillis());
+		current = new Card(copy, design, price, tierText, tierColor, dye, System.currentTimeMillis(), null);
 		Minecraft mc = Minecraft.getInstance();
 		float volume = VoidDrops.get().volume;
 		if (mc.player != null && volume > 0.01f) playSound(mc, volume);
@@ -143,11 +196,12 @@ public final class DropCard {
 		if (c == null) return;
 		long now = System.currentTimeMillis();
 		long t = now - c.start;
-		long life = life();
+		long life = lifeOf(c);
 		if (t > life) {
 			current = null;
 			Waiting next = WAITING.poll();
-			if (next != null) start(next.stack(), next.design(), next.tier());
+			if (next != null && next.group() != null) startGroup(next.design(), next.corpse(), next.group());
+			else if (next != null) start(next.stack(), next.design(), next.tier());
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -162,6 +216,10 @@ public final class DropCard {
 		alpha *= out;
 		float lift = (1f - out) * 14f;
 		int accent = c.design == DropDesign.DYE ? c.dyeColor : c.design.color(now, 0);
+		if (c.group != null) {
+			DropAnimations.drawGroup(g, font, c.group, t, life, alpha, now);
+			return;
+		}
 		// every look can use its own animation instead of the card (drop card settings)
 		if (DropAnimations.animated(c.design)) {
 			DropAnimations.draw(g, font, c.stack, c.design, c.price, c.tier, c.tierColor, accent, t, alpha, now);
