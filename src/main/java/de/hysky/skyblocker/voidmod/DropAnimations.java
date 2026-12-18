@@ -391,11 +391,25 @@ final class DropAnimations {
 
 	// ---- Mining looks: Ore and Corpse (several drops at once) ----
 
+	private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+	private static boolean modelWarned;
+	/** How long the ore / the corpse shakes before it bursts. */
+	private static final long BURST_AT = 1100;
+	private static final long POP_EVERY = 300;
+	private static final long FLIGHT = 520;
+
 	/** What a group animation shows: the drops, their prices, the corpse model or the ore block. */
 	record Group(DropDesign design, String title, int color, List<ItemStack> items, List<String> prices, double total,
 			@Nullable LivingEntity model, ItemStack source) {}
 
-	/** Corpse armor sets as Hypixel dresses the Frozen Corpses (helmet ids as Skyblocker's corpse finder knows them). */
+	/** The corpse looks to pick from in the drop settings: VANGUARD → LAPIS → UMBER → TUNGSTEN → AUTO. */
+	static final String[] CORPSE_LOOKS = {"VANGUARD", "LAPIS", "UMBER", "TUNGSTEN", "AUTO"};
+
+	static String corpseLookLabel(String look) {
+		return "AUTO".equals(look) ? "Matching" : look.charAt(0) + look.substring(1).toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** Corpse armor as Hypixel dresses the Frozen Corpses (helmet ids as Skyblocker's corpse finder knows them). */
 	private static String armorPrefix(String corpse) {
 		return switch (corpse) {
 			case "LAPIS" -> "LAPIS_ARMOR_";
@@ -417,7 +431,14 @@ final class DropAnimations {
 	private static ItemStack repo(String id, ItemStack fallback) {
 		FlexibleItemStack f = ItemRepository.getItemStack(id);
 		ItemStack s = f == null ? ItemStack.EMPTY : f.getStackOrEmpty();
-		return s.isEmpty() ? fallback : s;
+		return s.isEmpty() ? fallback : s.copy();
+	}
+
+	/** A leather piece in the corpse's colour, for pieces the item list doesn't have (Vanguard). */
+	private static ItemStack leather(net.minecraft.world.item.Item item, int rgb) {
+		ItemStack s = new ItemStack(item);
+		s.set(net.minecraft.core.component.DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(rgb));
+		return s;
 	}
 
 	static Group group(DropDesign design, @Nullable String corpse, List<ItemStack> items) {
@@ -429,9 +450,14 @@ final class DropAnimations {
 			prices.add(p > 0 ? "≈ " + DropCard.coins(p) : "");
 		}
 		if (design == DropDesign.CORPSE) {
-			String type = corpse == null ? "VANGUARD" : corpse.toUpperCase(java.util.Locale.ROOT);
+			String look = VoidDrops.get().corpseLook == null ? "VANGUARD" : VoidDrops.get().corpseLook;
+			String type = "AUTO".equals(look) ? (corpse == null ? "VANGUARD" : corpse.toUpperCase(java.util.Locale.ROOT)) : look;
 			String prefix = armorPrefix(type);
-			ItemStack helmet = repo(prefix + "HELMET", new ItemStack(Items.IRON_HELMET));
+			int color = corpseColor(type);
+			ItemStack head = repo(prefix + "HELMET", repo("SKYBLOCK_CORPSE_" + type, leather(Items.LEATHER_HELMET, color)));
+			ItemStack chest = repo(prefix + "CHESTPLATE", leather(Items.LEATHER_CHESTPLATE, color));
+			ItemStack legs = repo(prefix + "LEGGINGS", leather(Items.LEATHER_LEGGINGS, color));
+			ItemStack feet = repo(prefix + "BOOTS", leather(Items.LEATHER_BOOTS, color));
 			LivingEntity model = null;
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.level != null) {
@@ -439,24 +465,29 @@ final class DropAnimations {
 					ArmorStand stand = new ArmorStand(mc.level, 0, 0, 0);
 					stand.setShowArms(true);
 					stand.setNoBasePlate(true);
-					stand.setItemSlot(EquipmentSlot.HEAD, helmet.copy());
-					stand.setItemSlot(EquipmentSlot.CHEST, repo(prefix + "CHESTPLATE", ItemStack.EMPTY).copy());
-					stand.setItemSlot(EquipmentSlot.LEGS, repo(prefix + "LEGGINGS", ItemStack.EMPTY).copy());
-					stand.setItemSlot(EquipmentSlot.FEET, repo(prefix + "BOOTS", ItemStack.EMPTY).copy());
+					stand.setItemSlot(EquipmentSlot.HEAD, head);
+					stand.setItemSlot(EquipmentSlot.CHEST, chest);
+					stand.setItemSlot(EquipmentSlot.LEGS, legs);
+					stand.setItemSlot(EquipmentSlot.FEET, feet);
 					model = stand;
-				} catch (RuntimeException _) {
-					model = null; // the helmet alone is shown then
+				} catch (RuntimeException e) {
+					warn(e);
 				}
 			}
-			String name = type.charAt(0) + type.substring(1).toLowerCase(java.util.Locale.ROOT);
-			return new Group(design, name.toUpperCase(java.util.Locale.ROOT) + " CORPSE LOOT!", corpseColor(type), items, prices, total, model, helmet);
+			return new Group(design, type + " CORPSE LOOT!", color, items, prices, total, model, repo("SKYBLOCK_CORPSE_" + type, head));
 		}
-		return new Group(design, design.title, design.color, items, prices, total, null, repo("GLACITE", new ItemStack(Items.PACKED_ICE)));
+		return new Group(design, design.title, design.color, items, prices, total, null, new ItemStack(Items.DEEPSLATE_DIAMOND_ORE));
+	}
+
+	private static void warn(Exception e) {
+		if (modelWarned) return;
+		modelWarned = true;
+		LOGGER.warn("[Demon] Corpse model could not be drawn, showing the corpse icon instead", e);
 	}
 
 	/**
-	 * The ore (or the corpse) shakes, bursts, and every drop pops out one after the other, flies in an arc and lands in
-	 * a row with its name and price; the total comes last.
+	 * The ore (or the corpse) shakes and cracks, bursts, and every drop pops out one after the other, flies in an arc,
+	 * lands with a bounce in a row and keeps glowing; name, price and the total below.
 	 */
 	static void drawGroup(GuiGraphicsExtractor g, Font font, Group gr, long t, long life, float alpha, long now) {
 		int sw = g.guiWidth();
@@ -464,86 +495,135 @@ final class DropAnimations {
 		float cx = sw / 2f;
 		float cy = sh * 0.30f;
 		int n = gr.items().size();
-		long burstAt = 650;
+		boolean corpse = gr.design() == DropDesign.CORPSE;
 		Matrix3x2fStack pose = g.pose();
 
 		// title
 		pose.pushMatrix();
-		pose.translate(cx, cy - 66);
-		pose.scale(2f, 2f);
-		g.centeredText(font, Component.literal(gr.title()).withStyle(ChatFormatting.BOLD), 0, 0, Glass.argb(alpha * clamp(t / 250f), gr.color()));
+		pose.translate(cx, cy - 74);
+		float tp = backOut(clamp(t / 320f));
+		pose.scale(2.2f * tp, 2.2f * tp);
+		g.centeredText(font, Component.literal(gr.title()).withStyle(ChatFormatting.BOLD), 0, -4, Glass.argb(alpha, gr.color()));
 		pose.popMatrix();
 
-		// the source: shakes, then the ore bursts / the corpse stays
-		float shake = t < burstAt ? (float) Math.sin(t / 18.0) * (t / (float) burstAt) * 4f : 0f;
-		boolean corpse = gr.design() == DropDesign.CORPSE;
-		if (corpse || t < burstAt) {
-			if (corpse && gr.model() != null && alpha > 0.35f) {
-				try {
-					int x0 = (int) (cx - 30 + shake);
-					int y0 = (int) (cy - 50);
-					InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y0, x0 + 60, y0 + 84, 34, 0.0625f, cx + shake, cy - 34, gr.model());
-				} catch (RuntimeException _) {
-					item(g, gr.source(), cx + shake, cy - 8, 3.2f);
+		// the source: grows in, shakes harder and harder, cracks, then the ore bursts / the corpse stays
+		float grow = backOut(clamp(t / 300f));
+		float k0 = clamp(t / (float) BURST_AT);
+		float shake = t < BURST_AT ? (float) Math.sin(t / 14.0) * k0 * k0 * 6f : 0f;
+		if (t < BURST_AT || corpse) {
+			// glow behind it
+			disc(g, cx, cy - 6, 34 * grow, 34 * grow, Glass.argb(0.18f * alpha * (corpse ? 1f : k0), gr.color()));
+			if (corpse) {
+				drawCorpse(g, gr, cx + shake, cy, grow, alpha);
+			} else {
+				item(g, gr.source(), cx + shake, cy - 6, 4.2f * grow);
+				// cracks spreading over the ore
+				int crack = Glass.argb(alpha * k0, 0xFFFFFF);
+				for (int i = 0; i < 5; i++) {
+					double a = i * 1.26 + 0.4;
+					float len = 26 * k0 * (0.6f + rnd(i, 9) * 0.5f);
+					line(g, cx + shake, cy - 6, cx + shake + (float) Math.cos(a) * len, cy - 6 + (float) Math.sin(a) * len, crack);
 				}
-			} else if (alpha > 0.35f) {
-				item(g, gr.source(), cx + shake, cy - 8, 3.4f);
 			}
 		}
-		// burst
-		if (t >= burstAt && t < burstAt + 420) {
-			float k = (t - burstAt) / 420f;
-			int c = Glass.argb((1f - k) * alpha, gr.color());
-			for (int i = 0; i < 18; i++) {
-				double a = i / 18.0 * Math.PI * 2 + rnd(i, 3) * 0.3;
-				float d = 10 + k * (corpse ? 52 : 70) * (0.7f + rnd(i, 5) * 0.6f);
+		// little frost / stone bits jump off while it shakes
+		if (t < BURST_AT) {
+			for (int i = 0; i < 6; i++) {
+				float ph = ((t + i * 170) % 520) / 520f;
+				float x = cx + (rnd(i, 21) - 0.5f) * 50;
+				float y = cy - 6 - ph * 26;
+				g.fill((int) x, (int) y, (int) x + 2, (int) y + 2, Glass.argb((1 - ph) * alpha * k0, corpse ? 0xCFEFFF : gr.color()));
+			}
+		}
+		// burst: flash, ring, shards that fly and fall
+		if (t >= BURST_AT && t < BURST_AT + 900) {
+			float k = (t - BURST_AT) / 900f;
+			if (k < 0.25f) disc(g, cx, cy - 6, 20 + k * 260, 20 + k * 260, Glass.argb((0.25f - k) * 2.4f * alpha, 0xFFFFFF));
+			ring(g, cx, cy - 6, 14 + k * 110, 14 + k * 110, Glass.argb((1 - k) * alpha, gr.color()));
+			for (int i = 0; i < 26; i++) {
+				double a = i / 26.0 * Math.PI * 2 + rnd(i, 3) * 0.4;
+				float d = 8 + k * 120 * (0.5f + rnd(i, 5) * 0.8f);
 				float x = cx + (float) Math.cos(a) * d;
-				float y = cy - 8 + (float) Math.sin(a) * d + (corpse ? 0 : k * k * 30);
-				int s = corpse ? 2 : 3;
-				g.fill((int) x, (int) y, (int) x + s, (int) y + s, c);
+				float y = cy - 6 + (float) Math.sin(a) * d + k * k * 70;
+				int s = 2 + (int) (rnd(i, 7) * 3);
+				int col = corpse ? (i % 3 == 0 ? 0xFFFFFF : gr.color()) : (i % 2 == 0 ? 0x4A5560 : 0x7FD8FF);
+				g.fill((int) x, (int) y, (int) x + s, (int) y + s, Glass.argb((1 - k) * alpha, col));
 			}
 		}
 
 		// the drops
-		float spacing = Math.min(56, (sw * 0.8f) / Math.max(1, n));
-		float rowY = cy + 58;
-		boolean allLanded = true;
+		float spacing = Math.min(92, (sw * 0.85f) / Math.max(1, n));
+		float rowY = cy + 66;
+		long lastLand = BURST_AT + 80 + (n - 1) * POP_EVERY + FLIGHT;
 		for (int i = 0; i < n; i++) {
-			long from = burstAt + 60 + i * 260L;
-			float p = clamp((t - from) / 480f);
-			if (p <= 0) {
-				allLanded = false;
-				continue;
-			}
+			long from = BURST_AT + 80 + i * POP_EVERY;
+			float p = clamp((t - from) / (float) FLIGHT);
+			if (p <= 0) continue;
 			float e = 1f - (1f - p) * (1f - p) * (1f - p);
 			float tx = cx + (i - (n - 1) / 2f) * spacing;
 			float x = cx + (tx - cx) * e;
-			float y = (cy - 10) + (rowY - (cy - 10)) * e - 60f * (float) Math.sin(Math.min(1f, e) * Math.PI);
-			item(g, gr.items().get(i), x, y, 2f);
-			if (p < 1f) {
-				allLanded = false;
-				continue;
+			float y = (cy - 10) + (rowY - (cy - 10)) * e - 80f * (float) Math.sin(Math.min(1f, e) * Math.PI);
+			long sinceLand = t - from - FLIGHT;
+			if (sinceLand >= 0) {
+				// glow and turning rays behind the item once it landed
+				float ga = clamp(sinceLand / 300f) * alpha;
+				disc(g, tx, rowY, 26, 26, Glass.argb(0.22f * ga, gr.color()));
+				for (int r = 0; r < 8; r++) {
+					double a = r / 8.0 * Math.PI * 2 + now / 900.0;
+					line(g, tx + (float) Math.cos(a) * 14, rowY + (float) Math.sin(a) * 14, tx + (float) Math.cos(a) * 30, rowY + (float) Math.sin(a) * 30,
+							Glass.argb(0.35f * ga, gr.color()));
+				}
+				// sparkles
+				for (int s2 = 0; s2 < 3; s2++) {
+					float ph = ((now + s2 * 333 + i * 97) % 1000) / 1000f;
+					float sx = tx + (rnd(s2 + i * 5, 31) - 0.5f) * 44;
+					float sy = rowY + (rnd(s2 + i * 5, 37) - 0.5f) * 40;
+					int sa = Glass.argb((float) Math.sin(ph * Math.PI) * ga, 0xFFFFFF);
+					g.fill((int) sx, (int) sy - 2, (int) sx + 1, (int) sy + 3, sa);
+					g.fill((int) sx - 2, (int) sy, (int) sx + 3, (int) sy + 1, sa);
+				}
 			}
-			float a2 = clamp((t - from - 480) / 250f) * alpha;
+			// a little bounce when it lands
+			float bounce = sinceLand >= 0 && sinceLand < 260 ? 1f + 0.25f * (float) Math.sin(sinceLand / 260.0 * Math.PI) : 1f;
+			item(g, gr.items().get(i), x, y, 3f * bounce);
+			if (sinceLand < 0) continue;
+			float a2 = clamp((sinceLand - 120) / 250f) * alpha;
+			int maxW = (int) (spacing / 1.05f) - 6;
 			pose.pushMatrix();
-			pose.translate(tx, rowY + 19);
-			pose.scale(0.8f, 0.8f);
-			String name = DemonCanvas.fit(font, DropCard.displayName(gr.items().get(i)), (int) (spacing / 0.8f) - 4);
+			pose.translate(tx, rowY + 30);
+			pose.scale(1.05f, 1.05f);
+			String name = DemonCanvas.fit(font, DropCard.displayName(gr.items().get(i)), maxW);
 			g.centeredText(font, Component.literal(name), 0, 0, Glass.argb(a2, 0xFFFFFF));
 			if (!gr.prices().get(i).isEmpty()) g.centeredText(font, Component.literal(gr.prices().get(i)), 0, 11, Glass.argb(a2, 0xFAC775));
 			pose.popMatrix();
 		}
 		// total
-		if (allLanded) {
-			long landed = burstAt + 60 + (n - 1) * 260L + 480;
-			float a3 = clamp((t - landed - 200) / 300f) * alpha;
+		if (t > lastLand) {
+			float a3 = clamp((t - lastLand - 250) / 300f) * alpha;
 			String sum = n + (n == 1 ? " drop" : " drops") + (gr.total() > 0 ? " · ≈ " + DropCard.coins(gr.total()) + " Coins" : "");
 			pose.pushMatrix();
-			pose.translate(cx, rowY + 46);
-			pose.scale(1.2f, 1.2f);
+			pose.translate(cx, rowY + 62);
+			pose.scale(1.4f, 1.4f);
 			g.centeredText(font, Component.literal(sum), 0, 0, Glass.argb(a3, 0x6FE3A5));
 			pose.popMatrix();
 		}
+	}
+
+	/** The real corpse: an armor stand in the corpse's armor; if Minecraft can't draw it here, the corpse icon. */
+	private static void drawCorpse(GuiGraphicsExtractor g, Group gr, float x, float cy, float grow, float alpha) {
+		if (alpha < 0.35f) return;
+		if (gr.model() != null) {
+			try {
+				int size = (int) (40 * grow);
+				int x0 = (int) (x - 34);
+				int y0 = (int) (cy - 64);
+				InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y0, x0 + 68, y0 + 104, Math.max(1, size), 0.0625f, x, cy - 40, gr.model());
+				return;
+			} catch (RuntimeException e) {
+				warn(e);
+			}
+		}
+		item(g, gr.source(), x, cy - 6, 4.2f * grow);
 	}
 
 	private static int mix(int a, int b, float f) {

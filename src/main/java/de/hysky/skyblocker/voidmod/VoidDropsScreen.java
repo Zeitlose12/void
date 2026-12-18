@@ -815,7 +815,13 @@ public class VoidDropsScreen extends Screen {
 				{"Dye", "INK".equals(d.dyeStyle) ? "Ink Bloom" : "Splash", d.dyeStyle, (Runnable) () -> d.dyeStyle = nextDye(d.dyeStyle),
 						(Runnable) () -> DropCard.show(sampleDye(), DropDesign.DYE, null)},
 				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
-						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")}};
+						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")},
+				// Mining looks (only for drops in the Mining category): the ore always explodes, the corpse can be picked
+				{"Ore", "Explode", "ANIMATION", (Runnable) () -> { },
+						(Runnable) () -> DropCard.showGroup(DropDesign.ORE, null, List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))},
+				{"Corpse", DropAnimations.corpseLookLabel(d.corpseLook == null ? "VANGUARD" : d.corpseLook), "ANIMATION",
+						(Runnable) () -> d.corpseLook = nextCorpse(d.corpseLook),
+						(Runnable) () -> DropCard.showGroup(DropDesign.CORPSE, "VANGUARD", List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))}};
 		int x0 = 18 + this.ui.width("Looks") + 6;
 		int cell = (cw - 12 - x0) / 3;
 		for (int i = 0; i < looks.length; i++) {
@@ -831,6 +837,13 @@ public class VoidDropsScreen extends Screen {
 			});
 			canvas.button(g, this.ui, mx, my, bx + cell - 20, by, 16, 16, "▶", false, (Runnable) l[4]);
 		}
+	}
+
+	/** Corpse look: Vanguard → Lapis → Umber → Tungsten → Matching (the corpse you opened) → Vanguard. */
+	private static String nextCorpse(@Nullable String look) {
+		String[] all = DropAnimations.CORPSE_LOOKS;
+		for (int i = 0; i < all.length; i++) if (all[i].equals(look)) return all[(i + 1) % all.length];
+		return all[1];
 	}
 
 	/** Dye: Splash → Ink Bloom → Card → Splash. */

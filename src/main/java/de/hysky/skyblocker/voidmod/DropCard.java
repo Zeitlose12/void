@@ -103,7 +103,7 @@ public final class DropCard {
 
 	/** Group animations take a bit longer: every drop pops out one after the other. */
 	private static long lifeOf(Card c) {
-		return c.group == null ? life() : Math.max(life(), 2600 + 420L * c.group.items().size());
+		return c.group == null ? life() : Math.max(life(), 3600 + 300L * c.group.items().size());
 	}
 
 	/** "≈ 1,2M Coins", or "" without a price. */
