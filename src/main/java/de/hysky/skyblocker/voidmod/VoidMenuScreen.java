@@ -651,6 +651,23 @@ public class VoidMenuScreen extends Screen {
 		return y + h + 8;
 	}
 
+	/** Inferno minion calculator on the Helpers page: a short line and the button that opens it. */
+	private int infernoCard(GuiGraphicsExtractor g, int mx, int my, int x, int r, int y, int top, int bottom) {
+		int h = 40;
+		int orange = 0xFF7A3C;
+		Glass.round(g, x, y, r, y + h, Glass.argb(0.06f, 0xFFFFFF));
+		Glass.rimColor(g, x, y, r, y + h, 0.55f, orange);
+		if (y + h > top && y < bottom) {
+			g.text(this.ui, Component.literal("Inferno minion calculator").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.argb(1f, orange), true);
+			DemonInferno.Result res = DemonInferno.compute(VoidSettings.get());
+			String line = "Profit per day, fuel costs, drops and your Chili Pepper goal · now ~ " + DemonSacks.format(res.avgProfit()) + " / day";
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, line, r - x - 110)), x + 10, y + 24, Glass.TEXT_DIM, true);
+			canvas.button(g, this.ui, mx, my, r - 8 - 80, y + 12, 80, 16, "Open ›", true,
+					() -> this.minecraft.gui.setScreen(new DemonInfernoScreen(this.parent)));
+		}
+		return y + h + 8;
+	}
+
 	/** The RNG Meter page: Slayer, Catacombs (which floors), Crystal Nucleus and Frozen Corpse. */
 	private int meterBody(GuiGraphicsExtractor g, int mx, int my, int startY) {
 		VoidSettings.Data d = VoidSettings.get();
@@ -791,6 +808,7 @@ public class VoidMenuScreen extends Screen {
 		}
 		if (query.isEmpty() && page >= 0 && page < categories.size() && categories.get(page).name().getString().contains("Helpers")) {
 			y = sackCard(g, mx, my, x, r, y, top, bottom);
+			y = infernoCard(g, mx, my, x, r, y, top, bottom);
 		}
 		String lastCat = null;
 		Card tooltipCard = null;

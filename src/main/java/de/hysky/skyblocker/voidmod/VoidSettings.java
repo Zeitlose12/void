@@ -59,6 +59,22 @@ public final class VoidSettings {
 		public boolean sackOffer = true;
 		public boolean sackShort = true;
 		public boolean sackBait = false;
+		/** Inferno minion calculator (Helpers): your setup and Chili Pepper goal. */
+		public int infernoMinions = 31;
+		public int infernoTier = 11;
+		/** 0 = none, 1 = Rare (10x), 2 = Epic (15x), 3 = Legendary / Hypergolic (20x). */
+		public int infernoFuel = 3;
+		/** 0 Magma Cream, 1 Blaze Rod, 2 Nether Wart, 3 Glowstone Dust, 4 Crude Gabagool. */
+		public int infernoDistillate = 4;
+		public int infernoFlycatchers = 2;
+		public int infernoBeacon = 5;
+		public double infernoExtraSpeed = 0;
+		public boolean infernoEyedrops = false;
+		public boolean infernoDerpy = false;
+		public boolean infernoOffer = true;
+		public long infernoChili = 0;
+		public int infernoGoal = 7;
+		public long infernoReadMs = 0;
 		/** The ready-made looks have level and rank in bold too. */
 		public boolean namePresetsBold = false;
 		/** Other Demon players see your Demon name even where SBO colours it too (off: they see your SBO name). */
