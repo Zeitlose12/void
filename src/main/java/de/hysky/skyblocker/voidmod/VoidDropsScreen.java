@@ -276,6 +276,7 @@ public class VoidDropsScreen extends Screen {
 		}
 		// on top of everything: the category list, the tab menu and the name box
 		if (menuPick != null) categoryMenu(g, mx, my, d);
+		if (designFor != null) designMenu(g, mx, my);
 		if (tabMenu != null) tabMenu(g, mx, my, d);
 		if (nameBox) nameBox(g, mx, my, d);
 		canvas.popOffset(g, pageX, pageY);
@@ -501,9 +502,14 @@ public class VoidDropsScreen extends Screen {
 		boolean ch = DemonCanvas.over(mx, my, chipX, ry + 3, chipX + 80, ry + 18);
 		g.fill(chipX, ry + 3, chipX + 80, ry + 18, Glass.argb(ch ? 0.5f : 0.32f, design.color(now, 0)));
 		g.centeredText(this.ui, Component.literal(design.label + " ›"), chipX + 40, ry + 7, Glass.TEXT);
+		// a list of all looks to pick from, like the category list
 		canvas.hit(chipX, ry + 3, chipX + 80, ry + 18, () -> {
-			e.design = e.design().nextForDrop(DropCategory.MINING.name().equals(e.category)).name();
-			VoidDrops.save();
+			boolean wasOpen = designFor == e;
+			closeMenu();
+			if (wasOpen) return;
+			designFor = e;
+			designX = chipX;
+			designY = ry + 19;
 		});
 		canvas.button(g, this.ui, mx, my, cw - 64, ry + 3, 22, 15, "▶", false, () -> DropCard.show(s, e.design(), null));
 		canvas.button(g, this.ui, mx, my, cw - 38, ry + 3, 22, 15, "✕", false, () -> VoidDrops.remove(e));
@@ -546,6 +552,10 @@ public class VoidDropsScreen extends Screen {
 
 	// ---- category list, tab menu and name box ----
 
+	/** The drop whose look list is open, and where. */
+	private VoidDrops.@Nullable Entry designFor;
+	private int designX;
+	private int designY;
 	private VoidDrops.@Nullable Entry menuFor;
 	/** What the open category list sets, and which category is ticked in it. */
 	private java.util.function.@Nullable Consumer<String> menuPick;
@@ -565,6 +575,7 @@ public class VoidDropsScreen extends Screen {
 	private java.util.function.@Nullable Consumer<String> namePick;
 
 	private void closeMenu() {
+		designFor = null;
 		menuFor = null;
 		menuCurrentResult = null;
 		menuPick = null;
@@ -621,6 +632,41 @@ public class VoidDropsScreen extends Screen {
 		boolean nh = DemonCanvas.over(mx, my, x + 2, ny + 1, x + w - 2, ny + 14);
 		g.text(this.ui, Component.literal("+ New category…"), x + 8, ny + 4, nh ? Glass.accentLight() : Glass.accent(), true);
 		canvas.hit(x + 2, ny + 1, x + w - 2, ny + 14, () -> openNameBox(null, pick));
+	}
+
+	/** The looks a drop can have, to pick one (dye and trophy looks are only for dyes and trophy fish). */
+	private void designMenu(GuiGraphicsExtractor g, int mx, int my) {
+		g.nextStratum();
+		VoidDrops.Entry e = designFor;
+		if (e == null) return;
+		List<DropDesign> looks = new ArrayList<>();
+		for (DropDesign dd : DropDesign.values()) if (dd != DropDesign.DYE && dd != DropDesign.TROPHY) looks.add(dd);
+		DropDesign current = e.design();
+		int w = 112;
+		int h = 6 + looks.size() * 13;
+		int x = Math.min(designX, cw - w - 6);
+		int y = designY + h > ch - 4 ? Math.max(4, designY - 22 - h) : designY;
+		long now = System.currentTimeMillis();
+		closer(this::closeMenu);
+		Glass.round(g, x + 2, y + 2, x + w + 2, y + h + 2, Glass.argb(0.35f, 0x000000));
+		Glass.round(g, x, y, x + w, y + h, Glass.argb(0.97f, 0x232836));
+		Glass.rim(g, x, y, x + w, y + h, 0.25f);
+		canvas.hit(x, y, x + w, y + h, () -> { });
+		for (int i = 0; i < looks.size(); i++) {
+			DropDesign dd = looks.get(i);
+			int oy = y + 3 + i * 13;
+			boolean sel = dd == current;
+			boolean hov = DemonCanvas.over(mx, my, x + 2, oy, x + w - 2, oy + 12);
+			if (sel || hov) g.fill(x + 2, oy, x + w - 2, oy + 12, Glass.argb(sel ? 0.25f : 0.10f, sel ? Glass.accentRgb() : 0xFFFFFF));
+			g.fill(x + 6, oy + 3, x + 12, oy + 9, Glass.argb(1f, dd.color(now, 0)));
+			g.text(this.ui, Component.literal(dd.label), x + 16, oy + 2, Glass.TEXT, true);
+			if (sel) g.text(this.ui, Component.literal("✔"), x + w - 12, oy + 2, Glass.accent(), true);
+			canvas.hit(x + 2, oy, x + w - 2, oy + 12, () -> {
+				e.design = dd.name();
+				VoidDrops.save();
+				closeMenu();
+			});
+		}
 	}
 
 	private void tabMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
@@ -936,7 +982,7 @@ public class VoidDropsScreen extends Screen {
 			else if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) confirmName(VoidDrops.get());
 			return true;
 		}
-		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null)) {
+		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null || designFor != null)) {
 			closeMenu();
 			tabMenu = null;
 			return true;
