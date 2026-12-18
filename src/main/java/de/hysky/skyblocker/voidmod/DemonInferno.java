@@ -74,7 +74,9 @@ public final class DemonInferno {
 		int fuel = Math.max(0, Math.min(3, d.infernoFuel));
 		int dist = Math.max(0, Math.min(4, d.infernoDistillate));
 		double buffs = Math.min(1.8, 0.18 * minions) + 0.2 * Math.max(0, Math.min(2, d.infernoFlycatchers))
-				+ 0.02 * Math.max(0, Math.min(5, d.infernoBeacon)) + Math.max(0, d.infernoExtraSpeed) / 100.0;
+				+ 0.02 * Math.max(0, Math.min(5, d.infernoBeacon)) + 0.05 * Math.max(0, Math.min(2, d.infernoExpanders))
+				+ (d.infernoPostcard ? 0.05 : 0) + (d.infernoScorched ? 0.01 : 0) + (d.infernoInfusion ? 0.10 : 0)
+				+ Math.max(0, d.infernoExtraSpeed) / 100.0;
 		double secondsPerAction = ACTION[tier - 1] / ((1 + buffs) * (1 + FUEL_X[fuel]));
 		double harvests = minions == 0 ? 0 : 86400.0 / (2 * secondsPerAction) * minions;
 
@@ -133,15 +135,22 @@ public final class DemonInferno {
 		lines.add(new Line(name, id, perDay, p.isPresent() ? p.getAsDouble() * perDay : -1));
 	}
 
-	/** One fuel (24 h, one minion): its own price, else the parts (1 Gabagool, 2 Inferno Fuel Blocks, 6 Distillates). -1 = unknown. */
+	/**
+	 * One fuel (24 h, one minion): the cheaper of buying it and crafting it (1 Gabagool, 2 Inferno Fuel Blocks,
+	 * 6 Distillates, bought at their buy price). -1 = unknown.
+	 */
 	static double fuelPrice(int fuel, int dist) {
+		double best = -1;
 		OptionalDouble own = ItemUtils.getItemPrice(FUEL_PREFIX[fuel] + PRODUCT[dist], true);
-		if (own.isPresent() && own.getAsDouble() > 0) return own.getAsDouble();
+		if (own.isPresent() && own.getAsDouble() > 0) best = own.getAsDouble();
 		OptionalDouble gab = ItemUtils.getItemPrice(GABAGOOL[fuel], true);
 		OptionalDouble block = ItemUtils.getItemPrice("INFERNO_FUEL_BLOCK", true);
 		OptionalDouble distillate = ItemUtils.getItemPrice(PRODUCT[dist] + "_DISTILLATE", true);
-		if (gab.isEmpty() || block.isEmpty() || distillate.isEmpty()) return -1;
-		return gab.getAsDouble() + 2 * block.getAsDouble() + 6 * distillate.getAsDouble();
+		if (gab.isPresent() && block.isPresent() && distillate.isPresent()) {
+			double craft = gab.getAsDouble() + 2 * block.getAsDouble() + 6 * distillate.getAsDouble();
+			if (craft > 0 && (best < 0 || craft < best)) best = craft;
+		}
+		return best;
 	}
 
 	// ---- reading an open Inferno minion menu ----
