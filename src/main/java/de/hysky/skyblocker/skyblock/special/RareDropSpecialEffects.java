@@ -24,6 +24,12 @@ public class RareDropSpecialEffects {
 	private static final Logger LOGGER = LoggerFactory.getLogger(RareDropSpecialEffects.class);
 	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+\\d+%? ?(?:"+SkyBlockIcons.MAGIC_FIND+" ?)?Magic Find\\))?$");
 	private static final Pattern BOOK_PATTERN = Pattern.compile("^Enchanted Book \\((?<name>.+?) (?<level>\\d+|[IVXivx]+)\\)$");
+	// Demon: the loot list after opening a Frozen Corpse in a Glacite Mineshaft (same lines as Skyblocker's corpse profit tracker)
+	private static final Pattern CORPSE_PATTERN = Pattern.compile(" {2}(?:LAPIS|UMBER|TUNGSTEN|VANGUARD) CORPSE LOOT! *");
+	private static final Pattern CORPSE_REWARD_PATTERN = Pattern.compile(" {4}(.*?) ?x?([\\d,]*)");
+	private static final Pattern CORPSE_SKIP_PATTERN = Pattern.compile(" {4}\\+[\\d,]+ .*");
+	private static final long CORPSE_LIST_MS = 3000;
+	private static long corpseListAt;
 	private static final Pattern OVERBLOOM_PATTERN = Pattern.compile("^RARE CROP!\\s+(?<crop>[\\w\\s]+)\\s+\\(\\+\\d+(?:\\.\\d+)?" + SkyBlockIcons.OVERBLOOM + "\\).*");
 
 	@Init
@@ -36,6 +42,7 @@ public class RareDropSpecialEffects {
 
 			try {
 				String stringForm = message.getString();
+				if (corpseLoot(stringForm)) return true;
 				Matcher magicFindMatcher = MAGIC_FIND_PATTERN.matcher(stringForm);
 
 				if (magicFindMatcher.matches()) {
@@ -54,6 +61,33 @@ public class RareDropSpecialEffects {
 			}
 		}
 
+		return true;
+	}
+
+	/**
+	 * Demon: a Frozen Corpse in a Glacite Mineshaft says no "RARE DROP!" - it lists its loot between "… CORPSE LOOT!"
+	 * and a line of ▬. Every item of that list that is on your RNG drop list gets its card. True = the line was part of
+	 * such a list (handled).
+	 */
+	private static boolean corpseLoot(String line) {
+		if (Utils.getLocation() != de.hysky.skyblocker.utils.Location.GLACITE_MINESHAFTS) {
+			corpseListAt = 0;
+			return false;
+		}
+		if (CORPSE_PATTERN.matcher(line).matches()) {
+			corpseListAt = System.currentTimeMillis();
+			return true;
+		}
+		if (corpseListAt == 0) return false;
+		if (System.currentTimeMillis() - corpseListAt > CORPSE_LIST_MS || line.startsWith("▬")) {
+			corpseListAt = 0;
+			return false;
+		}
+		if (CORPSE_SKIP_PATTERN.matcher(line).matches()) return true; // "+2,500 HOTM Experience" and the like
+		Matcher reward = CORPSE_REWARD_PATTERN.matcher(line);
+		if (!reward.matches()) return false;
+		String name = reward.group(1).strip();
+		if (!name.isEmpty()) triggerDropEffect(name);
 		return true;
 	}
 
