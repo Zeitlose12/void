@@ -1,8 +1,10 @@
 name: Sync Skyblocker
 
 # Every 3 hours: pull in Skyblocker's newest fixes for our Minecraft version.
-# Clean merge -> push to main -> the Build workflow makes a new Demon release.
-# Conflict -> nothing is changed, an issue tells us what to look at.
+# Clean merge -> push to main -> the Build workflow builds it (test jars only). Demon's version stays as it is, so
+# there is NO automatic release - Skyblocker's fixes go out with the next Demon release, when Grundsteuer says so.
+# Skyblocker's own workflow files (beta, buildrelease, ...) were removed in Demon on purpose: changes to them are
+# skipped. Any other conflict -> nothing is changed, an issue tells us what to look at.
 
 on:
   schedule:
@@ -37,23 +39,26 @@ jobs:
           fi
           UP_VER=$(git show "upstream/$UPSTREAM_BRANCH:gradle.properties" | grep '^mod_version' | cut -d= -f2 | tr -d '[:space:]')
           OUR=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
-          N=$(echo "$OUR" | sed -n 's/.*+demon\.\([0-9]*\)$/\1/p'); N=${N:-0}
+          CH=$(grep '^demon_channel' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           if git merge --no-edit "upstream/$UPSTREAM_BRANCH" -m "Sync Skyblocker $UP_VER"; then :; else
-            # our only expected clash is the version line: take theirs, add ours below
-            if [ "$(git diff --name-only --diff-filter=U)" = "gradle.properties" ]; then
-              git checkout --theirs gradle.properties
-            else
+            # Skyblocker's workflow files that Demon removed stay removed
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in .github/workflows/*) git cat-file -e "HEAD:$f" 2>/dev/null || git rm -q "$f" ;; esac
+            done
+            # the version line: take theirs, Demon's version is put back below
+            if [ "$(git diff --name-only --diff-filter=U)" = "gradle.properties" ]; then git checkout --theirs gradle.properties; git add gradle.properties; fi
+            if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
               echo "files=$(git diff --name-only --diff-filter=U | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
               git merge --abort; echo "changed=conflict" >> "$GITHUB_OUTPUT"; exit 0
             fi
           fi
-          CH=$(git show HEAD:gradle.properties | grep '^demon_channel' | cut -d= -f2 | tr -d '[:space:]')
-          sed -i "s/^mod_version.*/mod_version = $UP_VER+demon.$((N+1))/" gradle.properties
+          # keep Demon's own version (no automatic release)
+          sed -i "s/^mod_version.*/mod_version = $OUR/" gradle.properties
           sed -i "s/^archives_base_name.*/archives_base_name = demon/" gradle.properties
-          # Skyblocker's file has no release channel: keep Demon's
           grep -q '^demon_channel' gradle.properties || sed -i "/^mod_version/a demon_channel = ${CH:-Beta}" gradle.properties
-          git add gradle.properties
-          git commit --no-edit -m "Sync Skyblocker $UP_VER" || git commit --amend --no-edit -m "Sync Skyblocker $UP_VER"
+          git add -A
+          if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git commit --no-edit -m "Sync Skyblocker $UP_VER"
+          elif ! git diff --cached --quiet; then git commit --amend --no-edit; fi
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Build the new version
@@ -89,7 +94,12 @@ jobs:
           OURS_VER=$(grep '^mod_version' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           CH=$(grep '^demon_channel' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           if git merge --no-edit upstream/main -m "Sync Skyblocker main (26.3)"; then :; else
-            if [ "$(git diff --name-only --diff-filter=U)" = "gradle.properties" ]; then
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in .github/workflows/*) git cat-file -e "HEAD:$f" 2>/dev/null || git rm -q "$f" ;; esac
+            done
+            if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+              git commit --no-edit -m "Sync Skyblocker main (26.3)"
+            elif [ "$(git diff --name-only --diff-filter=U)" = "gradle.properties" ]; then
               git checkout --theirs gradle.properties
               sed -i "s/^mod_version.*/mod_version = $OURS_VER/" gradle.properties
               sed -i "s/^archives_base_name.*/archives_base_name = demon/" gradle.properties
