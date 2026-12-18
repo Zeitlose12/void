@@ -442,7 +442,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 			for (Component c : net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), stack)) lines.add(c.getVisualOrderText());
 			tipLines = lines;
 		}
-		g.setTooltipForNextFrame(this.font, tipLines, (screenW, screenH, x, y, w, h) -> {
+		// Iconographic (tooltip mod) only styles a tooltip when it knows the item behind it
+		DemonIconographic.withItem(stack, () -> g.setTooltipForNextFrame(this.font, tipLines, (screenW, screenH, x, y, w, h) -> {
 			int tx = x + 12;
 			if (tx + w > screenW - 4) tx = Math.max(4, x - 16 - w);
 			int ty;
@@ -455,7 +456,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 				ty = Math.max(4, Math.min(y - 12, screenH - h - 4));
 			}
 			return new org.joml.Vector2i(tx, ty);
-		}, mouseX, mouseY, false);
+		}, mouseX, mouseY, false));
 	}
 
 	private static final int CELL = 22;

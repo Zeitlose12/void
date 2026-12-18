@@ -22,6 +22,9 @@
     "client": [
       "de.hysky.skyblocker.SkyblockerMod"
     ],
+    "iconographic:imc/item": [
+      "de.hysky.skyblocker.voidmod.DemonIconographic::setupItemCompat"
+    ],
     "skyblockapi:imc/pv-profile": [
       "de.hysky.skyblocker.voidmod.DemonDyeLive::onPvLoad"
     ],
