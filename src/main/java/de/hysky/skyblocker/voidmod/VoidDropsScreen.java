@@ -634,13 +634,13 @@ public class VoidDropsScreen extends Screen {
 		canvas.hit(x + 2, ny + 1, x + w - 2, ny + 14, () -> openNameBox(null, pick));
 	}
 
-	/** The looks a drop can have, to pick one (dye and trophy looks are only for dyes and trophy fish). */
+	/** The looks a drop can have, to pick one (only the dye looks are just for dyes). */
 	private void designMenu(GuiGraphicsExtractor g, int mx, int my) {
 		g.nextStratum();
 		VoidDrops.Entry e = designFor;
 		if (e == null) return;
 		List<DropDesign> looks = new ArrayList<>();
-		for (DropDesign dd : DropDesign.values()) if (dd != DropDesign.DYE && dd != DropDesign.TROPHY) looks.add(dd);
+		for (DropDesign dd : DropDesign.values()) if (dd != DropDesign.DYE) looks.add(dd);
 		DropDesign current = e.design();
 		int w = 112;
 		int h = 6 + looks.size() * 13;
