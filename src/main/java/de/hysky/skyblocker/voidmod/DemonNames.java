@@ -355,16 +355,45 @@ public final class DemonNames {
 		}
 		if (!showOthers(id, VoidSettings.get().namesOthersTab)) return original;
 		DemonNameLook.Look look = lookFor(id);
-		return look == null ? original : made(restyle(original, name, look, DemonNameLook.Where.TAB, System.currentTimeMillis()));
+		return look == null ? original : made(restyle(original, name, look, DemonNameLook.Where.TAB, System.currentTimeMillis()), original, name, id);
 	}
 
-	/** Tab lines Demon just made (by identity), so the draw step below doesn't paint them twice. */
-	private static final java.util.Set<Component> MADE = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+	/** Where a tab line Demon made came from: the line before Demon, the name in it and whose look. */
+	private record Source(Component original, String name, UUID id) {}
 
-	private static Component made(Component line) {
+	/** Tab lines Demon just made (by identity), so the draw step below doesn't paint them twice. */
+	private static final Map<Component, Source> MADE = new java.util.IdentityHashMap<>();
+	/** The same by their text: mods that keep a copy of the line (SkyHanni) still find where it came from. */
+	private static final Map<String, Source> MADE_TEXT = new LinkedHashMap<>(256, 0.75f, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, Source> eldest) {
+			return size() > 256;
+		}
+	};
+
+	private static Component made(Component line, Component original, String name, UUID id) {
 		if (MADE.size() > 512) MADE.clear();
-		MADE.add(line);
+		Source src = new Source(original, name, id);
+		MADE.put(line, src);
+		MADE_TEXT.put(line.getString(), src);
 		return line;
+	}
+
+	/**
+	 * A tab line another mod kept from earlier (SkyHanni's Compact Tab List): if Demon made it, the look of this very
+	 * frame, so effects keep moving. Any other line stays as it is. Render thread only, never throws.
+	 */
+	public static Component tabAgain(Component line) {
+		try {
+			Source src = MADE.get(line);
+			if (src == null) src = MADE_TEXT.get(line.getString());
+			if (src == null || !showOthers(src.id(), VoidSettings.get().namesOthersTab)) return line;
+			DemonNameLook.Look look = lookFor(src.id());
+			if (look == null) return src.original();
+			return made(restyle(src.original(), src.name(), look, DemonNameLook.Where.TAB, System.currentTimeMillis()), src.original(), src.name(), src.id());
+		} catch (RuntimeException _) {
+			return line;
+		}
 	}
 
 	/**
@@ -373,12 +402,12 @@ public final class DemonNames {
 	 */
 	public static Component tabDraw(Component line) {
 		try {
-			if (MADE.contains(line)) return line;
+			if (MADE.containsKey(line)) return line;
 			String text = net.minecraft.ChatFormatting.stripFormatting(line.getString());
 			Map.Entry<String, UUID> who = whoIn(text);
 			if (who == null || !showOthers(who.getValue(), VoidSettings.get().namesOthersTab)) return line;
 			DemonNameLook.Look look = lookFor(who.getValue());
-			return look == null ? line : made(restyle(line, who.getKey(), look, DemonNameLook.Where.TAB, System.currentTimeMillis()));
+			return look == null ? line : made(restyle(line, who.getKey(), look, DemonNameLook.Where.TAB, System.currentTimeMillis()), line, who.getKey(), who.getValue());
 		} catch (RuntimeException _) {
 			return line;
 		}
