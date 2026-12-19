@@ -44,7 +44,7 @@ final class DropAnimations {
 			case RAINBOW -> !"CARD".equals(d.rainbowStyle);
 			case CRIMSON -> !"CARD".equals(d.crimsonStyle);
 			case DYE -> !"CARD".equals(d.dyeStyle);
-			case ORE, CORPSE -> true;
+			case NUCLEUS, PRISM, CORPSE -> true;
 		};
 	}
 
