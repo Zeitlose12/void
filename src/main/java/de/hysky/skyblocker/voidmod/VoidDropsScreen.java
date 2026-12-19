@@ -873,8 +873,6 @@ public class VoidDropsScreen extends Screen {
 				// Mining looks (only for drops in the Mining category): Nucleus, Prism and the matching Corpse
 				{"Nucleus", "Merge", "ANIMATION", (Runnable) () -> { },
 						(Runnable) () -> DropCard.showGroup(DropDesign.NUCLEUS, null, List.of(sample("DIVAN_ALLOY"), sample("JADERALD"), sample("PERFECT_RUBY_GEM")))},
-				{"Prism", "Split", "ANIMATION", (Runnable) () -> { },
-						(Runnable) () -> DropCard.showGroup(DropDesign.PRISM, null, List.of(sample("DIVAN_ALLOY"), sample("JADERALD"), sample("PERFECT_RUBY_GEM")))},
 				{"Corpse", "Matching", "ANIMATION", (Runnable) () -> { },
 						(Runnable) () -> DropCard.showGroup(DropDesign.CORPSE, "VANGUARD", List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))}};
 		int x0 = 18 + this.ui.width("Looks") + 6;

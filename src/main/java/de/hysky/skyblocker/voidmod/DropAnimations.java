@@ -1,6 +1,5 @@
 package de.hysky.skyblocker.voidmod;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -45,7 +44,7 @@ final class DropAnimations {
 			case RAINBOW -> !"CARD".equals(d.rainbowStyle);
 			case CRIMSON -> !"CARD".equals(d.crimsonStyle);
 			case DYE -> !"CARD".equals(d.dyeStyle);
-			case NUCLEUS, PRISM, CORPSE -> true;
+			case NUCLEUS, CORPSE -> true;
 		};
 	}
 
@@ -582,8 +581,7 @@ final class DropAnimations {
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
 		boolean corpse = gr.design() == DropDesign.CORPSE;
-		boolean nucleus = gr.design() == DropDesign.NUCLEUS || gr.design() == DropDesign.PRISM;
-		boolean prism = gr.design() == DropDesign.PRISM;
+		boolean nucleus = gr.design() == DropDesign.NUCLEUS;
 		// the whole scene shakes for a moment when it bursts
 		float kick = t >= BURST_AT && t < BURST_AT + 260 ? (1f - (t - BURST_AT) / 260f) * 4f : 0f;
 		float cx = sw / 2f + (float) Math.sin(t / 9.0) * kick;
@@ -605,7 +603,7 @@ final class DropAnimations {
 		float k0 = clamp(t / (float) BURST_AT);
 		float shake = t < BURST_AT ? (float) Math.sin(t / 14.0) * k0 * k0 * 6f : 0f;
 		if (nucleus) {
-			drawNucleus(g, cx, cy, prism, t, k0, grow, alpha, now);
+			drawNucleus(g, cx, cy, t, k0, grow, alpha, now);
 		} else if (t < BURST_AT || corpse) {
 			// it glows up from inside, stronger and stronger
 			float glow = corpse && t >= BURST_AT ? 0.5f : k0;
@@ -769,54 +767,13 @@ final class DropAnimations {
 		g.fill((int) (x - r * 0.35f), (int) (y - r * 0.4f), (int) (x - r * 0.35f) + 2, (int) (y + r * 0.15f), Glass.argb(0.7f * alpha, 0xFFFFFF));
 	}
 
-	/** An upward triangle (a prism): a faint fill with edges that glow in flowing rainbow. */
-	private static void prismTriangle(GuiGraphicsExtractor g, float x, float y, float r, long t, float alpha) {
-		disc(g, x, y + r * 0.2f, r * 1.5f, r * 1.5f, Glass.argb(0.16f * alpha, 0xFFFFFF));
-		for (int dy = -(int) r; dy <= (int) r; dy++) {
-			float w = (dy + r) / 2f; // a point at the top, full width at the base
-			g.fill((int) (x - w), (int) (y + dy), (int) (x + w), (int) (y + dy + 1), Glass.argb(0.16f * alpha, 0xDFE8FF));
-		}
-		rainbowEdge(g, x, y - r, x - r, y + r, t, alpha);
-		rainbowEdge(g, x, y - r, x + r, y + r, t, alpha);
-		rainbowEdge(g, x - r, y + r, x + r, y + r, t, alpha);
-	}
-
-	/** One edge of the prism, drawn as little segments whose rainbow hue flows along it over time. */
-	private static void rainbowEdge(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, long t, float alpha) {
-		int seg = 26;
-		for (int i = 0; i < seg; i++) {
-			float a = i / (float) seg;
-			float b = (i + 1) / (float) seg;
-			float hue = (a * 0.6f + t / 1100f) % 1f;
-			int col = Color.HSBtoRGB(hue, 0.85f, 1f) & 0xFFFFFF;
-			line(g, x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, Glass.argb(alpha, col));
-		}
-	}
 
 	/**
-	 * The Crystal Nucleus: the five crystals circle inward and merge (Nucleus), or a prism in the middle splits a white
-	 * beam into the five colours (Prism). After the burst the drops pop out with the shared animation.
+	 * The Crystal Nucleus: the five crystals circle inward and merge, then burst and the drops pop out with the shared
+	 * animation.
 	 */
-	private static void drawNucleus(GuiGraphicsExtractor g, float cx, float cy, boolean prism, long t, float k0, float grow, float alpha, long now) {
+	private static void drawNucleus(GuiGraphicsExtractor g, float cx, float cy, long t, float k0, float grow, float alpha, long now) {
 		float y = cy - 6;
-		if (prism) {
-			// a prism triangle with flowing rainbow edges; the five colours split out to the right as it charges
-			float s = (18 + 10 * k0) * grow;
-			disc(g, cx, y, (20 + 18 * k0) * grow, (20 + 18 * k0) * grow, Glass.argb(0.18f * alpha * (0.4f + k0), 0xB050FF));
-			for (int i = 0; i < 5; i++) {
-				float a = (i - 2) * 0.30f; // fan out around straight right
-				float len = (34 + 110 * k0) * grow;
-				float ex = cx + (float) Math.cos(a) * len;
-				float ey = y + (float) Math.sin(a) * len;
-				int col = CRYSTALS[i];
-				line(g, cx + s * 0.4f, y, ex, ey, Glass.argb(0.9f * alpha * (0.3f + 0.7f * k0), col));
-				// a brighter core along the beam and a little glow at its tip
-				line(g, cx + s * 0.4f, y, cx + s * 0.4f + (ex - cx - s * 0.4f) * 0.6f, y + (ey - y) * 0.6f, Glass.argb(0.6f * alpha * k0, mix(col, 0xFFFFFF, 0.5f)));
-				disc(g, ex, ey, 3f * k0, 3f * k0, Glass.argb(0.8f * alpha * k0, col));
-			}
-			prismTriangle(g, cx, y, s, t, alpha);
-			return;
-		}
 		// five crystals circling in toward the centre, then merging
 		float glow = 10 + 24 * k0;
 		disc(g, cx, y, glow * grow, glow * grow, Glass.argb(0.22f * alpha, 0xB050FF));

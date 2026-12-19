@@ -38,7 +38,6 @@ public class RareDropSpecialEffects {
 	private static final Pattern NUCLEUS_PATTERN = Pattern.compile(" {2}CRYSTAL NUCLEUS LOOT BUNDLE.*");
 	private static long nucleusListAt;
 	private static final java.util.List<net.minecraft.world.item.ItemStack> NUCLEUS_GROUP = new java.util.ArrayList<>();
-	private static final java.util.List<net.minecraft.world.item.ItemStack> PRISM_GROUP = new java.util.ArrayList<>();
 	private static final Pattern OVERBLOOM_PATTERN = Pattern.compile("^RARE CROP!\\s+(?<crop>[\\w\\s]+)\\s+\\(\\+\\d+(?:\\.\\d+)?" + SkyBlockIcons.OVERBLOOM + "\\).*");
 
 	@Init
@@ -147,18 +146,15 @@ public class RareDropSpecialEffects {
 		FlexibleItemStack stack = resolve(name);
 		VoidDrops.Entry entry = stack == null ? null : entryFor(stack);
 		if (entry != null && entry.design() == DropDesign.NUCLEUS) NUCLEUS_GROUP.add(stack.getStackOrThrow().copy());
-		else if (entry != null && entry.design() == DropDesign.PRISM) PRISM_GROUP.add(stack.getStackOrThrow().copy());
 		else triggerDropEffect(name);
 		return true;
 	}
 
-	/** End of a nucleus run's loot list: its Nucleus / Prism drops come out together. */
+	/** End of a nucleus run's loot list: its Nucleus drops come out together. */
 	private static void flushNucleus() {
 		nucleusListAt = 0;
 		if (!NUCLEUS_GROUP.isEmpty()) DropCard.showGroup(DropDesign.NUCLEUS, null, java.util.List.copyOf(NUCLEUS_GROUP));
-		if (!PRISM_GROUP.isEmpty()) DropCard.showGroup(DropDesign.PRISM, null, java.util.List.copyOf(PRISM_GROUP));
 		NUCLEUS_GROUP.clear();
-		PRISM_GROUP.clear();
 	}
 
 	private static @Nullable FlexibleItemStack resolve(String itemName) {
