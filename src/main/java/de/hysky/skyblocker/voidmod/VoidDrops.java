@@ -68,6 +68,8 @@ public final class VoidDrops {
 		public String rainbowStyle = "ANIMATION";
 		public String crimsonStyle = "ANIMATION";
 		public String dyeStyle = "ANIMATION";
+		/** The Looks row can be folded away to give the drop list more room. */
+		public boolean looksCollapsed = false;
 		/** Your own categories for the drop list (e.g. "Kuudra"); a drop in one has category "C:" + name. */
 		public List<String> customCategories = new ArrayList<>();
 		/** Dyes and trophy fish / frogs you switched off (item ids). */

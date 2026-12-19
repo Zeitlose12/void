@@ -244,13 +244,19 @@ public class VoidDropsScreen extends Screen {
 			VoidDrops.save();
 		});
 
-		// look per kind of drop: its own animation or the classic card, each with a test button (3 per row)
+		// look per kind of drop: its own animation or the classic card. The whole row folds away for more list room.
 		y = 56;
-		g.text(this.ui, Component.literal("Looks"), 12, y + 4, Glass.TEXT_DIM, true);
-		int looksH = looks(g, mx, my, d, y);
+		boolean coll = d.looksCollapsed;
+		boolean lh = DemonCanvas.over(mx, my, 12, y, 12 + this.ui.width("Looks ▾") + 2, y + 12);
+		g.text(this.ui, Component.literal("Looks " + (coll ? "▸" : "▾")), 12, y + 4, lh ? Glass.TEXT : Glass.TEXT_DIM, true);
+		canvas.hit(12, y, 12 + this.ui.width("Looks ▾") + 2, y + 12, () -> {
+			d.looksCollapsed = !d.looksCollapsed;
+			VoidDrops.save();
+		});
+		int looksH = coll ? 0 : looks(g, mx, my, d, y);
 
 		// search
-		y = 56 + looksH + 4;
+		y = 56 + (coll ? 16 : looksH + 4);
 		boolean sh = DemonCanvas.over(mx, my, 12, y, cw - 12, y + 18);
 		Glass.tile(g, 12, y, cw - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, cw - 12, y + 18, 0.6f);

@@ -1,5 +1,6 @@
 package de.hysky.skyblocker.voidmod;
 
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -758,15 +759,38 @@ final class DropAnimations {
 		item(g, gr.source(), x, cy - 6, 4.2f * grow);
 	}
 
-	/** A small crystal: a glowing diamond in its colour with a white highlight. */
+	/** A small crystal: a glowing diamond (a gem shape) in its colour with a white highlight. */
 	private static void crystal(GuiGraphicsExtractor g, float x, float y, float r, int col, float alpha) {
 		disc(g, x, y, r * 1.4f, r * 1.4f, Glass.argb(0.35f * alpha, col));
-		for (int i = 0; i <= (int) r; i++) {
-			float w = r - i;
-			g.fill((int) (x - w), (int) (y - r + i), (int) (x + w), (int) (y - r + i + 1), Glass.argb(alpha, col));
-			g.fill((int) (x - w), (int) (y + r - i - 1), (int) (x + w), (int) (y + r - i), Glass.argb(alpha, col));
+		for (int dy = -(int) r; dy <= (int) r; dy++) {
+			float w = r - Math.abs(dy); // widest in the middle, a point at top and bottom
+			g.fill((int) (x - w), (int) (y + dy), (int) (x + w), (int) (y + dy + 1), Glass.argb(alpha, col));
 		}
-		g.fill((int) (x - r * 0.3f), (int) (y - r * 0.5f), (int) (x - r * 0.3f) + 2, (int) (y + r * 0.2f), Glass.argb(0.7f * alpha, 0xFFFFFF));
+		g.fill((int) (x - r * 0.35f), (int) (y - r * 0.4f), (int) (x - r * 0.35f) + 2, (int) (y + r * 0.15f), Glass.argb(0.7f * alpha, 0xFFFFFF));
+	}
+
+	/** An upward triangle (a prism): a faint fill with edges that glow in flowing rainbow. */
+	private static void prismTriangle(GuiGraphicsExtractor g, float x, float y, float r, long t, float alpha) {
+		disc(g, x, y + r * 0.2f, r * 1.5f, r * 1.5f, Glass.argb(0.16f * alpha, 0xFFFFFF));
+		for (int dy = -(int) r; dy <= (int) r; dy++) {
+			float w = (dy + r) / 2f; // a point at the top, full width at the base
+			g.fill((int) (x - w), (int) (y + dy), (int) (x + w), (int) (y + dy + 1), Glass.argb(0.16f * alpha, 0xDFE8FF));
+		}
+		rainbowEdge(g, x, y - r, x - r, y + r, t, alpha);
+		rainbowEdge(g, x, y - r, x + r, y + r, t, alpha);
+		rainbowEdge(g, x - r, y + r, x + r, y + r, t, alpha);
+	}
+
+	/** One edge of the prism, drawn as little segments whose rainbow hue flows along it over time. */
+	private static void rainbowEdge(GuiGraphicsExtractor g, float x0, float y0, float x1, float y1, long t, float alpha) {
+		int seg = 26;
+		for (int i = 0; i < seg; i++) {
+			float a = i / (float) seg;
+			float b = (i + 1) / (float) seg;
+			float hue = (a * 0.6f + t / 1100f) % 1f;
+			int col = Color.HSBtoRGB(hue, 0.85f, 1f) & 0xFFFFFF;
+			line(g, x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, Glass.argb(alpha, col));
+		}
 	}
 
 	/**
@@ -776,15 +800,10 @@ final class DropAnimations {
 	private static void drawNucleus(GuiGraphicsExtractor g, float cx, float cy, boolean prism, long t, float k0, float grow, float alpha, long now) {
 		float y = cy - 6;
 		if (prism) {
-			// a central prism, a white beam coming in from the left, the five colours fanning out as it charges
-			line(g, cx - 150 * k0, y, cx, y, Glass.argb(alpha * k0, 0xFFFFFF));
-			for (int i = 0; i < 5; i++) {
-				float a = (i - 2) * 0.32f;
-				float len = (40 + 70 * k0) * (t < BURST_AT ? 1f : 0f);
-				line(g, cx, y, cx + (float) Math.cos(a) * len, y + (float) Math.sin(a) * len, Glass.argb(0.8f * alpha * k0, CRYSTALS[i]));
-			}
-			disc(g, cx, y, (14 + 16 * k0) * grow, (14 + 16 * k0) * grow, Glass.argb(0.25f * alpha, 0xFFFFFF));
-			crystal(g, cx, y, 16 * grow, mix(0xCFE4FF, 0xB050FF, k0), alpha);
+			// a prism triangle with flowing rainbow edges; it grows and glows stronger as it charges
+			float s = (18 + 10 * k0) * grow;
+			disc(g, cx, y, (20 + 18 * k0) * grow, (20 + 18 * k0) * grow, Glass.argb(0.18f * alpha * (0.4f + k0), 0xB050FF));
+			prismTriangle(g, cx, y, s, t, alpha);
 			return;
 		}
 		// five crystals circling in toward the centre, then merging
