@@ -1,0 +1,7 @@
+71:/home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:111: error: cannot find symbol
+76:/home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:121: error: cannot find symbol
+87:> Task :compileJava FAILED
+92:FAILURE: Build failed with an exception.
+94:* What went wrong:
+97:  /home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:111: error: cannot find symbol
+102:  /home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:121: error: cannot find symbol

@@ -1,0 +1,120 @@
+> Task :buildSrc:pluginDescriptors
+> Task :buildSrc:processResources
+> Task :buildSrc:classes
+> Task :buildSrc:jar
+
+> Configure project :
+Fabric Loom: 1.20.2
+
+> Task :processGametestResources
+> Task :processTestResources
+> Task :processResources
+
+> Task :processIncludeJars
+(1.1) is not valid semver for dependency meteordevelopment:discord-ipc:1.1
+(7.7.0.202606012155-r) is not valid semver for dependency org.eclipse.jgit:org.eclipse.jgit:7.7.0.202606012155-r
+
+> Task :spotlessJson
+> Task :spotlessJsonCheck
+
+> Task :spotlessGroovyGradle
+The following nested jars are missing from /home/runner/.m2/repository/dev/equo/p2-data/nested-jars
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.codehaus.groovy_5.0.5.v202603311431-e2603.jar!/eclipse-trace.jar
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.codehaus.groovy_5.0.5.v202603311431-e2603.jar!/groovy-eclipse.jar
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.codehaus.groovy_5.0.5.v202603311431-e2603.jar!/groovy-parser2.jar
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.codehaus.groovy_5.0.5.v202603311431-e2603.jar!/lib/groovy-5.0.5.jar
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.codehaus.groovy_5.0.5.v202603311431-e2603.jar!/lib/groovy-test-5.0.5.jar
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.codehaus.groovy_5.0.5.v202603311431-e2603.jar!/lib/ivy-2.5.3.jar
+  jar:file:/home/runner/.gradle/caches/p2-data/bundle-pool/https-groovy.jfrog.io-artifactory-plugin--ldtmrg6m1JSts76B3o3M0Q---groovy-eclipse-integration-6.1.0-e4.39-/org.eclipse.jdt.groovy.core_6.1.0.v202603311431-e2603.jar!/nlcl.jar
+
+Missing required bundle org.eclipse.jdt.debug needed by [org.eclipse.jdt.launching, org.eclipse.jdt.launching.macosx]
+Missing required capability osgi.extender:osgi.extender=osgi.serviceloader.processor needed by org.apache.commons.commons-logging
+Missing required capability osgi.serviceloader:osgi.serviceloader=org.apache.commons.logging.LogFactory needed by org.apache.commons.commons-logging
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.compare
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.debug.ui
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.e4.ui.dialogs
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.e4.ui.workbench.addons.swt
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.e4.ui.workbench.renderers.swt
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.e4.ui.workbench.swt
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.jdt.ui
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.jface
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.jface.notifications
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.jface.text
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ltk.ui.refactoring
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.search
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.team.ui
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.console
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.editors
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.forms
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.ide
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.navigator
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.navigator.resources
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.views
+Missing required capability eclipse.swt:image.format=svg needed by org.eclipse.ui.workbench.texteditor
+Recommend setting osgi.configuration.area to a directory, getDataFile will return null
+Starting Groovy-Eclipse compiler resolver. Specified compiler level: unspecified
+ 20 org.codehaus.groovy_5.0.5.v202603311431-e2603 RESOLVED
+
+> Task :validateAccessWidener
+> Task :spotlessJava
+> Task :spotlessJavaCheck
+> Task :spotlessGroovyGradleCheck
+> Task :spotlessCheck
+
+> Task :compileJava
+/home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:111: error: cannot find symbol
+			else if (entry != null && entry.design() == DropDesign.ORE) ORE_GROUP.add(stack.getStackOrThrow().copy());
+			                                                      ^
+  symbol:   variable ORE
+  location: class DropDesign
+/home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:121: error: cannot find symbol
+		if (!ORE_GROUP.isEmpty()) DropCard.showGroup(DropDesign.ORE, corpseType, java.util.List.copyOf(ORE_GROUP));
+		                                                       ^
+  symbol:   variable ORE
+  location: class DropDesign
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+2 errors
+
+> Task :compileJava FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797675238925.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/void/void/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  /home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:111: error: cannot find symbol
+  			else if (entry != null && entry.design() == DropDesign.ORE) ORE_GROUP.add(stack.getStackOrThrow().copy());
+  			                                                      ^
+    symbol:   variable ORE
+    location: class DropDesign
+  /home/runner/work/void/void/src/main/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffects.java:121: error: cannot find symbol
+  		if (!ORE_GROUP.isEmpty()) DropCard.showGroup(DropDesign.ORE, corpseType, java.util.List.copyOf(ORE_GROUP));
+  		                                                       ^
+    symbol:   variable ORE
+    location: class DropDesign
+  Note: Some input files use or override a deprecated API.
+  Note: Recompile with -Xlint:deprecation for details.
+  Note: Some input files use unchecked or unsafe operations.
+  Note: Recompile with -Xlint:unchecked for details.
+  2 errors
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 28s
+16 actionable tasks: 16 executed
+Configuration cache entry stored.
