@@ -287,7 +287,7 @@ public class VoidDropsScreen extends Screen {
 		if (nameBox) nameBox(g, mx, my, d);
 		canvas.popOffset(g, pageX, pageY);
 		canvas.end(g);
-		if (tooltip != null) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
+		if (tooltip != null && menuPick == null && designFor == null && tabMenu == null && !nameBox) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
 		DropCard.draw(g);
 	}
 
@@ -475,7 +475,7 @@ public class VoidDropsScreen extends Screen {
 		g.item(s, 42, ry + 2);
 		String enchant = DropCard.enchantName(e.id, s);
 		String name = enchant != null ? enchant : s.isEmpty() ? DropCard.prettyId(e.id) : DropCard.displayName(s);
-		if (hover && !s.isEmpty() && mx > 40) tooltip = s;
+		if (hover && !s.isEmpty() && mx > 40 && mx < cw - 230) tooltip = s;
 		String shownName = DemonCanvas.fit(this.ui, name, cw - 320);
 		g.text(this.ui, Component.literal(shownName), 64, ry + 7, on ? Glass.TEXT : 0xFF7D818B, true);
 		if (!on) g.text(this.ui, Component.literal("· off"), 68 + this.ui.width(shownName), ry + 7, 0xFF5A5E68, true);
