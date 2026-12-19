@@ -800,9 +800,20 @@ final class DropAnimations {
 	private static void drawNucleus(GuiGraphicsExtractor g, float cx, float cy, boolean prism, long t, float k0, float grow, float alpha, long now) {
 		float y = cy - 6;
 		if (prism) {
-			// a prism triangle with flowing rainbow edges; it grows and glows stronger as it charges
+			// a prism triangle with flowing rainbow edges; the five colours split out to the right as it charges
 			float s = (18 + 10 * k0) * grow;
 			disc(g, cx, y, (20 + 18 * k0) * grow, (20 + 18 * k0) * grow, Glass.argb(0.18f * alpha * (0.4f + k0), 0xB050FF));
+			for (int i = 0; i < 5; i++) {
+				float a = (i - 2) * 0.30f; // fan out around straight right
+				float len = (34 + 110 * k0) * grow;
+				float ex = cx + (float) Math.cos(a) * len;
+				float ey = y + (float) Math.sin(a) * len;
+				int col = CRYSTALS[i];
+				line(g, cx + s * 0.4f, y, ex, ey, Glass.argb(0.9f * alpha * (0.3f + 0.7f * k0), col));
+				// a brighter core along the beam and a little glow at its tip
+				line(g, cx + s * 0.4f, y, cx + s * 0.4f + (ex - cx - s * 0.4f) * 0.6f, y + (ey - y) * 0.6f, Glass.argb(0.6f * alpha * k0, mix(col, 0xFFFFFF, 0.5f)));
+				disc(g, ex, ey, 3f * k0, 3f * k0, Glass.argb(0.8f * alpha * k0, col));
+			}
 			prismTriangle(g, cx, y, s, t, alpha);
 			return;
 		}
