@@ -1,7 +1,7 @@
 {
- "version": "107",
+ "version": "108",
  "lines": [
-  "New drop looks: Ore and Corpse (all drops of a corpse pop out together), Dye Fly-in.",
-  "Pick each drop's look from a list - /demon drops. Bold, bigger names and prices."
+  "New Crystal Nucleus drop look + nucleus run detection (replaces Ore).",
+  "Looks row foldable, Auction House category stays selected, tidier tooltips."
  ]
 }

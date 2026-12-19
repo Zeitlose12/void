@@ -95,5 +95,11 @@
   - Drop menu: category tabs wrap into a second row (numbers stay), the "New category" box sits cleanly on top and its buttons are easier to click, corpse icons ("Tungsten Corpse") are gone from the search.
   - **Tab list**: widgets without Hypixel data no longer hide themselves (as in Skyblocker) - switch them off in /tab or Edit HUD.
   - Newest fixes from Skyblocker.
+- **Demon 108:** **Crystal Nucleus drop look**: a new look for your mining drops - the five crystals circle in, merge and burst, and your drops pop out. Replaces the old Ore look.
+  - **Crystal Nucleus run detection**: all drops on your list from a nucleus run come out together in one animation (reads the loot message in chat, like SkyHanni; Powder is ignored).
+  - The **Looks row** in /demon drops can be folded away (click "Looks") to give the drop list more room.
+  - **Auction House**: the category you picked stays highlighted on the left (Hypixel marks none there).
+  - Item tooltips in the drops list show only over the name, and no longer peek out under an open list.
+  - Newest fixes from Skyblocker.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
