@@ -35,6 +35,11 @@ public class RareDropSpecialEffects {
 	/** Drops of this corpse with the Ore / Corpse look: they come together in one animation at the end of the list. */
 	private static final java.util.List<net.minecraft.world.item.ItemStack> CORPSE_GROUP = new java.util.ArrayList<>();
 	private static final java.util.List<net.minecraft.world.item.ItemStack> ORE_GROUP = new java.util.ArrayList<>();
+	// Demon: the Crystal Nucleus loot bundle in the Crystal Hollows (same lines as SkyHanni's nucleus tracker)
+	private static final Pattern NUCLEUS_PATTERN = Pattern.compile(" {2}CRYSTAL NUCLEUS LOOT BUNDLE.*");
+	private static long nucleusListAt;
+	private static final java.util.List<net.minecraft.world.item.ItemStack> NUCLEUS_GROUP = new java.util.ArrayList<>();
+	private static final java.util.List<net.minecraft.world.item.ItemStack> PRISM_GROUP = new java.util.ArrayList<>();
 	private static final Pattern OVERBLOOM_PATTERN = Pattern.compile("^RARE CROP!\\s+(?<crop>[\\w\\s]+)\\s+\\(\\+\\d+(?:\\.\\d+)?" + SkyBlockIcons.OVERBLOOM + "\\).*");
 
 	@Init
@@ -48,6 +53,7 @@ public class RareDropSpecialEffects {
 			try {
 				String stringForm = message.getString();
 				if (corpseLoot(stringForm)) return true;
+				if (nucleusLoot(stringForm)) return true;
 				Matcher magicFindMatcher = MAGIC_FIND_PATTERN.matcher(stringForm);
 
 				if (magicFindMatcher.matches()) {
@@ -115,6 +121,48 @@ public class RareDropSpecialEffects {
 		if (!ORE_GROUP.isEmpty()) DropCard.showGroup(DropDesign.ORE, corpseType, java.util.List.copyOf(ORE_GROUP));
 		CORPSE_GROUP.clear();
 		ORE_GROUP.clear();
+	}
+
+	/**
+	 * Demon: a Crystal Nucleus run lists its loot between "CRYSTAL NUCLEUS LOOT BUNDLE" and a line of ▬ (like SkyHanni's
+	 * nucleus tracker). Every item on your RNG drop list gets its card. True = the line was part of such a list.
+	 */
+	private static boolean nucleusLoot(String line) {
+		if (Utils.getLocation() != de.hysky.skyblocker.utils.Location.CRYSTAL_HOLLOWS) {
+			nucleusListAt = 0;
+			return false;
+		}
+		if (NUCLEUS_PATTERN.matcher(line).matches()) {
+			flushNucleus();
+			nucleusListAt = System.currentTimeMillis();
+			de.hysky.skyblocker.utils.scheduler.Scheduler.INSTANCE.schedule(RareDropSpecialEffects::flushNucleus, 40);
+			return true;
+		}
+		if (nucleusListAt == 0) return false;
+		if (System.currentTimeMillis() - nucleusListAt > CORPSE_LIST_MS || line.startsWith("▬")) {
+			flushNucleus();
+			return false;
+		}
+		if (CORPSE_SKIP_PATTERN.matcher(line).matches()) return true; // "+30,000 Mithril Powder" and the like
+		Matcher reward = CORPSE_REWARD_PATTERN.matcher(line);
+		if (!reward.matches()) return false;
+		String name = reward.group(1).replaceFirst("^[^\\p{L}\\p{N}]+", "").strip();
+		if (name.isEmpty() || name.contains(" Powder")) return true; // Mithril / Gemstone Powder is no drop
+		FlexibleItemStack stack = resolve(name);
+		VoidDrops.Entry entry = stack == null ? null : entryFor(stack);
+		if (entry != null && entry.design() == DropDesign.NUCLEUS) NUCLEUS_GROUP.add(stack.getStackOrThrow().copy());
+		else if (entry != null && entry.design() == DropDesign.PRISM) PRISM_GROUP.add(stack.getStackOrThrow().copy());
+		else triggerDropEffect(name);
+		return true;
+	}
+
+	/** End of a nucleus run's loot list: its Nucleus / Prism drops come out together. */
+	private static void flushNucleus() {
+		nucleusListAt = 0;
+		if (!NUCLEUS_GROUP.isEmpty()) DropCard.showGroup(DropDesign.NUCLEUS, null, java.util.List.copyOf(NUCLEUS_GROUP));
+		if (!PRISM_GROUP.isEmpty()) DropCard.showGroup(DropDesign.PRISM, null, java.util.List.copyOf(PRISM_GROUP));
+		NUCLEUS_GROUP.clear();
+		PRISM_GROUP.clear();
 	}
 
 	private static @Nullable FlexibleItemStack resolve(String itemName) {

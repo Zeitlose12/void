@@ -503,6 +503,9 @@ final class DropAnimations {
 		};
 	}
 
+	/** The five Crystal Nucleus crystals: Amber, Jade, Sapphire, Amethyst, Topaz. */
+	private static final int[] CRYSTALS = {0xF0A020, 0x3CD060, 0x3A7CFF, 0xB050FF, 0xF0E040};
+
 	private static int corpseColor(String corpse) {
 		return switch (corpse) {
 			case "LAPIS" -> 0x3A5EE0;
@@ -560,7 +563,7 @@ final class DropAnimations {
 			}
 			return new Group(design, type + " CORPSE LOOT!", color, items, prices, total, model, repo("SKYBLOCK_CORPSE_" + type, head));
 		}
-		return new Group(design, design.title, design.color, items, prices, total, null, new ItemStack(Items.DEEPSLATE_DIAMOND_ORE));
+		return new Group(design, design.title, design.color, items, prices, total, null, new ItemStack(Items.AMETHYST_SHARD));
 	}
 
 	private static void warn(Exception e) {
@@ -578,6 +581,8 @@ final class DropAnimations {
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
 		boolean corpse = gr.design() == DropDesign.CORPSE;
+		boolean nucleus = gr.design() == DropDesign.NUCLEUS || gr.design() == DropDesign.PRISM;
+		boolean prism = gr.design() == DropDesign.PRISM;
 		// the whole scene shakes for a moment when it bursts
 		float kick = t >= BURST_AT && t < BURST_AT + 260 ? (1f - (t - BURST_AT) / 260f) * 4f : 0f;
 		float cx = sw / 2f + (float) Math.sin(t / 9.0) * kick;
@@ -598,7 +603,9 @@ final class DropAnimations {
 		float grow = backOut(clamp(t / 300f));
 		float k0 = clamp(t / (float) BURST_AT);
 		float shake = t < BURST_AT ? (float) Math.sin(t / 14.0) * k0 * k0 * 6f : 0f;
-		if (t < BURST_AT || corpse) {
+		if (nucleus) {
+			drawNucleus(g, cx, cy, prism, t, k0, grow, alpha, now);
+		} else if (t < BURST_AT || corpse) {
 			// it glows up from inside, stronger and stronger
 			float glow = corpse && t >= BURST_AT ? 0.5f : k0;
 			disc(g, cx, cy - 6, (30 + 22 * glow) * grow, (30 + 22 * glow) * grow, Glass.argb(0.10f + 0.22f * glow * alpha, gr.color()));
@@ -643,11 +650,13 @@ final class DropAnimations {
 					float speed = 0.5f + rnd(i, 5) * 0.9f;
 					float x = cx + (float) Math.cos(a) * 150 * speed * k;
 					float y = cy - 6 + (float) Math.sin(a) * 110 * speed * k + k * k * 120;
-					int size = corpse ? 2 + (int) (rnd(i, 7) * 2) : 3 + (int) (rnd(i, 7) * 4);
-					int col = corpse ? (i % 3 == 0 ? 0xFFFFFF : gr.color()) : (i % 3 == 0 ? 0x7FD8FF : i % 3 == 1 ? 0x4A5560 : 0x6A7580);
+					int size = corpse || nucleus ? 2 + (int) (rnd(i, 7) * 3) : 3 + (int) (rnd(i, 7) * 4);
+					int col = nucleus ? CRYSTALS[i % 5]
+							: corpse ? (i % 3 == 0 ? 0xFFFFFF : gr.color())
+							: (i % 3 == 0 ? 0x7FD8FF : i % 3 == 1 ? 0x4A5560 : 0x6A7580);
 					// a chunk that tumbles: drawn as a square and a slanted one
 					g.fill((int) x, (int) y, (int) x + size, (int) y + size, Glass.argb((1 - k) * alpha, col));
-					if (!corpse && size > 4) g.fill((int) x + 1, (int) y - 1, (int) x + size - 1, (int) y + size + 1, Glass.argb((1 - k) * alpha * 0.7f, shade(col, 0.7f)));
+					if (!corpse && !nucleus && size > 4) g.fill((int) x + 1, (int) y - 1, (int) x + size - 1, (int) y + size + 1, Glass.argb((1 - k) * alpha * 0.7f, shade(col, 0.7f)));
 				}
 			}
 			// glitter drizzles down after the burst
@@ -747,6 +756,49 @@ final class DropAnimations {
 			}
 		}
 		item(g, gr.source(), x, cy - 6, 4.2f * grow);
+	}
+
+	/** A small crystal: a glowing diamond in its colour with a white highlight. */
+	private static void crystal(GuiGraphicsExtractor g, float x, float y, float r, int col, float alpha) {
+		disc(g, x, y, r * 1.4f, r * 1.4f, Glass.argb(0.35f * alpha, col));
+		for (int i = 0; i <= (int) r; i++) {
+			float w = r - i;
+			g.fill((int) (x - w), (int) (y - r + i), (int) (x + w), (int) (y - r + i + 1), Glass.argb(alpha, col));
+			g.fill((int) (x - w), (int) (y + r - i - 1), (int) (x + w), (int) (y + r - i), Glass.argb(alpha, col));
+		}
+		g.fill((int) (x - r * 0.3f), (int) (y - r * 0.5f), (int) (x - r * 0.3f) + 2, (int) (y + r * 0.2f), Glass.argb(0.7f * alpha, 0xFFFFFF));
+	}
+
+	/**
+	 * The Crystal Nucleus: the five crystals circle inward and merge (Nucleus), or a prism in the middle splits a white
+	 * beam into the five colours (Prism). After the burst the drops pop out with the shared animation.
+	 */
+	private static void drawNucleus(GuiGraphicsExtractor g, float cx, float cy, boolean prism, long t, float k0, float grow, float alpha, long now) {
+		float y = cy - 6;
+		if (prism) {
+			// a central prism, a white beam coming in from the left, the five colours fanning out as it charges
+			line(g, cx - 150 * k0, y, cx, y, Glass.argb(alpha * k0, 0xFFFFFF));
+			for (int i = 0; i < 5; i++) {
+				float a = (i - 2) * 0.32f;
+				float len = (40 + 70 * k0) * (t < BURST_AT ? 1f : 0f);
+				line(g, cx, y, cx + (float) Math.cos(a) * len, y + (float) Math.sin(a) * len, Glass.argb(0.8f * alpha * k0, CRYSTALS[i]));
+			}
+			disc(g, cx, y, (14 + 16 * k0) * grow, (14 + 16 * k0) * grow, Glass.argb(0.25f * alpha, 0xFFFFFF));
+			crystal(g, cx, y, 16 * grow, mix(0xCFE4FF, 0xB050FF, k0), alpha);
+			return;
+		}
+		// five crystals circling in toward the centre, then merging
+		float glow = 10 + 24 * k0;
+		disc(g, cx, y, glow * grow, glow * grow, Glass.argb(0.22f * alpha, 0xB050FF));
+		disc(g, cx, y, (glow * 0.6f) * grow, (glow * 0.6f) * grow, Glass.argb(0.25f * alpha, 0xFFFFFF));
+		for (int i = 0; i < 5; i++) {
+			double an = i / 5.0 * Math.PI * 2 + t * 0.012;
+			float r = (72 * (1 - k0) + 6) * grow;
+			float x = cx + (float) Math.cos(an) * r;
+			float cyc = y + (float) Math.sin(an) * r * 0.62f;
+			crystal(g, x, cyc, (6 + 3 * k0) * grow, CRYSTALS[i], alpha);
+			if (k0 > 0.4f) line(g, x, cyc, cx, y, Glass.argb((k0 - 0.4f) * alpha, CRYSTALS[i]));
+		}
 	}
 
 	private static int mix(int a, int b, float f) {

@@ -13,8 +13,10 @@ public enum DropDesign {
 	GOLD("Gold", "CRAZY RARE!", 0xFAC775, 0x2B1A05),
 	RAINBOW("Rainbow", "RARE DROP!", 0xFFFFFF, 0x120E1C),
 	CRIMSON("Crimson", "INSANE DROP!", 0xFF3030, 0x2A0505),
-	/** Mining only: an ore shakes, bursts, and every drop pops out. */
-	ORE("Ore", "MINING DROP!", 0x7FD8FF, 0x0C1E2A),
+	/** Mining only: the Crystal Nucleus - the five crystals merge and burst, your drops pop out. */
+	NUCLEUS("Nucleus", "CRYSTAL NUCLEUS LOOT!", 0xB050FF, 0x1A0A2A),
+	/** Mining only: a prism splits the light into five colours, one beam per drop. */
+	PRISM("Prism", "CRYSTAL NUCLEUS LOOT!", 0x3A7CFF, 0x0A122A),
 	/** Mining only: the real Frozen Corpse shakes and its loot pops out. */
 	CORPSE("Corpse", "CORPSE LOOT!", 0x3AA8F0, 0x0B1830);
 
@@ -46,9 +48,9 @@ public enum DropDesign {
 		return d;
 	}
 
-	/** Ore and Corpse are only for drops in the Mining category. */
+	/** Nucleus, Prism and Corpse are only for drops in the Mining category. */
 	public boolean miningOnly() {
-		return this == ORE || this == CORPSE;
+		return this == NUCLEUS || this == PRISM || this == CORPSE;
 	}
 
 	/** Accent color at a moment in time; only the rainbow design changes over time. */
@@ -59,6 +61,7 @@ public enum DropDesign {
 	}
 
 	public static DropDesign byName(String name, DropDesign fallback) {
+		if ("ORE".equalsIgnoreCase(name)) return NUCLEUS; // the old Ore look became the Nucleus look
 		for (DropDesign d : values()) if (d.name().equalsIgnoreCase(name)) return d;
 		return fallback;
 	}

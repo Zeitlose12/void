@@ -247,10 +247,10 @@ public class VoidDropsScreen extends Screen {
 		// look per kind of drop: its own animation or the classic card, each with a test button (3 per row)
 		y = 56;
 		g.text(this.ui, Component.literal("Looks"), 12, y + 4, Glass.TEXT_DIM, true);
-		looks(g, mx, my, d, y);
+		int looksH = looks(g, mx, my, d, y);
 
 		// search
-		y = 116;
+		y = 56 + looksH + 4;
 		boolean sh = DemonCanvas.over(mx, my, 12, y, cw - 12, y + 18);
 		Glass.tile(g, 12, y, cw - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, cw - 12, y + 18, 0.6f);
@@ -266,7 +266,7 @@ public class VoidDropsScreen extends Screen {
 		boolean wasTidied = tidied;
 		tidy(d);
 		if (!wasTidied && tidied && !query.isBlank()) runSearch();
-		int top = 140;
+		int top = y + 24;
 		int bottom = ch - 2;
 		if (query.trim().length() >= 2) {
 			results(g, mx, my, top, bottom);
@@ -848,7 +848,7 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	/** Click a look to switch between its animation and the classic card, ▶ to try it. */
-	private void looks(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
+	private int looks(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
 		Object[][] looks = {
 				{"Slayer", "Slash", d.slayerStyle, (Runnable) () -> d.slayerStyle = flip(d.slayerStyle),
 						(Runnable) () -> DropCard.show(sample("JUDGEMENT_CORE"), DropDesign.SLAYER, null)},
@@ -864,9 +864,11 @@ public class VoidDropsScreen extends Screen {
 						(Runnable) () -> DropCard.show(sampleDye(), DropDesign.DYE, null)},
 				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
 						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")},
-				// Mining looks (only for drops in the Mining category): the ore always explodes, the corpse can be picked
-				{"Ore", "Explode", "ANIMATION", (Runnable) () -> { },
-						(Runnable) () -> DropCard.showGroup(DropDesign.ORE, null, List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))},
+				// Mining looks (only for drops in the Mining category): Nucleus, Prism and the matching Corpse
+				{"Nucleus", "Merge", "ANIMATION", (Runnable) () -> { },
+						(Runnable) () -> DropCard.showGroup(DropDesign.NUCLEUS, null, List.of(sample("DIVAN_ALLOY"), sample("JADERALD"), sample("PERFECT_RUBY_GEM")))},
+				{"Prism", "Split", "ANIMATION", (Runnable) () -> { },
+						(Runnable) () -> DropCard.showGroup(DropDesign.PRISM, null, List.of(sample("DIVAN_ALLOY"), sample("JADERALD"), sample("PERFECT_RUBY_GEM")))},
 				{"Corpse", "Matching", "ANIMATION", (Runnable) () -> { },
 						(Runnable) () -> DropCard.showGroup(DropDesign.CORPSE, "VANGUARD", List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))}};
 		int x0 = 18 + this.ui.width("Looks") + 6;
@@ -884,6 +886,7 @@ public class VoidDropsScreen extends Screen {
 			});
 			canvas.button(g, this.ui, mx, my, bx + cell - 20, by, 16, 16, "▶", false, (Runnable) l[4]);
 		}
+		return (looks.length + 2) / 3 * 19;
 	}
 
 	/** Dye: Splash → Ink Bloom → Fly-in → Card → Splash. */
