@@ -32,9 +32,8 @@ public class RareDropSpecialEffects {
 	private static final long CORPSE_LIST_MS = 3000;
 	private static long corpseListAt;
 	private static String corpseType = "VANGUARD";
-	/** Drops of this corpse with the Ore / Corpse look: they come together in one animation at the end of the list. */
+	/** Drops of this corpse with the Corpse look: they come together in one animation at the end of the list. */
 	private static final java.util.List<net.minecraft.world.item.ItemStack> CORPSE_GROUP = new java.util.ArrayList<>();
-	private static final java.util.List<net.minecraft.world.item.ItemStack> ORE_GROUP = new java.util.ArrayList<>();
 	// Demon: the Crystal Nucleus loot bundle in the Crystal Hollows (same lines as SkyHanni's nucleus tracker)
 	private static final Pattern NUCLEUS_PATTERN = Pattern.compile(" {2}CRYSTAL NUCLEUS LOOT BUNDLE.*");
 	private static long nucleusListAt;
@@ -108,19 +107,16 @@ public class RareDropSpecialEffects {
 			FlexibleItemStack stack = resolve(name);
 			VoidDrops.Entry entry = stack == null ? null : entryFor(stack);
 			if (entry != null && entry.design() == DropDesign.CORPSE) CORPSE_GROUP.add(stack.getStackOrThrow().copy());
-			else if (entry != null && entry.design() == DropDesign.ORE) ORE_GROUP.add(stack.getStackOrThrow().copy());
 			else triggerDropEffect(name);
 		}
 		return true;
 	}
 
-	/** End of a corpse's loot list: its Corpse / Ore drops come out together, the corpse one first. */
+	/** End of a corpse's loot list: its Corpse drops come out together. */
 	private static void flushCorpse() {
 		corpseListAt = 0;
 		if (!CORPSE_GROUP.isEmpty()) DropCard.showGroup(DropDesign.CORPSE, corpseType, java.util.List.copyOf(CORPSE_GROUP));
-		if (!ORE_GROUP.isEmpty()) DropCard.showGroup(DropDesign.ORE, corpseType, java.util.List.copyOf(ORE_GROUP));
 		CORPSE_GROUP.clear();
-		ORE_GROUP.clear();
 	}
 
 	/**
