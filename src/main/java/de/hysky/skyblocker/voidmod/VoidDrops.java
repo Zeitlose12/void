@@ -118,6 +118,8 @@ public final class VoidDrops {
 		for (Entry e : get().drops) {
 			if (e.id.equalsIgnoreCase(neuId)) return e;
 		}
+		// Hypixel renamed the Looting book: a list from before that still has "LOOTING;7"
+		if (neuId.startsWith("LOOTING_NEW;")) return find(neuId.replace("LOOTING_NEW;", "LOOTING;"));
 		return null;
 	}
 

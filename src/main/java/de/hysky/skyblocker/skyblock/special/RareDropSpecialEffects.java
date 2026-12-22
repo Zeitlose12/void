@@ -1,5 +1,6 @@
 package de.hysky.skyblocker.skyblock.special;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -8,9 +9,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
+import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
@@ -23,8 +28,11 @@ import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class RareDropSpecialEffects {
 	private static final Logger LOGGER = LoggerFactory.getLogger(RareDropSpecialEffects.class);
-	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+[\\d.,]+%? ?(?:"+SkyBlockIcons.MAGIC_FIND+" ?)?Magic Find\\))?$");
+	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+[\\d.,]+%? ?(?:\\W ?)?Magic Find\\))?$");
+	// Demon: treasures from Griffin Burrows: "RARE DROP! You dug out a Braided Griffin Feather!"
+	private static final Pattern DUG_OUT_PATTERN = Pattern.compile("^You dug out (?:an? )?(?<item>.+?)!?$");
 	private static final Pattern BOOK_PATTERN = Pattern.compile("^Enchanted Book \\((?<name>.+?) (?<level>\\d+|[IVXivx]+)\\)$");
+	private static final Pattern ENCHANT_PATTERN = Pattern.compile("^(?<name>.+?) (?<level>\\d+|[IVXivx]+)$");
 	// Demon: the loot list after opening a Frozen Corpse in a Glacite Mineshaft (same lines as Skyblocker's corpse profit tracker)
 	private static final Pattern CORPSE_PATTERN = Pattern.compile(" {2}(LAPIS|UMBER|TUNGSTEN|VANGUARD) CORPSE LOOT! *");
 	private static final Pattern CORPSE_REWARD_PATTERN = Pattern.compile(" {4}(.*?) ?x?([\\d,]*)");
@@ -42,20 +50,23 @@ public class RareDropSpecialEffects {
 
 	@Init
 	public static void init() {
-		ClientReceiveMessageEvents.ALLOW_GAME.register(RareDropSpecialEffects::displayRareDropEffect);
+		// Demon: look at the message before any other mod can hide or replace it (that is where drops got lost at times)
+		Identifier early = SkyblockerMod.id("drops_early");
+		ClientReceiveMessageEvents.ALLOW_GAME.addPhaseOrdering(early, Event.DEFAULT_PHASE);
+		ClientReceiveMessageEvents.ALLOW_GAME.register(early, RareDropSpecialEffects::displayRareDropEffect);
 	}
 
 	private static boolean displayRareDropEffect(Component message, boolean overlay) {
 		if (Utils.isOnSkyblock() && SkyblockerConfigManager.get().general.specialEffects.rareDropEffects && !overlay) {
 
 			try {
-				String stringForm = message.getString();
+				String stringForm = ChatFormatting.stripFormatting(message.getString());
 				if (corpseLoot(stringForm)) return true;
 				if (nucleusLoot(stringForm)) return true;
-				Matcher magicFindMatcher = MAGIC_FIND_PATTERN.matcher(stringForm);
+				String drop = dropName(stringForm);
 
-				if (magicFindMatcher.matches()) {
-					triggerDropEffect(magicFindMatcher.group("item"));
+				if (drop != null) {
+					triggerDropEffect(drop);
 
 					return true;
 				}
@@ -71,6 +82,15 @@ public class RareDropSpecialEffects {
 		}
 
 		return true;
+	}
+
+	/** Demon: the item in a "RARE DROP! ..." message, null if it is another message. */
+	static @Nullable String dropName(String message) {
+		Matcher matcher = MAGIC_FIND_PATTERN.matcher(message.strip());
+		if (!matcher.matches()) return null;
+		String item = matcher.group("item");
+		Matcher dugOut = DUG_OUT_PATTERN.matcher(item);
+		return dugOut.matches() ? dugOut.group("item") : item;
 	}
 
 	/**
@@ -162,6 +182,7 @@ public class RareDropSpecialEffects {
 		FlexibleItemStack stack = getStackFromName(itemName);
 		if (stack == null) stack = findBook(itemName);
 		if (stack == null) stack = findByName(itemName);
+		if (stack == null) stack = findEnchant(itemName);
 		return stack != null && stack.getStack() != null && !stack.getStack().isEmpty() ? stack : null;
 	}
 
@@ -179,6 +200,7 @@ public class RareDropSpecialEffects {
 		FlexibleItemStack stack = getStackFromName(itemName);
 		if (stack == null) stack = findBook(itemName); // Demon: "Enchanted Book (Chimera 1)" and other books
 		if (stack == null) stack = findByName(itemName); // Void: any drop can be on your list
+		if (stack == null) stack = findEnchant(itemName); // Demon: a book named by its enchant only ("Looting VII")
 
 		if (stack != null && stack.getStack() != null && !stack.getStack().isEmpty()) {
 			// Void: a card only for the drops on your own list, with the design you picked
@@ -192,13 +214,29 @@ public class RareDropSpecialEffects {
 	private static @Nullable FlexibleItemStack findBook(String itemName) {
 		Matcher m = BOOK_PATTERN.matcher(itemName);
 		if (!m.matches()) return null;
-		String level = m.group("level");
-		String roman = level.chars().allMatch(Character::isDigit) ? DropCard.roman(Integer.parseInt(level)) : level.toUpperCase(java.util.Locale.ROOT);
-		String wanted = m.group("name").trim() + " " + roman;
+		return findEnchant(m.group("name").trim() + " " + m.group("level"));
+	}
+
+	/** Demon: "Looting VII" / "Looting 7" -> the book with that enchant and level. */
+	private static @Nullable FlexibleItemStack findEnchant(String enchant) {
+		if (!ENCHANT_PATTERN.matcher(enchant).matches()) return null;
+		String wanted = enchantKey(enchant);
 		return ItemRepository.getItemsStream()
-				.filter(stack -> wanted.equalsIgnoreCase(DropCard.enchantName(stack.getNeuName(), stack.getStackOrEmpty())))
+				.filter(stack -> {
+					String name = DropCard.enchantName(stack.getNeuName(), stack.getStackOrEmpty());
+					return name != null && wanted.equals(enchantKey(name));
+				})
 				.findFirst()
 				.orElse(null);
+	}
+
+	/** Demon: one spelling for an enchant: "Turbo-Wheat V", "Turbo Wheat 5" -> "turbowheat 5". */
+	static String enchantKey(String enchant) {
+		Matcher m = ENCHANT_PATTERN.matcher(enchant.strip());
+		if (!m.matches()) return enchant.toLowerCase(Locale.ROOT);
+		String level = m.group("level").toUpperCase(Locale.ROOT);
+		for (int i = 1; i <= 10; i++) if (DropCard.roman(i).equals(level)) level = String.valueOf(i);
+		return m.group("name").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "") + " " + level;
 	}
 
 	/** Void: look the item up by its name, for drops Skyblocker doesn't know. */

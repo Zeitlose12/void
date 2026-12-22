@@ -276,7 +276,11 @@ public final class DropCard {
 
 	/** Like {@link #enchantName(String)}; "LOOTING;7" counts only for an enchanted book (pets look like "BLAZE;4"). */
 	public static @Nullable String enchantName(String id, ItemStack stack) {
-		return enchantName(id, stack.is(Items.ENCHANTED_BOOK));
+		String name = enchantName(id, stack.is(Items.ENCHANTED_BOOK));
+		if (name == null || !stack.is(Items.ENCHANTED_BOOK)) return name;
+		// some ids differ from the name in the game ("LOOTING_NEW;7" = Looting VII, "PRISTINE;4" = Prismatic IV)
+		String shown = displayName(stack);
+		return shown.isEmpty() || "Enchanted Book".equals(shown) ? name : shown;
 	}
 
 	private static @Nullable String enchantName(String id, boolean book) {
