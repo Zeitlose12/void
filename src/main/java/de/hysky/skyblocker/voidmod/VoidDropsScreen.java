@@ -853,28 +853,29 @@ public class VoidDropsScreen extends Screen {
 		return s.isEmpty() ? new ItemStack(net.minecraft.world.item.Items.NETHER_STAR) : s;
 	}
 
+	private static final String[] CORPSES = {"LAPIS", "UMBER", "TUNGSTEN", "VANGUARD"};
+	private static int corpseTest;
+
 	/** Click a look to switch between its animation and the classic card, ▶ to try it. */
 	private int looks(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
 		Object[][] looks = {
-				{"Slayer", "Slash", d.slayerStyle, (Runnable) () -> d.slayerStyle = flip(d.slayerStyle),
+				{"Slayer", DropLooks.label(DropDesign.SLAYER), d.slayerStyle, (Runnable) () -> d.slayerStyle = flip(d.slayerStyle),
 						(Runnable) () -> DropCard.show(sample("JUDGEMENT_CORE"), DropDesign.SLAYER, null)},
-				{"RNG", "Slot reel", d.rngStyle, (Runnable) () -> d.rngStyle = flip(d.rngStyle),
+				{"RNG", DropLooks.label(DropDesign.RNG), d.rngStyle, (Runnable) () -> d.rngStyle = flip(d.rngStyle),
 						(Runnable) () -> DropCard.show(sample("SHIMMERING_WOOL"), DropDesign.RNG, null)},
-				{"Gold", "Jackpot", d.goldStyle, (Runnable) () -> d.goldStyle = flip(d.goldStyle),
-						(Runnable) () -> DropCard.show(sample("ULTIMATE_CHIMERA;1"), DropDesign.GOLD, null)},
-				{"Rainbow", "Supernova", d.rainbowStyle, (Runnable) () -> d.rainbowStyle = flip(d.rainbowStyle),
+				{"Rainbow", DropLooks.label(DropDesign.RAINBOW), d.rainbowStyle, (Runnable) () -> d.rainbowStyle = flip(d.rainbowStyle),
 						(Runnable) () -> DropCard.show(sample("MINOS_RELIC"), DropDesign.RAINBOW, null)},
-				{"Crimson", "Blood Moon", d.crimsonStyle, (Runnable) () -> d.crimsonStyle = flip(d.crimsonStyle),
+				{"Crimson", DropLooks.label(DropDesign.CRIMSON), d.crimsonStyle, (Runnable) () -> d.crimsonStyle = flip(d.crimsonStyle),
 						(Runnable) () -> DropCard.show(sample("DARK_CLAYMORE"), DropDesign.CRIMSON, null)},
-				{"Dye", "Shatter", "ANIMATION", (Runnable) () -> { },
+				{"Dye", DropLooks.label(DropDesign.DYE), "ANIMATION", (Runnable) () -> { },
 						(Runnable) () -> DropCard.show(sampleDye(), DropDesign.DYE, null)},
-				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
+				{"Trophy", DropLooks.label(DropDesign.TROPHY), d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
 						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")},
-				// Mining looks (only for drops in the Mining category): Nucleus, Prism and the matching Corpse
-				{"Nucleus", "Merge", "ANIMATION", (Runnable) () -> { },
+				// Mining looks (only for drops in the Mining category): Nucleus and Corpse (always the corpse you opened; the test goes through all four)
+				{"Nucleus", DropLooks.label(DropDesign.NUCLEUS), "ANIMATION", (Runnable) () -> { },
 						(Runnable) () -> DropCard.showGroup(DropDesign.NUCLEUS, null, List.of(sample("DIVAN_ALLOY"), sample("JADERALD"), sample("PERFECT_RUBY_GEM")))},
-				{"Corpse", "Matching", "ANIMATION", (Runnable) () -> { },
-						(Runnable) () -> DropCard.showGroup(DropDesign.CORPSE, "VANGUARD", List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))}};
+				{"Corpse", DropLooks.label(DropDesign.CORPSE), "ANIMATION", (Runnable) () -> { },
+						(Runnable) () -> DropCard.showGroup(DropDesign.CORPSE, CORPSES[corpseTest++ % CORPSES.length], List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))}};
 		int x0 = 18 + this.ui.width("Looks") + 6;
 		int cell = (cw - 12 - x0) / 3;
 		for (int i = 0; i < looks.length; i++) {

@@ -104,7 +104,7 @@ public final class DropCard {
 	/** Group animations take a bit longer: every drop pops out one after the other. */
 	private static long lifeOf(Card c) {
 		if (c.design == DropDesign.DYE) return Math.max(life(), DyeShatter.LIFE);
-		return c.group == null ? life() : Math.max(life(), 3600 + 300L * c.group.items().size());
+		return c.group == null ? life() : Math.max(life(), 3400 + 200L * c.group.items().size());
 	}
 
 	/** "≈ 1,2M Coins", or "" without a price. */
@@ -155,7 +155,6 @@ public final class DropCard {
 			else if (nameColor != null) dye = nameColor.getValue() & 0xFFFFFF;
 		}
 		ItemStack copy = stack.copy();
-		if (DropAnimations.animated(design)) DropAnimations.prepare(design, copy);
 		current = new Card(copy, design, price, tierText, tierColor, dye, System.currentTimeMillis(), null);
 		Minecraft mc = Minecraft.getInstance();
 		float volume = VoidDrops.get().volume;
@@ -220,12 +219,13 @@ public final class DropCard {
 		float lift = (1f - out) * 14f;
 		int accent = c.design == DropDesign.DYE ? c.dyeColor : c.design.color(now, 0);
 		if (c.group != null) {
-			DropAnimations.drawGroup(g, font, c.group, t, life, alpha, now);
+			DropLooks.drawGroup(g, font, c.group, t, life, alpha);
 			return;
 		}
 		// every look can use its own animation instead of the card (drop card settings)
 		if (DropAnimations.animated(c.design)) {
-			DropAnimations.draw(g, font, c.stack, c.design, c.price, c.tier, c.tierColor, accent, t, alpha, now);
+			if (c.design == DropDesign.DYE) DyeShatter.draw(g, font, c.stack, accent, t, alpha);
+			else DropLooks.draw(g, font, c.stack, c.design, c.price, c.tier, c.tierColor, t, life, alpha);
 			return;
 		}
 

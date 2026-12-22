@@ -64,7 +64,6 @@ public final class VoidDrops {
 		public String slayerStyle = "ANIMATION";
 		public String rngStyle = "ANIMATION";
 		public String trophyStyle = "ANIMATION";
-		public String goldStyle = "ANIMATION";
 		public String rainbowStyle = "ANIMATION";
 		public String crimsonStyle = "ANIMATION";
 		/** The Looks row can be folded away to give the drop list more room. */
@@ -99,7 +98,6 @@ public final class VoidDrops {
 		if (d.offDyes == null) d.offDyes = new LinkedHashSet<>();
 		if (d.customCategories == null) d.customCategories = new ArrayList<>();
 		if (d.offTrophy == null) d.offTrophy = new LinkedHashSet<>();
-		if (d.goldStyle == null) d.goldStyle = "ANIMATION";
 		if (d.rainbowStyle == null) d.rainbowStyle = "ANIMATION";
 		if (d.crimsonStyle == null) d.crimsonStyle = "ANIMATION";
 		data = d;

@@ -18,10 +18,10 @@ import net.minecraft.util.LightCoordsUtil;
 
 import de.hysky.skyblocker.annotations.Init;
 
-/** Draws one item in real 3D, turned as you like, into a small part of the screen (the dye in {@link DyeShatter}). */
+/** Draws one item in real 3D, turned as you like, into a small part of the screen (the drops in {@link DyeShatter} and {@link DropLooks}). */
 public final class DyeHeadRenderer extends PictureInPictureRenderer<DyeHeadRenderer.State> {
 	/** {@code scale}: size of one block in GUI pixels; {@code dx, dy}: how far off the middle of the area, in GUI pixels. */
-	public record State(ItemStackRenderState item, float pitch, float yaw, float scale, float dx, float dy, int x0, int y0, int x1, int y1,
+	public record State(ItemStackRenderState item, float pitch, float yaw, float roll, float scale, float dx, float dy, int x0, int y0, int x1, int y1,
 			@Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements PictureInPictureRenderState {}
 
 	private DyeHeadRenderer() {}
@@ -42,7 +42,7 @@ public final class DyeHeadRenderer extends PictureInPictureRenderer<DyeHeadRende
 		matrices.pushPose();
 		matrices.translate(state.dx() / state.scale(), state.dy() / state.scale(), 0);
 		matrices.scale(1, -1, -1);
-		matrices.mulPose(new Matrix4f().rotation(new Quaternionf().rotationXYZ(state.pitch(), state.yaw(), 0)));
+		matrices.mulPose(new Matrix4f().rotation(new Quaternionf().rotationZ(state.roll()).rotateX(state.pitch()).rotateY(state.yaw())));
 		state.item().submit(matrices, collector, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
 		matrices.popPose();
 	}
