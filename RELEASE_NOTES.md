@@ -111,5 +111,9 @@
   - Supercraft recognises items like Amalgamated Crimsonite.
   - Newest fixes from Skyblocker (6.12.0-beta.3).
 - **Demon 110:** **Dye session** on the HUD is short again: only your progress per hour next to the dye (the "1 dye ~164 days" part is gone).
+- **Demon 111:** Drop animations that did not show up:
+  - **Looting VII** and 27 more enchanted books that Hypixel calls differently inside the game (Gravity, Prismatic, Turbo-Wheat …) are recognised again.
+  - **Braided Griffin Feather** and everything else you dig out of Griffin Burrows.
+  - Demon reads the drop message before other mods can hide or change it.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
