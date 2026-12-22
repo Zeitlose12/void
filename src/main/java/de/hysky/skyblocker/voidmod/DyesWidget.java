@@ -13,7 +13,7 @@ import de.hysky.skyblocker.utils.FlexibleItemStack;
 
 /**
  * Dyes on the HUD: the dyes you pinned in /demon → Dyes (right click on a dye) with their progress, this year's
- * rotation multiplier.
+ * rotation multiplier and - while a session runs - the progress per hour.
  * Move it in the HUD editor like every widget. The look gets its own design later.
  */
 @RegisterWidget
@@ -38,6 +38,14 @@ public class DyesWidget extends ElementBasedWidget {
 		return tick++ % 10 == 0;
 	}
 
+	/** "1,240 kills/h · 25m · one dye ≈ 3d 4h" */
+	private static String line(DemonDyeSession s) {
+		String time = s.elapsed() < 60_000 ? s.elapsed() / 1000 + "s" : DemonDyes.duration(s.elapsed() / 3_600_000d);
+		if (s.kills() <= 0) return s.running() ? "Session: waiting for the first kill" : "Session paused";
+		return String.format(java.util.Locale.ROOT, "%,d kills/h · ", Math.round(s.killsPerHour())) + time
+				+ " · one dye ≈ " + DemonDyes.duration(s.progressPerHour() > 0 ? 1 / s.progressPerHour() : Double.NaN) + (s.running() ? "" : " · paused");
+	}
+
 	@Override
 	public void updateContent() {
 		boolean any = false;
@@ -48,8 +56,12 @@ public class DyesWidget extends ElementBasedWidget {
 			MutableComponent name = Component.literal(d.name()).withColor(d.color());
 			int rot = DemonDyes.activeRotation(s);
 			if (rot > 1) name.append(Component.literal(" " + rot + "x").withStyle(ChatFormatting.GOLD));
+			DemonDyeSession session = DemonDyeSession.of(d);
+			boolean rated = session != null && session.kills() > 0;
+			if (rated) name.append(Component.literal("  +" + DemonDyes.percentFine(session.progressPerHour()) + "/h").withStyle(ChatFormatting.GRAY));
 			float percent = (float) Math.min(100, s.progress * 100);
-			addElement(Elements.progressComponent(DemonDyes.icon(d), name, Component.literal(DemonDyes.percent(s.progress)), percent, 0xFF000000 | d.color()));
+			addElement(Elements.progressComponent(DemonDyes.icon(d), name, Component.literal(DemonDyes.percentFine(s.progress)), percent, 0xFF000000 | d.color()));
+			if (session != null) addElement(new PlainTextElement(Component.literal(line(session)).withStyle(session.farming() ? ChatFormatting.WHITE : ChatFormatting.GRAY)));
 		}
 		if (any) {
 			double luck = DemonDyes.luck();
@@ -60,7 +72,7 @@ public class DyesWidget extends ElementBasedWidget {
 		}
 		if (!any) {
 			// the HUD editor shows an example
-			addElement(Elements.progressComponent(ICON, Component.literal("Mythological").withColor(0x6F6F0C), Component.literal("41.0 %"), 41f, 0xFF6F6F0C));
+			addElement(Elements.progressComponent(ICON, Component.literal("Mythological").withColor(0x6F6F0C), Component.literal("41.027 %"), 41f, 0xFF6F6F0C));
 			addElement(new PlainTextElement(Component.literal("Right click a dye in /demon → Dyes").withStyle(ChatFormatting.GRAY)));
 		}
 	}

@@ -60,6 +60,7 @@ import de.hysky.skyblocker.skyblock.tabhud.util.PlayerListManager;
 import de.hysky.skyblocker.skyblock.teleport.PredictiveSmoothAOTE;
 import de.hysky.skyblocker.skyblock.teleport.ResponsiveSmoothAOTE;
 import de.hysky.skyblocker.utils.Utils;
+import de.hysky.skyblocker.voidmod.DemonDyeKills;
 
 /**
  * All mixins in this file should be arranged in the order of the methods they inject into.
@@ -88,6 +89,7 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
 		FishingHelper.checkIfFishWasCaught(armorStandEntity);
 		TreeBreakProgressHud.onEntityUpdate(armorStandEntity);
 		LassoHud.onEntityUpdate(armorStandEntity);
+		DemonDyeKills.onNameTag(armorStandEntity);
 		try { //Prevent packet handling fails if something goes wrong so that entity trackers still update, just without compact damage numbers
 			CompactDamage.compactDamage(armorStandEntity);
 		} catch (Exception e) {

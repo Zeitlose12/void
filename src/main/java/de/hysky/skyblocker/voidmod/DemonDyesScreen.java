@@ -54,6 +54,8 @@ public class DemonDyesScreen extends Screen {
 	private boolean sortByProgress = true;
 	/** What is typed in the fields of the open dye (name -> text). */
 	private final Map<String, String> typed = new LinkedHashMap<>();
+	/** The same fields as they were loaded: only what you changed is saved, so kills counted meanwhile stay. */
+	private final Map<String, String> loadedText = new HashMap<>();
 	private @Nullable String focus;
 	private String status = "";
 	private int statusColor = Glass.TEXT_DIM;
@@ -124,11 +126,18 @@ public class DemonDyesScreen extends Screen {
 		focus = null;
 		scroll = 0;
 		status = "";
+		DemonDyes.Saved s = DemonDyes.saved(dye);
+		loadFields(dye);
+		showLegacy = dye.fields().stream().anyMatch(f -> f.legacy() && s.values.getOrDefault(f.name(), 0d) != 0);
+		showMultiplied = s.values.keySet().stream().anyMatch(k -> k.contains("(2x)") || k.contains("(3x)"));
+	}
+
+	private void loadFields(DemonDyes.Dye dye) {
 		typed.clear();
 		DemonDyes.Saved s = DemonDyes.saved(dye);
 		for (DemonDyes.Field f : allFields(dye)) typed.put(f.name(), DemonDyes.show(s.values.getOrDefault(f.name(), 0d), f.integer()));
-		showLegacy = dye.fields().stream().anyMatch(f -> f.legacy() && s.values.getOrDefault(f.name(), 0d) != 0);
-		showMultiplied = s.values.keySet().stream().anyMatch(k -> k.contains("(2x)") || k.contains("(3x)"));
+		loadedText.clear();
+		loadedText.putAll(typed);
 	}
 
 	/** The dye's fields plus their 2x / 3x versions. */
@@ -144,9 +153,12 @@ public class DemonDyesScreen extends Screen {
 		return out;
 	}
 
-	private Map<String, Double> values() {
-		Map<String, Double> v = new HashMap<>();
-		for (Map.Entry<String, String> e : typed.entrySet()) v.put(e.getKey(), DemonDyes.parse(e.getValue()));
+	/** The saved stats with what you typed on top. */
+	private Map<String, Double> values(DemonDyes.Saved s) {
+		Map<String, Double> v = new LinkedHashMap<>(s.values);
+		for (Map.Entry<String, String> e : typed.entrySet()) {
+			if (!e.getValue().equals(loadedText.get(e.getKey()))) v.put(e.getKey(), DemonDyes.parse(e.getValue()));
+		}
 		return v;
 	}
 
@@ -200,7 +212,15 @@ public class DemonDyesScreen extends Screen {
 		VoidSettings.Data vs = VoidSettings.get();
 		int cx = 12;
 		cx = chip(g, mx, my, cx, y + 20, "Sound for others' dyes", vs.dyesSound, () -> vs.dyesSound = !vs.dyesSound) + 6;
-		chip(g, mx, my, cx, y + 20, "Odds in chat", vs.dyesOdds, () -> vs.dyesOdds = !vs.dyesOdds);
+		cx = chip(g, mx, my, cx, y + 20, "Odds in chat", vs.dyesOdds, () -> vs.dyesOdds = !vs.dyesOdds) + 6;
+		// one session for everything on your HUD
+		List<DemonDyes.Dye> pinned = dyes.stream().filter(d -> d.tracked() && DemonDyes.saved(d).pinned).toList();
+		if (!pinned.isEmpty()) {
+			boolean on = pinned.stream().anyMatch(DemonDyesScreen::running);
+			chip(g, mx, my, cx, y + 20, on ? "Session running" : "Start session", on, () -> {
+				for (DemonDyes.Dye d : pinned) if (running(d) == on) DemonDyeSession.toggle(d);
+			});
+		}
 		String sortLabel = sortByProgress ? "Sort: progress" : "Sort: A-Z";
 		int sw = this.ui.width(sortLabel) + 16;
 		canvas.button(g, this.ui, mx, my, cw - 12 - sw, y, sw, 16, sortLabel, false, () -> sortByProgress = !sortByProgress);
@@ -256,6 +276,11 @@ public class DemonDyesScreen extends Screen {
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, hint, cw - 24)), 12, ch - 12, 0xFF6E7380, false);
 	}
 
+	private static boolean running(DemonDyes.Dye d) {
+		DemonDyeSession session = DemonDyeSession.of(d);
+		return session != null && session.running();
+	}
+
 	/** One dye: tabs Stats / Guide, the fields, progress and the buttons. */
 	private void detail(GuiGraphicsExtractor g, int mx, int my, DemonDyes.Dye d) {
 		DemonDyes.Saved s = DemonDyes.saved(d);
@@ -286,10 +311,13 @@ public class DemonDyesScreen extends Screen {
 		boolean anyLegacy = d.fields().stream().anyMatch(DemonDyes.Field::legacy);
 		if (anyMult) x = chip(g, mx, my, x, y, "2x / 3x events", showMultiplied, () -> showMultiplied = !showMultiplied) + 6;
 		if (anyLegacy) x = chip(g, mx, my, x, y, "Legacy (old rates)", showLegacy, () -> showLegacy = !showLegacy) + 6;
-		chip(g, mx, my, x, y, "HUD widget", s.pinned, () -> {
+		x = chip(g, mx, my, x, y, "HUD widget", s.pinned, () -> {
 			s.pinned = !s.pinned;
 			DemonDyes.save();
-		});
+		}) + 6;
+		x = chip(g, mx, my, x, y, "Session", running(d), () -> DemonDyeSession.toggle(d)) + 6;
+		DemonDyeSession session = DemonDyeSession.of(d);
+		if (session != null && !session.running()) canvas.button(g, this.ui, mx, my, x, y, 44, 16, "Reset", false, () -> DemonDyeSession.reset(d));
 
 		// fields
 		List<DemonDyes.Field> shown = new ArrayList<>();
@@ -300,7 +328,9 @@ public class DemonDyesScreen extends Screen {
 			shown.add(f);
 		}
 		g.text(this.ui, Component.literal("API = filled by Grab from API or /pv <your name> · the rest only if you know it"), 14, y + 20, 0xFF6E7380, false);
-		int top = 86;
+		String rule = DemonDyes.magicFindRule(d);
+		if (!rule.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, rule, cw - 28)), 14, y + 31, 0xFFFAC775, false);
+		int top = rule.isEmpty() ? 86 : 97;
 		int bottom = ch - 62;
 		java.util.Set<String> api = DemonDyes.apiFields(d);
 		int visible = Math.max(1, (bottom - top) / ROW);
@@ -322,6 +352,8 @@ public class DemonDyesScreen extends Screen {
 			Glass.tile(g, bx, ry, cw - 12, ry + ROW - 3, 1f, hover || focused);
 			if (focused) Glass.rimColor(g, bx, ry, cw - 12, ry + ROW - 3, 0.8f, Glass.accentRgb());
 			String text = typed.getOrDefault(name, "");
+			// not touched: show the live count
+			if (!focused && text.equals(loadedText.get(name))) text = DemonDyes.show(s.values.getOrDefault(name, 0d), f.integer());
 			String shownText = text + (focused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 			g.text(this.ui, Component.literal(shownText.isEmpty() ? "0" : shownText), bx + 6, ry + 4, text.isEmpty() && !focused ? 0xFF6E7380 : Glass.TEXT, false);
 			canvas.hit(bx, ry, cw - 12, ry + ROW - 3, () -> focus = name);
@@ -332,7 +364,7 @@ public class DemonDyesScreen extends Screen {
 		}
 
 		// progress
-		double progress = DemonDyes.progress(d, values());
+		double progress = DemonDyes.total(d, values(s), s);
 		int py = ch - 50;
 		Glass.line(g, 12, py - 4, cw - 12, py - 3);
 		Component p = Component.literal("Progress ").append(Component.literal(DemonDyes.percent(progress)).withStyle(ChatFormatting.BOLD));
@@ -349,9 +381,10 @@ public class DemonDyesScreen extends Screen {
 		int bx = 12;
 		bx = canvas.button(g, this.ui, mx, my, bx, by, 104, 16, DemonDyes.loading() ? "Loading…" : "Grab from API", true, () -> grab(d)) + 6;
 		bx = canvas.button(g, this.ui, mx, my, bx, by, 60, 16, "Save", false, () -> {
-			s.values = values();
-			s.progress = DemonDyes.progress(d, s.values);
+			s.values = values(s);
+			s.progress = DemonDyes.total(d, s.values, s);
 			DemonDyes.save();
+			loadFields(d);
 			say("Saved", 0xFF5DCAA5);
 		}) + 12;
 		g.text(this.ui, Component.literal("Dropped"), bx, by + 4, Glass.TEXT_DIM, true);
@@ -403,7 +436,7 @@ public class DemonDyesScreen extends Screen {
 			DemonDyes.CalcInput in = inputs.get(i);
 			int x = 12 + (i % 2) * (colW + gap);
 			int ty = y + (i / 2) * (tileH + 4);
-			if (ty + tileH > ch - 16) break;
+			if (ty + tileH > ch - 26) break;
 			String key = "calc:" + in.name();
 			boolean focused = key.equals(focus);
 			boolean hover = DemonCanvas.over(mx, my, x, ty, x + colW, ty + tileH);
@@ -430,8 +463,10 @@ public class DemonDyesScreen extends Screen {
 			}
 		}
 		String foot = d.id().equals("MYTHOLOGICAL")
-				? "Open /stats once: Demon reads your Tracking and Magic Find there (like SBO). Golden Fleece etc. only count on burrows."
-				: "Open /stats once: Demon reads your Magic Find there.";
+				? "Tracking comes from /stats (open it once). Golden Fleece etc. only count on burrows."
+				: "";
+		String rule = DemonDyes.magicFindRule(d);
+		if (!rule.isEmpty()) g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, rule, cw - 28)), 14, ch - (foot.isEmpty() ? 13 : 25), 0xFFFAC775, false);
 		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, foot, cw - 24)), 14, ch - 13, 0xFF6E7380, false);
 	}
 
@@ -444,6 +479,11 @@ public class DemonDyesScreen extends Screen {
 		}
 		if (!d.tracked()) {
 			g.text(this.ui, Component.literal("Stats and progress for this dye come in one of the next Demon versions."), 16, y, 0xFFFAC775, false);
+			y += 14;
+		}
+		String rule = DemonDyes.magicFindRule(d);
+		if (!rule.isEmpty()) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, rule, cw - 32)), 16, y, 0xFFFAC775, false);
 			y += 14;
 		}
 		y += 6;
@@ -500,12 +540,16 @@ public class DemonDyesScreen extends Screen {
 			if (open != d) return;
 			Map<String, Double> loaded = new HashMap<>();
 			d.loader().load(api, loaded);
-			for (DemonDyes.Field f : d.fields()) {
-				if (loaded.containsKey(f.name())) typed.put(f.name(), DemonDyes.show(loaded.get(f.name()), f.integer()));
-			}
-			// the other dyes (and your networth) get the new data too
+			// every dye (and your networth) gets the new data
 			DemonDyeLive.fromProfile(api);
-			say("Loaded " + loaded.size() + " stats from the API - press Save to keep them", 0xFF5DCAA5);
+			DemonDyes.Saved s = DemonDyes.saved(d);
+			for (DemonDyes.Field f : d.fields()) {
+				if (!loaded.containsKey(f.name())) continue;
+				String text = DemonDyes.show(s.values.getOrDefault(f.name(), 0d), f.integer());
+				typed.put(f.name(), text);
+				loadedText.put(f.name(), text);
+			}
+			say("Loaded " + loaded.size() + " stats from the API", 0xFF5DCAA5);
 		}, err -> say("API: " + err, 0xFFE24B4A));
 	}
 

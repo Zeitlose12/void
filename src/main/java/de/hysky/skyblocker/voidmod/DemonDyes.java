@@ -69,6 +69,11 @@ public final class DemonDyes {
 		/** Vincent's rotation: the dye is this many times as common in SkyBlock year {@code rotationYear} (0 = unknown). */
 		public int rotation;
 		public int rotationYear;
+		/** What live kills were worth more (or less) than the formula says: the real Magic Find of the drop message and your dye buffs. */
+		public double bonus;
+		/** Kills counted live since the API last agreed (stat -> kills), and when the last one was. */
+		public Map<String, Double> live = new HashMap<>();
+		public long liveAt;
 		/** Progress at each of your drops of this dye (for the luck rating). */
 		public List<Double> dropProgress = new ArrayList<>();
 		public long lastDrop;
@@ -143,8 +148,8 @@ public final class DemonDyes {
 			}
 			if (loaded.isEmpty()) continue;
 			Saved s = saved(d);
-			s.values.putAll(loaded);
-			double p = progress(d, s.values);
+			mergeApi(s, loaded);
+			double p = total(d, s.values, s);
 			if (Math.abs(p - s.progress) > 1e-12) changed++;
 			s.progress = p;
 		}
@@ -207,7 +212,7 @@ public final class DemonDyes {
 			if (!d.id().equals(dyeId)) continue;
 			Saved s = saved(d);
 			s.values.put(field, value);
-			s.progress = progress(d, s.values);
+			s.progress = total(d, s.values, s);
 			save();
 			return;
 		}
@@ -251,7 +256,7 @@ public final class DemonDyes {
 	public static List<CalcInput> calcInputs(Dye d) {
 		if (d.id().equals("MYTHOLOGICAL")) {
 			return List.of(new CalcInput("Burrows per hour", null, "your speed"),
-					new CalcInput("Magic Find", null, "from /stats"),
+					new CalcInput("Magic Find", null, magicFindHint(d)),
 					new CalcInput("Tracking", null, "from /stats"),
 					new CalcInput("Golden Fleece", YES_NO, "+15 on burrows"),
 					new CalcInput("Mythological Tracker", YES_NO, "+5 on burrows"),
@@ -266,10 +271,14 @@ public final class DemonDyes {
 		List<String> sources = calcSources(d);
 		if (sources.size() > 1) out.add(new CalcInput("Source", sources, "what you do"));
 		out.add(new CalcInput("Per hour", null, "your speed"));
-		if (usesMagicFind(d)) out.add(new CalcInput(d.fields().stream().anyMatch(f -> f.key().equals("Overbloom")) ? "Overbloom" : "Magic Find", null, "from /stats"));
+		if (usesMagicFind(d)) out.add(new CalcInput(d.fields().stream().anyMatch(f -> f.key().equals("Overbloom")) ? "Overbloom" : "Magic Find", null, magicFindHint(d)));
 		out.add(new CalcInput("Vincent buff", VINCENT, "dye rotation"));
 		out.add(new CalcInput("Dye buff %", null, "accessories"));
 		return out;
+	}
+
+	private static String magicFindHint(Dye d) {
+		return dropMagicFind(d) > 0 ? "from your last drop" : "only from /stats";
 	}
 
 	private static boolean usesMagicFind(Dye d) {
@@ -283,7 +292,7 @@ public final class DemonDyes {
 		Saved me = player();
 		switch (input.name()) {
 			case "Magic Find" -> {
-				double mf = me.values.getOrDefault("Magic Find", 0d);
+				double mf = me.values.getOrDefault(DROP_MF + d.id(), me.values.getOrDefault("Magic Find", 0d));
 				return mf > 0 ? show(mf, false) : "";
 			}
 			case "Tracking" -> {
@@ -1043,6 +1052,92 @@ public final class DemonDyes {
 		DYES.sort((a, b) -> a.name().compareTo(b.name()));
 	}
 
+	// ---- counted live (DemonDyeKills) ---------------------------------------------------------------------
+
+	private static final String DROP_MF = "Drop Magic Find ";
+	/** The API can be this much behind what was counted live. */
+	private static final long API_LAG = 2 * 60 * 60_000L;
+	private static boolean dirty;
+
+	private static @org.jspecify.annotations.Nullable Dye byId(String id) {
+		for (Dye d : all()) if (d.id().equals(id)) return d;
+		return null;
+	}
+
+	/** Magic Find from a drop message: what really counted for this dye's mobs. */
+	public static void dropMagicFind(String dyeId, double mf) {
+		if (mf <= 0) return;
+		player().values.put(DROP_MF + dyeId, mf);
+		dirty = true;
+	}
+
+	/** Magic Find of the last drop message for this dye's mobs, 0 if there was none yet. */
+	public static double dropMagicFind(Dye d) {
+		return player().values.getOrDefault(DROP_MF + d.id(), 0d);
+	}
+
+	/** Which Magic Find counts for this dye, in one line for the menu. */
+	public static String magicFindRule(Dye d) {
+		if (d.fields().stream().anyMatch(f -> f.key().equals("Overbloom"))) return "Overbloom counts here, not Magic Find.";
+		if (!usesMagicFind(d)) return d.rates().isEmpty() ? "" : "Magic Find does nothing for this dye.";
+		double drop = dropMagicFind(d);
+		String seen = drop > 0 ? "Last one in chat: " + show(drop, false) + "." : "e.g. \"RARE DROP! ... (+246 Magic Find)\".";
+		return "Use the Magic Find from the drop message, not the one in /stats. " + seen;
+	}
+
+	/** One kill just now: counts it (in a 2x / 3x year for that row too) with the Magic Find you really have. */
+	public static void count(String dyeId, String stat, double times, boolean magicFind) {
+		Dye d = byId(dyeId);
+		if (d == null) return;
+		Saved s = saved(d);
+		double before = progress(d, s.values);
+		int rot = activeRotation(s);
+		bump(s, stat, times);
+		if (rot > 1) bump(s, stat + " (" + rot + "x)", times);
+		double plain = progress(d, s.values) - before;
+		double gain = plain;
+		if (magicFind) {
+			double typed = s.values.getOrDefault("Magic Find", 0d);
+			double real = dropMagicFind(d);
+			if (real <= 0) real = typed > 0 ? typed : player().values.getOrDefault("Magic Find", 0d);
+			gain = gain / (1 + typed / 100) * (1 + real / 100);
+		}
+		gain *= 1 + dyeBuff(d) / 100;
+		s.bonus += gain - plain;
+		s.liveAt = System.currentTimeMillis();
+		s.progress = total(d, s.values, s);
+		dirty = true;
+		DemonDyeSession session = DemonDyeSession.of(d);
+		if (session != null) session.add(gain, times);
+	}
+
+	private static void bump(Saved s, String stat, double times) {
+		s.values.merge(stat, times, Double::sum);
+		s.live.merge(stat, times, Double::sum);
+	}
+
+	/** Takes the API's numbers, but doesn't go back behind kills counted live that the API can't know yet. */
+	static void mergeApi(Saved s, Map<String, Double> loaded) {
+		boolean fresh = System.currentTimeMillis() - s.liveAt < API_LAG;
+		for (Map.Entry<String, Double> e : loaded.entrySet()) {
+			double mine = s.values.getOrDefault(e.getKey(), 0d);
+			double live = s.live.getOrDefault(e.getKey(), 0d);
+			if (fresh && live > 0 && e.getValue() < mine && e.getValue() >= mine - live - 0.5) continue;
+			s.values.put(e.getKey(), e.getValue());
+			s.live.remove(e.getKey());
+		}
+	}
+
+	/** Progress of these stats plus what live kills were worth on top. */
+	public static double total(Dye d, Map<String, Double> values, Saved s) {
+		return Math.max(0, progress(d, values) + s.bonus);
+	}
+
+	/** Writes the file if something was counted since the last time. */
+	public static void saveIfDirty() {
+		if (dirty) save();
+	}
+
 	// ---- saved data --------------------------------------------------------------------------------------
 
 	private static Map<String, Map<String, Saved>> store;
@@ -1068,6 +1163,7 @@ public final class DemonDyes {
 
 	public static void save() {
 		if (store == null) return;
+		dirty = false;
 		try {
 			Files.createDirectories(FILE.getParent());
 			Files.writeString(FILE, GSON.toJson(store));
@@ -1088,6 +1184,11 @@ public final class DemonDyes {
 	/** "63.4 %" */
 	public static String percent(double progress) {
 		return String.format(Locale.ROOT, progress >= 10 ? "%.0f %%" : "%.1f %%", progress * 100);
+	}
+
+	/** "63.412 %" - fine enough to see every kill on the HUD */
+	public static String percentFine(double progress) {
+		return String.format(Locale.ROOT, "%.3f %%", progress * 100);
 	}
 
 	/** Parses what you typed: 12, 1.5k, 2m, 1,234. */

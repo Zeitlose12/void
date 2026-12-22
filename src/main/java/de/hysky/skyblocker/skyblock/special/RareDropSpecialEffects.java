@@ -23,7 +23,7 @@ import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class RareDropSpecialEffects {
 	private static final Logger LOGGER = LoggerFactory.getLogger(RareDropSpecialEffects.class);
-	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+\\d+%? ?(?:"+SkyBlockIcons.MAGIC_FIND+" ?)?Magic Find\\))?$");
+	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+[\\d.,]+%? ?(?:"+SkyBlockIcons.MAGIC_FIND+" ?)?Magic Find\\))?$");
 	private static final Pattern BOOK_PATTERN = Pattern.compile("^Enchanted Book \\((?<name>.+?) (?<level>\\d+|[IVXivx]+)\\)$");
 	// Demon: the loot list after opening a Frozen Corpse in a Glacite Mineshaft (same lines as Skyblocker's corpse profit tracker)
 	private static final Pattern CORPSE_PATTERN = Pattern.compile(" {2}(LAPIS|UMBER|TUNGSTEN|VANGUARD) CORPSE LOOT! *");
