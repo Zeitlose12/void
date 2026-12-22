@@ -52,6 +52,13 @@ public final class DemonSacks {
 	private static final Pattern STORED = Pattern.compile("(?i)Stored:\\s*([\\d,]+)\\s*/");
 	/** "+12 Enchanted Bone (Combat Sack)" - Skyblocker may add a price behind it, so the sack is the bracket with "Sack". */
 	private static final Pattern LINE = Pattern.compile("^\\s*([+-])([\\d,]+)\\s+(.+?)\\s*\\(([^()]*Sack[^()]*)\\)");
+	/** The gemstone sack: " Rough: 78,999 (78,999)" per quality */
+	private static final Pattern GEM_AMOUNT = Pattern.compile("^\\s*(Rough|Flawed|Fine): ([\\d,]+)");
+	private static final Pattern GEM_NAME = Pattern.compile("(?:Rough |Flawed |Fine )?(\\w+) Gemstones?$");
+	/** "/gfs": the sack message for it comes later */
+	private static final Pattern MOVED = Pattern.compile("^Moved ([\\d,]+) (.+) from your Sacks to your inventory");
+	/** Hypixel collects sack changes for up to 30 s before it sends the [Sacks] message. */
+	private static final long LATE_MESSAGE = 35_000;
 	private static final ExecutorService SAVER = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "Demon Sacks");
 		t.setDaemon(true);
@@ -64,8 +71,18 @@ public final class DemonSacks {
 		long readMs;
 	}
 
+	/** A change Demon has seen already (open sack, /gfs) that Hypixel's [Sacks] message will report again. */
+	private static final class Seen {
+		long amount;
+		long at;
+	}
+
+	private static final Map<String, Seen> SEEN = new HashMap<>();
 	private static Data data;
 	private static boolean dirty;
+	private static AbstractContainerScreen<?> lastScanned;
+	private static boolean gotMessage;
+	private static boolean hinted;
 	private static int ticks;
 	/** lower-case item name -> bazaar id (from the item list) */
 	private static Map<String, String> ids = Map.of();
@@ -96,9 +113,22 @@ public final class DemonSacks {
 			LOGGER.warn("[Demon] Could not read demon_sacks.json", e);
 		}
 		if (d == null) d = new Data();
-		if (d.sacks == null) d.sacks = new HashMap<>();
+		d.sacks = tidy(d.sacks == null ? Map.of() : d.sacks);
 		data = d;
 		return d;
+	}
+
+	/** Older files: gemstones were saved with their symbol, "Gemstones" and "Gemstone" are one sack. */
+	static Map<String, Map<String, Long>> tidy(Map<String, Map<String, Long>> old) {
+		Map<String, Map<String, Long>> out = new HashMap<>();
+		old.forEach((sack, items) -> {
+			if (items == null) return;
+			Map<String, Long> into = out.computeIfAbsent(sackNames(sack).get(0), _ -> new HashMap<>());
+			items.forEach((item, n) -> {
+				if (n != null) into.merge(key(item), n, Math::max);
+			});
+		});
+		return out;
 	}
 
 	private static void saveNow() {
@@ -118,7 +148,8 @@ public final class DemonSacks {
 
 	private static String key(String name) {
 		String s = ChatFormatting.stripFormatting(name);
-		return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+		// "❤ Rough Ruby Gemstone" -> "rough ruby gemstone"
+		return s == null ? "" : s.replaceAll("^[^\\p{L}\\p{N}]+", "").trim().toLowerCase(Locale.ROOT);
 	}
 
 	/** "Large Combat Sack" -> "Combat"; "Combat Sack, Nether Sack" -> the first ("Combat"). Bait first, so bait stays bait. */
@@ -127,6 +158,7 @@ public final class DemonSacks {
 		String s = ChatFormatting.stripFormatting(raw);
 		for (String part : (s == null ? "" : s).split(",")) {
 			String n = part.trim().replaceAll("^(?i)(Small|Medium|Large)\\s+", "").replaceAll("(?i)\\s*sack$", "").trim();
+			if (n.equals("Gemstones") || n.equals("Runes")) n = n.substring(0, n.length() - 1);
 			if (!n.isEmpty() && !out.contains(n)) out.add(n);
 		}
 		if (out.isEmpty()) out.add("Sack");
@@ -164,7 +196,9 @@ public final class DemonSacks {
 	private static void scan(AbstractContainerScreen<?> container) {
 		String title = ChatFormatting.stripFormatting(container.getTitle().getString());
 		if (title == null || !title.contains("Sack") || title.contains("Sacks")) return;
-		Map<String, Long> into = null;
+		boolean opened = lastScanned != container;
+		boolean changed = false;
+		Map<String, Long> into = data().sacks.computeIfAbsent(sackNames(title).get(0), _ -> new HashMap<>());
 		int found = 0;
 		for (Slot slot : container.getMenu().slots) {
 			if (slot.container instanceof Inventory) continue;
@@ -172,30 +206,107 @@ public final class DemonSacks {
 			if (stack == null || stack.isEmpty()) continue;
 			ItemLore lore = stack.get(DataComponents.LORE);
 			if (lore == null) continue;
+			String name = ChatFormatting.stripFormatting(stack.getHoverName().getString());
+			Matcher gem = GEM_NAME.matcher(name == null ? "" : name.trim());
+			String gemstone = gem.find() ? gem.group(1) : null;
 			for (Component line : lore.lines()) {
 				String plain = ChatFormatting.stripFormatting(line.getString());
-				Matcher m = STORED.matcher(plain == null ? "" : plain);
-				if (!m.find()) continue;
-				try {
-					long n = Long.parseLong(m.group(1).replace(",", ""));
-					if (into == null) into = data().sacks.computeIfAbsent(sackNames(title).get(0), _ -> new HashMap<>());
-					Long old = into.put(key(stack.getHoverName().getString()), n);
-					if (old == null || old != n) dirty = true;
+				if (plain == null) continue;
+				Matcher m = STORED.matcher(plain);
+				Matcher q = GEM_AMOUNT.matcher(plain);
+				if (m.find()) {
+					changed |= stored(into, key(name), number(m.group(1)));
 					++found;
-				} catch (NumberFormatException _) {
-					// not a number: skip the item
+					break;
+				} else if (gemstone != null && q.find()) {
+					changed |= stored(into, key(q.group(1) + " " + gemstone + " Gemstone"), number(q.group(2)));
+					++found;
 				}
-				break;
 			}
 		}
-		if (found > 0) data().readMs = System.currentTimeMillis();
+		if (found == 0) {
+			data().sacks.values().remove(Map.of()); // not a sack after all
+			return;
+		}
+		lastScanned = container;
+		data().readMs = System.currentTimeMillis();
+		if (changed && opened) hintIfSilent();
+	}
+
+	/** An amount read in an open sack; true when it was another one before. */
+	private static boolean stored(Map<String, Long> into, String item, long n) {
+		Long old = into.put(item, n);
+		if (old != null && old == n) return false;
+		dirty = true;
+		cachedAt = 0;
+		if (old == null) return false;
+		seen(item, n - old);
+		return true;
+	}
+
+	private static long number(String s) {
+		return Long.parseLong(s.replace(",", ""));
+	}
+
+	private static void seen(String item, long change) {
+		Seen s = SEEN.computeIfAbsent(item, _ -> new Seen());
+		long now = System.currentTimeMillis();
+		s.amount = now - s.at < LATE_MESSAGE ? s.amount + change : change;
+		s.at = now;
+	}
+
+	/** What is left of a reported change after taking off what Demon has seen itself already. */
+	static long unseen(String item, long change) {
+		Seen s = SEEN.get(item);
+		if (s == null || s.amount == 0 || Long.signum(s.amount) != Long.signum(change) || System.currentTimeMillis() - s.at > LATE_MESSAGE) return change;
+		long known = Long.signum(change) * Math.min(Math.abs(change), Math.abs(s.amount));
+		s.amount -= known;
+		return change - known;
+	}
+
+	/** Sacks changed, but Hypixel never told us: its sack messages are probably off. Said once. */
+	private static void hintIfSilent() {
+		Minecraft mc = Minecraft.getInstance();
+		if (gotMessage || hinted || mc.player == null || ticks < 20 * 180) return;
+		hinted = true;
+		mc.player.sendSystemMessage(de.hysky.skyblocker.utils.Constants.PREFIX.get().append(Component.literal(
+				"Your sacks changed, but Hypixel sent no [Sacks] message. Turn on the sack notifications in your SkyBlock settings, so the Sack Value updates by itself.")
+				.withStyle(ChatFormatting.YELLOW)));
+	}
+
+	private static void change(String sacks, String item, long change) {
+		long rest = unseen(item, change);
+		if (rest == 0) return;
+		sackFor(sacks, item).merge(item, rest, (x, y) -> Math.max(0L, x + y));
+		dirty = true;
+		cachedAt = 0;
+	}
+
+	/** "Moved 64 Ender Pearl from your Sacks to your inventory." */
+	private static void moved(String item, long n) {
+		for (Map<String, Long> sack : data().sacks.values()) {
+			Long have = sack.get(item);
+			if (have == null) continue;
+			sack.put(item, Math.max(0, have - n));
+			seen(item, -n);
+			dirty = true;
+			cachedAt = 0;
+			return;
+		}
 	}
 
 	/** [Sacks] chat message, straight from the packet (DemonChatPacketMixin): its hover lists "+12 Item (Sack)" and "-5 Item (Sack)". */
 	public static void onChat(Component message) {
 		if (!VoidSettings.get().sackValue || message == null) return;
 		String chat = ChatFormatting.stripFormatting(message.getString());
-		if (chat == null || !chat.trim().startsWith("[Sacks]")) return;
+		if (chat == null) return;
+		Matcher gfs = MOVED.matcher(chat.trim());
+		if (gfs.find()) {
+			moved(key(gfs.group(2)), number(gfs.group(1)));
+			return;
+		}
+		if (!chat.trim().startsWith("[Sacks]")) return;
+		gotMessage = true;
 		Set<String> tips = new LinkedHashSet<>();
 		for (Component part : message.toFlatList()) {
 			if (part.getStyle().getHoverEvent() instanceof HoverEvent.ShowText text) tips.add(text.value().getString());
@@ -206,12 +317,8 @@ public final class DemonSacks {
 				Matcher m = LINE.matcher(l);
 				if (!m.find()) continue;
 				try {
-					long n = Long.parseLong(m.group(2).replace(",", ""));
-					String item = key(m.group(3));
-					if ("+".equals(m.group(1))) sackFor(m.group(4), item).merge(item, n, Long::sum);
-					else sackFor(m.group(4), item).merge(item, -n, (x, y) -> Math.max(0L, x + y));
-					dirty = true;
-					cachedAt = 0;
+					long n = number(m.group(2));
+					change(m.group(4), key(m.group(3)), "+".equals(m.group(1)) ? n : -n);
 				} catch (NumberFormatException _) {
 					// not a number: skip the line
 				}

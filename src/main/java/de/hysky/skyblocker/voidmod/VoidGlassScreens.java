@@ -2,7 +2,10 @@ package de.hysky.skyblocker.voidmod;
 
 import java.util.List;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -37,9 +40,35 @@ public final class VoidGlassScreens {
 		}
 	}
 
+	/** The Hex: title, menu and your inventory each float on their own - only drawn behind Hypixel's slots. */
+	private static void floatingChest(GuiGraphicsExtractor g, int left, int top, int w, int h, List<Slot> slots, int menuSlots) {
+		int inventory = slots.get(menuSlots).y;
+		Glass.floating(g, left - 3, top - 11, left + w + 3, top + 11, 1f);
+		Glass.floating(g, left - 3, top + 13, left + w + 3, top + inventory - 13, 1f);
+		Glass.floating(g, left - 3, top + inventory - 11, left + w + 3, top + h + 3, 1f);
+		for (Slot slot : slots) {
+			if (!slot.isActive()) continue;
+			int x = left + slot.x;
+			int y = top + slot.y;
+			Glass.round(g, x - 1, y - 1, x + 17, y + 17, Glass.argb(0.30f, 0x000000));
+		}
+	}
+
+	/** Title and "Inventory" in readable colours (Hypixel's dark grey can't be read on glass). */
+	public static void labels(GuiGraphicsExtractor g, Font font, Component title, Component inventory, List<Slot> slots, int menuSlots) {
+		boolean floating = title.getString().contains("The Hex") && Glass.floatingShops();
+		int inv = menuSlots < slots.size() ? slots.get(menuSlots).y : 0;
+		g.text(font, Component.literal(title.getString()).withStyle(ChatFormatting.BOLD), 8, floating ? -4 : 6, Glass.TEXT, true);
+		if (inv > 0) g.text(font, inventory, 8, floating ? inv - 9 : inv - 11, Glass.TEXT_DIM, true);
+	}
+
 	/** A chest menu (Bazaar, Auction House): dim the world, then the glass window. */
-	public static void chest(GuiGraphicsExtractor g, int screenW, int screenH, int left, int top, int w, int h, List<Slot> slots, int menuSlots) {
+	public static void chest(GuiGraphicsExtractor g, String title, int screenW, int screenH, int left, int top, int w, int h, List<Slot> slots, int menuSlots) {
 		g.fill(0, 0, screenW, screenH, 0x88000000);
+		if (title.contains("The Hex") && Glass.floatingShops() && menuSlots < slots.size()) {
+			floatingChest(g, left, top, w, h, slots, menuSlots);
+			return;
+		}
 		window(g, left, top, w, h, slots);
 		// thin line above your own inventory
 		if (menuSlots > 0 && menuSlots < slots.size()) {

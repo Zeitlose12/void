@@ -31,6 +31,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -65,6 +66,7 @@ import de.hysky.skyblocker.utils.container.ContainerSolver;
 import de.hysky.skyblocker.utils.container.ContainerSolverManager;
 import de.hysky.skyblocker.utils.container.StackDisplayModifier;
 import de.hysky.skyblocker.utils.render.GuiHelper;
+import de.hysky.skyblocker.voidmod.VoidGlassScreens;
 
 @Mixin(AbstractContainerScreen.class)
 public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> extends Screen {
@@ -108,6 +110,10 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
 	@Shadow
 	@Final
 	protected T menu;
+
+	@Shadow
+	@Final
+	protected Component playerInventoryTitle;
 
 	@Shadow
 	protected abstract List<Component> getTooltipFromContainerItem(ItemStack stack);
@@ -363,6 +369,15 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
 	private void skyblocker$drawSlotText(CallbackInfo ci, @Local(name = "graphics") GuiGraphicsExtractor graphics, @Local(name = "slot") Slot slot) {
 		if (Utils.isOnSkyblock()) {
 			SlotTextManager.extractSlotText(graphics, font, slot);
+		}
+	}
+
+	// Demon: readable title and "Inventory" on the glass background
+	@Inject(method = "extractLabels", at = @At("HEAD"), cancellable = true)
+	private void demon$glassLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+		if ((Object) this instanceof ContainerScreen screen && VoidGlassScreens.wants(this.getTitle().getString())) {
+			VoidGlassScreens.labels(graphics, this.font, this.getTitle(), this.playerInventoryTitle, screen.getMenu().slots, screen.getMenu().getRowCount() * 9);
+			ci.cancel();
 		}
 	}
 

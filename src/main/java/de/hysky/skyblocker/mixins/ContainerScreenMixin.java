@@ -59,7 +59,7 @@ public abstract class ContainerScreenMixin extends AbstractContainerScreen<Chest
 	@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
 	private void skyblocker$voidGlass(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
 		if (VoidGlassScreens.wants(this.getTitle().getString())) {
-			VoidGlassScreens.chest(graphics, this.width, this.height, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, this.menu.slots, this.containerRows * 9);
+			VoidGlassScreens.chest(graphics, this.getTitle().getString(), this.width, this.height, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, this.menu.slots, this.containerRows * 9);
 			ci.cancel();
 		}
 	}

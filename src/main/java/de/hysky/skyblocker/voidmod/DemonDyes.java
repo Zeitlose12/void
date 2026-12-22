@@ -1082,8 +1082,8 @@ public final class DemonDyes {
 		if (d.fields().stream().anyMatch(f -> f.key().equals("Overbloom"))) return "Overbloom counts here, not Magic Find.";
 		if (!usesMagicFind(d)) return d.rates().isEmpty() ? "" : "Magic Find does nothing for this dye.";
 		double drop = dropMagicFind(d);
-		String seen = drop > 0 ? "Last one in chat: " + show(drop, false) + "." : "e.g. \"RARE DROP! ... (+246 Magic Find)\".";
-		return "Use the Magic Find from the drop message, not the one in /stats. " + seen;
+		return drop > 0 ? "Magic Find: use the number from your drop message (last: +" + show(drop, false) + "), not /stats"
+				: "Magic Find: use the number from a drop message in chat, not /stats";
 	}
 
 	/** One kill just now: counts it (in a 2x / 3x year for that row too) with the Magic Find you really have. */

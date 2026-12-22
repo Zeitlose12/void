@@ -92,6 +92,7 @@ public final class DemonDyeLive {
 			ScreenEvents.afterTick(screen).register(_ -> {
 				if (ticks[0]++ > 40) return;
 				if (ticks[0] % 5 == 0) readMenu(container, guide);
+				if (!guide && ticks[0] == 20) rotationMessage();
 			});
 		});
 	}
@@ -267,6 +268,23 @@ public final class DemonDyeLive {
 	}
 
 	// ---- Vincent's menus -----------------------------------------------------------------------------------
+
+	/** "Vincent's rotation loaded: Cyclamen 2x, Midnight 2x, Celadon 3x" - after his Dyes menu was read. */
+	private static void rotationMessage() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		net.minecraft.network.chat.MutableComponent text = de.hysky.skyblocker.utils.Constants.PREFIX.get()
+				.append(Component.literal("Vincent's rotation loaded: ").withStyle(ChatFormatting.GRAY));
+		boolean any = false;
+		for (DemonDyes.Dye d : DemonDyes.all()) {
+			int rot = DemonDyes.activeRotation(DemonDyes.saved(d));
+			if (rot < 2) continue;
+			if (any) text.append(Component.literal(", ").withStyle(ChatFormatting.GRAY));
+			text.append(Component.literal(d.name()).withColor(d.color())).append(Component.literal(" " + rot + "x").withStyle(ChatFormatting.GOLD));
+			any = true;
+		}
+		if (any) mc.player.sendSystemMessage(text);
+	}
 
 	private static void readMenu(AbstractContainerScreen<?> screen, boolean guide) {
 		boolean any = false;
