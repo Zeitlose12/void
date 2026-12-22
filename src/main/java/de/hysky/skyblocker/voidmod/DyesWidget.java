@@ -38,20 +38,6 @@ public class DyesWidget extends ElementBasedWidget {
 		return tick++ % 10 == 0;
 	}
 
-	/** "  +0.300%/h · 1 dye ~14 days" */
-	private static String rate(double perHour) {
-		if (perHour <= 0) return "";
-		return "  +" + DemonDyes.percentFine(perHour).replace(" ", "") + "/h · 1 dye " + roughly(1 / perHour);
-	}
-
-	/** Only a rough idea of the time: "~40 min", "~9 h", "~14 days", "~2.5 years". */
-	static String roughly(double hours) {
-		if (hours < 1) return "~" + Math.max(1, Math.round(hours * 60)) + " min";
-		if (hours < 48) return "~" + Math.round(hours) + " h";
-		double days = hours / 24;
-		return days < 700 ? "~" + Math.round(days) + " days" : String.format(java.util.Locale.ROOT, "~%.1f years", days / 365);
-	}
-
 	@Override
 	public void updateContent() {
 		boolean any = false;
@@ -64,7 +50,7 @@ public class DyesWidget extends ElementBasedWidget {
 			if (rot > 1) name.append(Component.literal(" " + rot + "x").withStyle(ChatFormatting.GOLD));
 			DemonDyeSession session = DemonDyeSession.of(d);
 			if (session != null && session.kills() > 0) {
-				name.append(Component.literal(rate(session.progressPerHour())).withStyle(session.farming() ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY));
+				name.append(Component.literal("  +" + DemonDyes.percentFine(session.progressPerHour()).replace(" ", "") + "/h").withStyle(session.farming() ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY));
 			}
 			float percent = (float) Math.min(100, s.progress * 100);
 			addElement(Elements.progressComponent(DemonDyes.icon(d), name, Component.literal(DemonDyes.percentFine(s.progress)), percent, 0xFF000000 | d.color()));
