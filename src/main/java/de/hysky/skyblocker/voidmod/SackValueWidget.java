@@ -11,8 +11,8 @@ import de.hysky.skyblocker.skyblock.tabhud.widget.HudWidget;
 import de.hysky.skyblocker.utils.Utils;
 
 /**
- * Sack value, style B: one small floating line "◆ Sacks 1,04B". When it goes up, "+14,2M" slides in from below,
- * stays a moment and fades away - then the total counts up to the new value.
+ * Sack value, style B: one small floating line "◆ Sacks 1,04B". When it goes up, the total counts up right away
+ * while "+14,2M" slides in from below, stays a moment and fades away.
  */
 @RegisterWidget
 public class SackValueWidget extends HudWidget {
@@ -51,12 +51,12 @@ public class SackValueWidget extends HudWidget {
 				from = now;
 			} else if (Math.abs(now - target) >= 1) {
 				if (now > target) {
-					// a gain: "+..." first, the total counts up once it has faded
+					// a gain: "+..." slides in while the total already counts up
 					plus = (ms - plusAt < SLIDE + HOLD + FADE ? plus : 0) + (now - target);
 					plusAt = ms;
 					from = shown;
 					target = now;
-					countStart = ms + SLIDE + HOLD;
+					countStart = ms;
 				} else {
 					// less (sold or used something): straight to the new value
 					target = now;

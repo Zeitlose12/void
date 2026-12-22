@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.gui.components.PlayerTabOverlay;
@@ -24,5 +25,11 @@ public class PlayerTabOverlayMixin {
 	@ModifyReturnValue(method = "getNameForDisplay", at = @At("RETURN"))
 	private Component demon$customName(Component original, PlayerInfo info) {
 		return de.hysky.skyblocker.voidmod.DemonNames.tab(info, original);
+	}
+
+	/** Demon custom names once more right when the name is drawn, after other mods (some build their own tab line). */
+	@ModifyArg(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"), index = 1, require = 0)
+	private Component demon$customNameDraw(Component name) {
+		return de.hysky.skyblocker.voidmod.DemonNames.tabDraw(name);
 	}
 }

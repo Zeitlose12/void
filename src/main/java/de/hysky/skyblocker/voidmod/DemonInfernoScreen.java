@@ -148,6 +148,8 @@ public class DemonInfernoScreen extends Screen {
 		y = cycleRow(g, mx, my, y, fr, "Flycatchers", d.infernoFlycatchers + " × +20%", dir -> d.infernoFlycatchers = wrap(d.infernoFlycatchers + dir, 0, 2));
 		y = cycleRow(g, mx, my, y, fr, "Beacon", d.infernoBeacon == 0 ? "None" : DemonInferno.romanOf(d.infernoBeacon) + " · +" + 2 * d.infernoBeacon + "%",
 				dir -> d.infernoBeacon = wrap(d.infernoBeacon + dir, 0, 5));
+		y = cycleRow(g, mx, my, y, fr, "Minion Expanders", d.infernoExpanders + " × +5%", dir -> d.infernoExpanders = wrap(d.infernoExpanders + dir, 0, 2));
+		y = boostRow(g, mx, my, y, fr, d);
 		y = numberRow(g, mx, my, y, fr, "Other speed %", "speed", DemonInferno.trim(d.infernoExtraSpeed));
 		y = choiceRow(g, mx, my, y, fr, "Prices", "Sell Offer", "Insta-Sell", d.infernoOffer, v -> d.infernoOffer = v);
 		if (d.infernoFuel == 3) y = toggleRow(g, mx, my, y, fr, "Capsaicin Eyedrops (+30%)", d.infernoEyedrops, () -> d.infernoEyedrops = !d.infernoEyedrops);
@@ -349,6 +351,29 @@ public class DemonInfernoScreen extends Screen {
 			flip.run();
 			VoidSettings.save();
 		});
+		return y + ROW;
+	}
+
+	/** Small on/off chips for the island-wide speed boosts: Postcard +5 %, Scorched Power Crystal +1 %, Mithril Infusion +10 %. */
+	private int boostRow(GuiGraphicsExtractor g, int mx, int my, int y, int r, VoidSettings.Data d) {
+		String[] labels = {"Postcard +5%", "Scorched +1%", "Infusion +10%"};
+		boolean[] on = {d.infernoPostcard, d.infernoScorched, d.infernoInfusion};
+		int x = 20;
+		int gap = 4;
+		int w = (r - x - 2 * gap) / 3;
+		for (int i = 0; i < 3; i++) {
+			int x0 = x + i * (w + gap);
+			boolean hover = DemonCanvas.over(mx, my, x0, y + 1, x0 + w, y + ROW - 3);
+			Glass.round(g, x0, y + 1, x0 + w, y + ROW - 3, on[i] ? Glass.argb(0.30f, Glass.accentRgb()) : Glass.argb(hover ? 0.12f : 0.05f, 0xFFFFFF));
+			g.centeredText(this.ui, Component.literal(DemonCanvas.fit(this.ui, labels[i], w - 4)), x0 + w / 2, y + 4, on[i] ? Glass.TEXT : Glass.TEXT_DIM);
+			final int index = i;
+			canvas.hit(x0, y + 1, x0 + w, y + ROW - 3, () -> {
+				if (index == 0) d.infernoPostcard = !d.infernoPostcard;
+				else if (index == 1) d.infernoScorched = !d.infernoScorched;
+				else d.infernoInfusion = !d.infernoInfusion;
+				VoidSettings.save();
+			});
+		}
 		return y + ROW;
 	}
 

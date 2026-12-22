@@ -18,12 +18,26 @@ import de.hysky.skyblocker.utils.FlexibleItemStack;
 import de.hysky.skyblocker.utils.SkyBlockIcons;
 import de.hysky.skyblocker.utils.Utils;
 import de.hysky.skyblocker.voidmod.DropCard;
+import de.hysky.skyblocker.voidmod.DropDesign;
 import de.hysky.skyblocker.voidmod.VoidDrops;
 
 public class RareDropSpecialEffects {
 	private static final Logger LOGGER = LoggerFactory.getLogger(RareDropSpecialEffects.class);
 	private static final Pattern MAGIC_FIND_PATTERN = Pattern.compile("^(?!.*:)(?:RARE|VERY RARE|CRAZY RARE|INSANE) DROP!\\s+\\(?(?<item>.+?)\\)?(?:\\s+\\(\\+\\d+%? ?(?:"+SkyBlockIcons.MAGIC_FIND+" ?)?Magic Find\\))?$");
 	private static final Pattern BOOK_PATTERN = Pattern.compile("^Enchanted Book \\((?<name>.+?) (?<level>\\d+|[IVXivx]+)\\)$");
+	// Demon: the loot list after opening a Frozen Corpse in a Glacite Mineshaft (same lines as Skyblocker's corpse profit tracker)
+	private static final Pattern CORPSE_PATTERN = Pattern.compile(" {2}(LAPIS|UMBER|TUNGSTEN|VANGUARD) CORPSE LOOT! *");
+	private static final Pattern CORPSE_REWARD_PATTERN = Pattern.compile(" {4}(.*?) ?x?([\\d,]*)");
+	private static final Pattern CORPSE_SKIP_PATTERN = Pattern.compile(" {4}\\+[\\d,]+ .*");
+	private static final long CORPSE_LIST_MS = 3000;
+	private static long corpseListAt;
+	private static String corpseType = "VANGUARD";
+	/** Drops of this corpse with the Corpse look: they come together in one animation at the end of the list. */
+	private static final java.util.List<net.minecraft.world.item.ItemStack> CORPSE_GROUP = new java.util.ArrayList<>();
+	// Demon: the Crystal Nucleus loot bundle in the Crystal Hollows (same lines as SkyHanni's nucleus tracker)
+	private static final Pattern NUCLEUS_PATTERN = Pattern.compile(" {2}CRYSTAL NUCLEUS LOOT BUNDLE.*");
+	private static long nucleusListAt;
+	private static final java.util.List<net.minecraft.world.item.ItemStack> NUCLEUS_GROUP = new java.util.ArrayList<>();
 	private static final Pattern OVERBLOOM_PATTERN = Pattern.compile("^RARE CROP!\\s+(?<crop>[\\w\\s]+)\\s+\\(\\+\\d+(?:\\.\\d+)?" + SkyBlockIcons.OVERBLOOM + "\\).*");
 
 	@Init
@@ -36,6 +50,8 @@ public class RareDropSpecialEffects {
 
 			try {
 				String stringForm = message.getString();
+				if (corpseLoot(stringForm)) return true;
+				if (nucleusLoot(stringForm)) return true;
 				Matcher magicFindMatcher = MAGIC_FIND_PATTERN.matcher(stringForm);
 
 				if (magicFindMatcher.matches()) {
@@ -55,6 +71,106 @@ public class RareDropSpecialEffects {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Demon: a Frozen Corpse in a Glacite Mineshaft says no "RARE DROP!" - it lists its loot between "… CORPSE LOOT!"
+	 * and a line of ▬. Every item of that list that is on your RNG drop list gets its card. True = the line was part of
+	 * such a list (handled).
+	 */
+	private static boolean corpseLoot(String line) {
+		if (Utils.getLocation() != de.hysky.skyblocker.utils.Location.GLACITE_MINESHAFTS) {
+			corpseListAt = 0;
+			return false;
+		}
+		Matcher start = CORPSE_PATTERN.matcher(line);
+		if (start.matches()) {
+			flushCorpse();
+			corpseListAt = System.currentTimeMillis();
+			corpseType = start.group(1);
+			// the list ends with a line of ▬; if that line never comes, the drops still show
+			de.hysky.skyblocker.utils.scheduler.Scheduler.INSTANCE.schedule(RareDropSpecialEffects::flushCorpse, 30);
+			return true;
+		}
+		if (corpseListAt == 0) return false;
+		if (System.currentTimeMillis() - corpseListAt > CORPSE_LIST_MS || line.startsWith("▬")) {
+			flushCorpse();
+			return false;
+		}
+		if (CORPSE_SKIP_PATTERN.matcher(line).matches()) return true; // "+2,500 HOTM Experience" and the like
+		Matcher reward = CORPSE_REWARD_PATTERN.matcher(line);
+		if (!reward.matches()) return false;
+		// gemstones come with their symbol in front ("☠ Fine Onyx Gemstone x2", like SkyHanni's corpse tracker shows)
+		String name = reward.group(1).replaceFirst("^[^\\p{L}\\p{N}]+", "").strip();
+		if (!name.isEmpty()) {
+			FlexibleItemStack stack = resolve(name);
+			VoidDrops.Entry entry = stack == null ? null : entryFor(stack);
+			if (entry != null && entry.design() == DropDesign.CORPSE) CORPSE_GROUP.add(stack.getStackOrThrow().copy());
+			else triggerDropEffect(name);
+		}
+		return true;
+	}
+
+	/** End of a corpse's loot list: its Corpse drops come out together. */
+	private static void flushCorpse() {
+		corpseListAt = 0;
+		if (!CORPSE_GROUP.isEmpty()) DropCard.showGroup(DropDesign.CORPSE, corpseType, java.util.List.copyOf(CORPSE_GROUP));
+		CORPSE_GROUP.clear();
+	}
+
+	/**
+	 * Demon: a Crystal Nucleus run lists its loot between "CRYSTAL NUCLEUS LOOT BUNDLE" and a line of ▬ (like SkyHanni's
+	 * nucleus tracker). Every item on your RNG drop list gets its card. True = the line was part of such a list.
+	 */
+	private static boolean nucleusLoot(String line) {
+		if (Utils.getLocation() != de.hysky.skyblocker.utils.Location.CRYSTAL_HOLLOWS) {
+			nucleusListAt = 0;
+			return false;
+		}
+		if (NUCLEUS_PATTERN.matcher(line).matches()) {
+			flushNucleus();
+			nucleusListAt = System.currentTimeMillis();
+			de.hysky.skyblocker.utils.scheduler.Scheduler.INSTANCE.schedule(RareDropSpecialEffects::flushNucleus, 40);
+			return true;
+		}
+		if (nucleusListAt == 0) return false;
+		if (System.currentTimeMillis() - nucleusListAt > CORPSE_LIST_MS || line.startsWith("▬")) {
+			flushNucleus();
+			return false;
+		}
+		if (CORPSE_SKIP_PATTERN.matcher(line).matches()) return true; // "+30,000 Mithril Powder" and the like
+		Matcher reward = CORPSE_REWARD_PATTERN.matcher(line);
+		if (!reward.matches()) return false;
+		String name = reward.group(1).replaceFirst("^[^\\p{L}\\p{N}]+", "").strip();
+		if (name.isEmpty() || name.contains(" Powder")) return true; // Mithril / Gemstone Powder is no drop
+		FlexibleItemStack stack = resolve(name);
+		VoidDrops.Entry entry = stack == null ? null : entryFor(stack);
+		if (entry != null && entry.design() == DropDesign.NUCLEUS) NUCLEUS_GROUP.add(stack.getStackOrThrow().copy());
+		else triggerDropEffect(name);
+		return true;
+	}
+
+	/** End of a nucleus run's loot list: its Nucleus drops come out together. */
+	private static void flushNucleus() {
+		nucleusListAt = 0;
+		if (!NUCLEUS_GROUP.isEmpty()) DropCard.showGroup(DropDesign.NUCLEUS, null, java.util.List.copyOf(NUCLEUS_GROUP));
+		NUCLEUS_GROUP.clear();
+	}
+
+	private static @Nullable FlexibleItemStack resolve(String itemName) {
+		if (itemName.indexOf('(') >= 0 && itemName.indexOf(')') < 0) itemName = itemName + ")";
+		FlexibleItemStack stack = getStackFromName(itemName);
+		if (stack == null) stack = findBook(itemName);
+		if (stack == null) stack = findByName(itemName);
+		return stack != null && stack.getStack() != null && !stack.getStack().isEmpty() ? stack : null;
+	}
+
+	/** The drop on your list for this item (enabled), or null. */
+	private static VoidDrops.@Nullable Entry entryFor(FlexibleItemStack stack) {
+		if (!VoidDrops.get().rng) return null;
+		String repoId = ItemRepository.getRepoId(stack);
+		VoidDrops.Entry entry = repoId != null && VoidDrops.find(repoId) != null ? VoidDrops.find(repoId) : VoidDrops.find(stack.getNeuName());
+		return entry != null && entry.enabled ? entry : null;
 	}
 
 	private static void triggerDropEffect(String itemName) {

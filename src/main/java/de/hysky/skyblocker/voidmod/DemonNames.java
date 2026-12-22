@@ -355,7 +355,33 @@ public final class DemonNames {
 		}
 		if (!showOthers(id, VoidSettings.get().namesOthersTab)) return original;
 		DemonNameLook.Look look = lookFor(id);
-		return look == null ? original : restyle(original, name, look, DemonNameLook.Where.TAB, System.currentTimeMillis());
+		return look == null ? original : made(restyle(original, name, look, DemonNameLook.Where.TAB, System.currentTimeMillis()));
+	}
+
+	/** Tab lines Demon just made (by identity), so the draw step below doesn't paint them twice. */
+	private static final java.util.Set<Component> MADE = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+	private static Component made(Component line) {
+		if (MADE.size() > 512) MADE.clear();
+		MADE.add(line);
+		return line;
+	}
+
+	/**
+	 * The vanilla tab list, right when a name is drawn - after every other mod changed it. Some mods hand the tab list
+	 * their own line instead of the one Demon made; this puts the look on that line too. Render thread only.
+	 */
+	public static Component tabDraw(Component line) {
+		try {
+			if (MADE.contains(line)) return line;
+			String text = net.minecraft.ChatFormatting.stripFormatting(line.getString());
+			Map.Entry<String, UUID> who = whoIn(text);
+			if (who == null || !showOthers(who.getValue(), VoidSettings.get().namesOthersTab)) return line;
+			DemonNameLook.Look look = lookFor(who.getValue());
+			return look == null ? line : made(restyle(line, who.getKey(), look, DemonNameLook.Where.TAB, System.currentTimeMillis()));
+		} catch (RuntimeException _) {
+			return line;
+		}
 	}
 
 	/** The player whose name stands in this line as a whole word: you first, then the players of the lobby. */

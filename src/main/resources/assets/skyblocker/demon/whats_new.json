@@ -1,7 +1,7 @@
 {
- "version": "104",
+ "version": "108",
  "lines": [
-  "Custom names: your own name look in chat, Tab list and above your head - /demon -> Settings -> Custom name.",
-  "Badges, Sack value HUD, Bazaar & AH look off by default with a size setting, Supercraft amount and slayer tracker fixes."
+  "New Crystal Nucleus drop look + nucleus run detection (replaces Ore).",
+  "Looks row foldable, Auction House category stays selected, tidier tooltips."
  ]
 }

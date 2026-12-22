@@ -69,6 +69,10 @@ public final class VoidSettings {
 		public int infernoFlycatchers = 2;
 		public int infernoBeacon = 5;
 		public double infernoExtraSpeed = 0;
+		public int infernoExpanders = 0;
+		public boolean infernoPostcard = false;
+		public boolean infernoScorched = false;
+		public boolean infernoInfusion = false;
 		public boolean infernoEyedrops = false;
 		public boolean infernoDerpy = false;
 		public boolean infernoOffer = true;

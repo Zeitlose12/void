@@ -51,6 +51,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final List<ItemStack> LAST_CATS = new ArrayList<>();
 	/** The category you just clicked: lit up right away, until Hypixel's menu shows it. */
 	private static String pendingCategory = "";
+	/** The category in use now, kept lit when Hypixel marks none with a glint (the Auction House doesn't). */
+	private static String lastSelectedCat = "";
 	private static long pendingAt;
 	/** Demon's clean font, sized for this window. */
 	private Font ui = Minecraft.getInstance().font;
@@ -105,6 +107,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	/** Bazaar and Auction House menus that get Demon's layout (and any menu opened from one of them). */
 	public static boolean wants(String titleLowercase) {
 		if (!VoidGlassScreens.ENABLED || !VoidSettings.get().voidLayout) return false;
+		// The Hex places real items in slots: keep Hypixel's own menu so items can be taken back out. It still gets the Demon glass look via VoidGlassScreens.
+		if (titleLowercase.contains("the hex")) return false;
 		if (titleLowercase.contains("bazaar")) bazaarAt = System.currentTimeMillis();
 		// a Bazaar item or category page opened straight away (/bz <item>, search): "<Category> ➜ <Item>" right after the Bazaar
 		if (titleLowercase.contains("\u279c") && System.currentTimeMillis() - bazaarAt < 60_000) {
@@ -673,12 +677,22 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 		int cy = HEADER + 8 + pad();
 		int count = useLast ? LAST_CATS.size() : cats.size();
+		// does Hypixel glint the selected category (Bazaar does, the Auction House doesn't)?
+		boolean anyFoil = false;
+		for (int i = 0; i < count; i++) anyFoil |= (useLast ? LAST_CATS.get(i) : item(cats.get(i))).hasFoil();
 		for (int i = 0; i < count; i++) {
 			ItemStack st = useLast ? LAST_CATS.get(i) : item(cats.get(i));
 			int slot = useLast ? LAST_CAT_SLOTS.get(i)[0] : cats.get(i);
 			String n = st.getHoverName().getString();
-			boolean active = pendingCategory.isEmpty() ? st.hasFoil() : pendingCategory.equals(n);
-			if (!pendingCategory.isEmpty() && st.hasFoil() && pendingCategory.equals(n) && !useLast) pendingCategory = "";
+			boolean active;
+			if (!pendingCategory.isEmpty()) active = pendingCategory.equals(n);
+			else if (anyFoil) active = st.hasFoil();
+			else active = n.equals(lastSelectedCat); // no glint: keep the one you picked lit
+			// once the real menu is here, settle on this category
+			if (!pendingCategory.isEmpty() && pendingCategory.equals(n) && (st.hasFoil() || !anyFoil) && !useLast) {
+				pendingCategory = "";
+				lastSelectedCat = n;
+			}
 			cy = categoryRow(g, mx, my, slot, st, cy, active);
 		}
 
@@ -739,6 +753,7 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (h) hovered = st;
 		canvas.hit(5, y, SIDE - 5, y + rowH, () -> {
 			pendingCategory = label;
+			lastSelectedCat = label;
 			pendingAt = System.currentTimeMillis();
 			press(slot);
 		});

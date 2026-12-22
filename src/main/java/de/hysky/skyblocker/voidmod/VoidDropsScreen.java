@@ -92,6 +92,8 @@ public class VoidDropsScreen extends Screen {
 		ItemRepository.getItemsStream().forEach(f -> {
 			ItemStack s = f.getStackOrEmpty();
 			if (s.isEmpty()) return;
+			// Hypixel's corpse icons ("Tungsten Corpse") are no drops
+			if (f.getNeuName() != null && f.getNeuName().startsWith("SKYBLOCK_CORPSE_")) return;
 			// the id the item list knows it by - shards & co. compute another (shared) id from the stack
 			String repo = ItemRepository.getRepoId(f);
 			String id = repo != null ? repo : f.getNeuName();
@@ -242,13 +244,19 @@ public class VoidDropsScreen extends Screen {
 			VoidDrops.save();
 		});
 
-		// look per kind of drop: its own animation or the classic card, each with a test button (3 per row)
+		// look per kind of drop: its own animation or the classic card. The whole row folds away for more list room.
 		y = 56;
-		g.text(this.ui, Component.literal("Looks"), 12, y + 4, Glass.TEXT_DIM, true);
-		looks(g, mx, my, d, y);
+		boolean coll = d.looksCollapsed;
+		boolean lh = DemonCanvas.over(mx, my, 12, y, 12 + this.ui.width("Looks ▾") + 2, y + 12);
+		g.text(this.ui, Component.literal("Looks " + (coll ? "▸" : "▾")), 12, y + 4, lh ? Glass.TEXT : Glass.TEXT_DIM, true);
+		canvas.hit(12, y, 12 + this.ui.width("Looks ▾") + 2, y + 12, () -> {
+			d.looksCollapsed = !d.looksCollapsed;
+			VoidDrops.save();
+		});
+		int looksH = coll ? 0 : looks(g, mx, my, d, y);
 
 		// search
-		y = 116;
+		y = 56 + (coll ? 16 : looksH + 4);
 		boolean sh = DemonCanvas.over(mx, my, 12, y, cw - 12, y + 18);
 		Glass.tile(g, 12, y, cw - 12, y + 18, 1f, sh || searchFocused);
 		if (searchFocused) Glass.rim(g, 12, y, cw - 12, y + 18, 0.6f);
@@ -264,21 +272,22 @@ public class VoidDropsScreen extends Screen {
 		boolean wasTidied = tidied;
 		tidy(d);
 		if (!wasTidied && tidied && !query.isBlank()) runSearch();
-		int top = 140;
+		int top = y + 24;
 		int bottom = ch - 2;
 		if (query.trim().length() >= 2) {
 			results(g, mx, my, top, bottom);
 		} else {
-			tabs(g, mx, my, d, top);
-			list(g, mx, my, d, top + 22, bottom);
+			int tabsH = tabs(g, mx, my, d, top);
+			list(g, mx, my, d, top + tabsH, bottom);
 		}
 		// on top of everything: the category list, the tab menu and the name box
 		if (menuPick != null) categoryMenu(g, mx, my, d);
+		if (designFor != null) designMenu(g, mx, my);
 		if (tabMenu != null) tabMenu(g, mx, my, d);
 		if (nameBox) nameBox(g, mx, my, d);
 		canvas.popOffset(g, pageX, pageY);
 		canvas.end(g);
-		if (tooltip != null) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
+		if (tooltip != null && menuPick == null && designFor == null && tabMenu == null && !nameBox) g.setTooltipForNextFrame(this.minecraft.font, tooltip, mouseX, mouseY);
 		DropCard.draw(g);
 	}
 
@@ -355,8 +364,12 @@ public class VoidDropsScreen extends Screen {
 	private final List<int[]> ownTabRects = new ArrayList<>();
 	private final List<String> ownTabKeys = new ArrayList<>();
 
-	/** All · categories with drops (and all of yours) · Trophy · Dyes · +. */
-	private void tabs(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
+	/**
+	 * All · categories with drops (and all of yours) · Trophy · Dyes · +, in as many rows as they need; returns how
+	 * high they are.
+	 */
+	private int tabs(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
+		int y0 = y;
 		ownTabRects.clear();
 		ownTabKeys.clear();
 		List<String[]> tabs = new ArrayList<>();
@@ -367,30 +380,22 @@ public class VoidDropsScreen extends Screen {
 		}
 		tabs.add(new String[]{"TROPHY", "Trophy", String.valueOf(DropCategory.trophyIds().size())});
 		tabs.add(new String[]{"DYES", "Dyes", ItemRepository.filesImported() ? String.valueOf(dyes().size()) : "…"});
-		// shrink the padding (and then drop the numbers) if they don't fit in one row (room for the + too)
-		int pad = 14;
-		boolean numbers = true;
-		while (true) {
-			int w = 20;
-			for (String[] t : tabs) w += this.ui.width(numbers ? t[1] + " " + t[2] : t[1]) + pad + 4;
-			if (w <= cw - 20 || (!numbers && pad <= 6)) break;
-			if (pad > 8) pad -= 2;
-			else if (numbers) {
-				numbers = false;
-				pad = 14;
-			} else pad -= 2;
-		}
+		// names and numbers always stay: what doesn't fit in a row goes to the next one
+		int pad = 12;
 		int x = 12;
 		for (String[] t : tabs) {
 			boolean on = t[0].equals(tab);
-			String label = numbers ? t[1] + " " + t[2] : t[1];
+			String label = t[1] + " " + t[2];
 			int w = this.ui.width(label) + pad;
-			if (x + w > cw - 32) break;
+			if (x > 12 && x + w > cw - 32) {
+				x = 12;
+				y += 20;
+			}
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + w, y + 16);
 			g.fill(x, y, x + w, y + 16, Glass.argb(on ? 0.30f : hover ? 0.14f : 0.07f, on ? Glass.accentRgb() : 0xFFFFFF));
 			if (on) Glass.rim(g, x, y, x + w, y + 16, 0.6f);
 			g.text(this.ui, Component.literal(t[1]), x + pad / 2, y + 4, on ? Glass.TEXT : Glass.TEXT_DIM, true);
-			if (numbers) g.text(this.ui, Component.literal(t[2]), x + pad / 2 + this.ui.width(t[1] + " "), y + 4, 0xFF8A8F9C, true);
+			g.text(this.ui, Component.literal(t[2]), x + pad / 2 + this.ui.width(t[1] + " "), y + 4, 0xFF8A8F9C, true);
 			String key = t[0];
 			canvas.hit(x, y, x + w, y + 16, () -> {
 				tab = key;
@@ -408,6 +413,7 @@ public class VoidDropsScreen extends Screen {
 		Glass.rim(g, x, y, x + 16, y + 16, 0.5f);
 		g.centeredText(this.ui, Component.literal("+"), x + 8, y + 4, Glass.TEXT);
 		canvas.hit(x, y, x + 16, y + 16, () -> openNameBox(null, null));
+		return y - y0 + 22;
 	}
 
 	private void list(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int top, int bottom) {
@@ -469,7 +475,7 @@ public class VoidDropsScreen extends Screen {
 		g.item(s, 42, ry + 2);
 		String enchant = DropCard.enchantName(e.id, s);
 		String name = enchant != null ? enchant : s.isEmpty() ? DropCard.prettyId(e.id) : DropCard.displayName(s);
-		if (hover && !s.isEmpty() && mx > 40) tooltip = s;
+		if (hover && !s.isEmpty() && mx > 40 && mx < cw - 230) tooltip = s;
 		String shownName = DemonCanvas.fit(this.ui, name, cw - 320);
 		g.text(this.ui, Component.literal(shownName), 64, ry + 7, on ? Glass.TEXT : 0xFF7D818B, true);
 		if (!on) g.text(this.ui, Component.literal("· off"), 68 + this.ui.width(shownName), ry + 7, 0xFF5A5E68, true);
@@ -502,9 +508,14 @@ public class VoidDropsScreen extends Screen {
 		boolean ch = DemonCanvas.over(mx, my, chipX, ry + 3, chipX + 80, ry + 18);
 		g.fill(chipX, ry + 3, chipX + 80, ry + 18, Glass.argb(ch ? 0.5f : 0.32f, design.color(now, 0)));
 		g.centeredText(this.ui, Component.literal(design.label + " ›"), chipX + 40, ry + 7, Glass.TEXT);
+		// a list of all looks to pick from, like the category list
 		canvas.hit(chipX, ry + 3, chipX + 80, ry + 18, () -> {
-			e.design = e.design().nextForDrop().name();
-			VoidDrops.save();
+			boolean wasOpen = designFor == e;
+			closeMenu();
+			if (wasOpen) return;
+			designFor = e;
+			designX = chipX;
+			designY = ry + 19;
 		});
 		canvas.button(g, this.ui, mx, my, cw - 64, ry + 3, 22, 15, "▶", false, () -> DropCard.show(s, e.design(), null));
 		canvas.button(g, this.ui, mx, my, cw - 38, ry + 3, 22, 15, "✕", false, () -> VoidDrops.remove(e));
@@ -547,6 +558,10 @@ public class VoidDropsScreen extends Screen {
 
 	// ---- category list, tab menu and name box ----
 
+	/** The drop whose look list is open, and where. */
+	private VoidDrops.@Nullable Entry designFor;
+	private int designX;
+	private int designY;
 	private VoidDrops.@Nullable Entry menuFor;
 	/** What the open category list sets, and which category is ticked in it. */
 	private java.util.function.@Nullable Consumer<String> menuPick;
@@ -566,6 +581,7 @@ public class VoidDropsScreen extends Screen {
 	private java.util.function.@Nullable Consumer<String> namePick;
 
 	private void closeMenu() {
+		designFor = null;
 		menuFor = null;
 		menuCurrentResult = null;
 		menuPick = null;
@@ -588,6 +604,7 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	private void categoryMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
+		g.nextStratum();
 		java.util.function.Consumer<String> pick = menuPick;
 		if (pick == null) return;
 		String current = menuCurrent;
@@ -623,7 +640,43 @@ public class VoidDropsScreen extends Screen {
 		canvas.hit(x + 2, ny + 1, x + w - 2, ny + 14, () -> openNameBox(null, pick));
 	}
 
+	/** The looks a drop can have, to pick one (dye and trophy looks are only for dyes and trophy fish / frogs). */
+	private void designMenu(GuiGraphicsExtractor g, int mx, int my) {
+		g.nextStratum();
+		VoidDrops.Entry e = designFor;
+		if (e == null) return;
+		List<DropDesign> looks = new ArrayList<>();
+		for (DropDesign dd : DropDesign.values()) if (dd != DropDesign.DYE && dd != DropDesign.TROPHY) looks.add(dd);
+		DropDesign current = e.design();
+		int w = 112;
+		int h = 6 + looks.size() * 13;
+		int x = Math.min(designX, cw - w - 6);
+		int y = designY + h > ch - 4 ? Math.max(4, designY - 22 - h) : designY;
+		long now = System.currentTimeMillis();
+		closer(this::closeMenu);
+		Glass.round(g, x + 2, y + 2, x + w + 2, y + h + 2, Glass.argb(0.35f, 0x000000));
+		Glass.round(g, x, y, x + w, y + h, Glass.argb(0.97f, 0x232836));
+		Glass.rim(g, x, y, x + w, y + h, 0.25f);
+		canvas.hit(x, y, x + w, y + h, () -> { });
+		for (int i = 0; i < looks.size(); i++) {
+			DropDesign dd = looks.get(i);
+			int oy = y + 3 + i * 13;
+			boolean sel = dd == current;
+			boolean hov = DemonCanvas.over(mx, my, x + 2, oy, x + w - 2, oy + 12);
+			if (sel || hov) g.fill(x + 2, oy, x + w - 2, oy + 12, Glass.argb(sel ? 0.25f : 0.10f, sel ? Glass.accentRgb() : 0xFFFFFF));
+			g.fill(x + 6, oy + 3, x + 12, oy + 9, Glass.argb(1f, dd.color(now, 0)));
+			g.text(this.ui, Component.literal(dd.label), x + 16, oy + 2, Glass.TEXT, true);
+			if (sel) g.text(this.ui, Component.literal("✔"), x + w - 12, oy + 2, Glass.accent(), true);
+			canvas.hit(x + 2, oy, x + w - 2, oy + 12, () -> {
+				e.design = dd.name();
+				VoidDrops.save();
+				closeMenu();
+			});
+		}
+	}
+
 	private void tabMenu(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
+		g.nextStratum();
 		String key = tabMenu;
 		if (key == null || !key.startsWith("C:")) {
 			tabMenu = null;
@@ -654,20 +707,21 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	private void nameBox(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d) {
-		int w = 200;
-		int h = 64;
+		int w = 220;
+		int h = 72;
 		int x = (cw - w) / 2;
 		int y = 170;
+		// a layer of its own, so nothing of the list shows (or takes clicks) through it
+		g.nextStratum();
 		closer(() -> { });
-		g.fill(0, 0, cw, ch, Glass.argb(0.35f, 0x000000));
 		Glass.panel(g, x, y, x + w, y + h, 1f);
 		g.text(this.ui, Component.literal(nameRename == null ? "New category" : "Rename category").withStyle(ChatFormatting.BOLD), x + 8, y + 7, Glass.TEXT, true);
 		Glass.tile(g, x + 8, y + 21, x + w - 8, y + 37, 1f, true);
 		Glass.rim(g, x + 8, y + 21, x + w - 8, y + 37, 0.5f);
 		String shown = nameText + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
 		g.text(this.ui, Component.literal(shown.isEmpty() ? "_" : shown), x + 13, y + 25, nameText.isEmpty() ? Glass.TEXT_DIM : Glass.TEXT, true);
-		canvas.button(g, this.ui, mx, my, x + 8, y + 43, 88, 15, "Cancel", false, () -> nameBox = false);
-		canvas.button(g, this.ui, mx, my, x + w - 96, y + 43, 88, 15, nameRename == null ? "Create" : "Save", true, () -> confirmName(d));
+		canvas.button(g, this.ui, mx, my, x + 8, y + 45, 98, 20, "Cancel", false, () -> nameBox = false);
+		canvas.button(g, this.ui, mx, my, x + w - 106, y + 45, 98, 20, nameRename == null ? "Create" : "Save", true, () -> confirmName(d));
 	}
 
 	private void confirmName(VoidDrops.Data d) {
@@ -800,7 +854,7 @@ public class VoidDropsScreen extends Screen {
 	}
 
 	/** Click a look to switch between its animation and the classic card, ▶ to try it. */
-	private void looks(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
+	private int looks(GuiGraphicsExtractor g, int mx, int my, VoidDrops.Data d, int y) {
 		Object[][] looks = {
 				{"Slayer", "Slash", d.slayerStyle, (Runnable) () -> d.slayerStyle = flip(d.slayerStyle),
 						(Runnable) () -> DropCard.show(sample("JUDGEMENT_CORE"), DropDesign.SLAYER, null)},
@@ -812,10 +866,15 @@ public class VoidDropsScreen extends Screen {
 						(Runnable) () -> DropCard.show(sample("MINOS_RELIC"), DropDesign.RAINBOW, null)},
 				{"Crimson", "Blood Moon", d.crimsonStyle, (Runnable) () -> d.crimsonStyle = flip(d.crimsonStyle),
 						(Runnable) () -> DropCard.show(sample("DARK_CLAYMORE"), DropDesign.CRIMSON, null)},
-				{"Dye", "INK".equals(d.dyeStyle) ? "Ink Bloom" : "Splash", d.dyeStyle, (Runnable) () -> d.dyeStyle = nextDye(d.dyeStyle),
+				{"Dye", "INK".equals(d.dyeStyle) ? "Ink Bloom" : "FLY".equals(d.dyeStyle) ? "Fly-in" : "Splash", d.dyeStyle, (Runnable) () -> d.dyeStyle = nextDye(d.dyeStyle),
 						(Runnable) () -> DropCard.show(sampleDye(), DropDesign.DYE, null)},
 				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
-						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")}};
+						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")},
+				// Mining looks (only for drops in the Mining category): Nucleus, Prism and the matching Corpse
+				{"Nucleus", "Merge", "ANIMATION", (Runnable) () -> { },
+						(Runnable) () -> DropCard.showGroup(DropDesign.NUCLEUS, null, List.of(sample("DIVAN_ALLOY"), sample("JADERALD"), sample("PERFECT_RUBY_GEM")))},
+				{"Corpse", "Matching", "ANIMATION", (Runnable) () -> { },
+						(Runnable) () -> DropCard.showGroup(DropDesign.CORPSE, "VANGUARD", List.of(sample("SHATTERED_PENDANT"), sample("SKELETON_KEY")))}};
 		int x0 = 18 + this.ui.width("Looks") + 6;
 		int cell = (cw - 12 - x0) / 3;
 		for (int i = 0; i < looks.length; i++) {
@@ -831,11 +890,17 @@ public class VoidDropsScreen extends Screen {
 			});
 			canvas.button(g, this.ui, mx, my, bx + cell - 20, by, 16, 16, "▶", false, (Runnable) l[4]);
 		}
+		return (looks.length + 2) / 3 * 19;
 	}
 
-	/** Dye: Splash → Ink Bloom → Card → Splash. */
+	/** Dye: Splash → Ink Bloom → Fly-in → Card → Splash. */
 	private static String nextDye(String style) {
-		return "CARD".equals(style) ? "ANIMATION" : "INK".equals(style) ? "CARD" : "INK";
+		return switch (style == null ? "" : style) {
+			case "CARD" -> "ANIMATION";
+			case "INK" -> "FLY";
+			case "FLY" -> "CARD";
+			default -> "INK";
+		};
 	}
 
 	/** A dye for the test button (Celeste if the item list has it). */
@@ -924,7 +989,7 @@ public class VoidDropsScreen extends Screen {
 			else if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) confirmName(VoidDrops.get());
 			return true;
 		}
-		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null)) {
+		if (event.key() == GLFW_ESCAPE && (menuPick != null || tabMenu != null || designFor != null)) {
 			closeMenu();
 			tabMenu = null;
 			return true;

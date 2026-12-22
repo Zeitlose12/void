@@ -82,5 +82,24 @@
   - **Quick Navigation**: the command of each button can be typed straight into the `/demon` menu.
   - **Supercraft**: "Amount…" asks for the amount with Hypixel's own sign (one click = one click), `/recipe <item>` opens the Demon look, and the menu stays in the Demon look after crafting.
   - **Slayer profit**: supercrafted items (e.g. Golden Tooth) are no longer counted as drops, exactly like SkyHanni; mob kill coins always stay in the last row, also while scrolling.
+- **Demon 105:** **Inferno minion calculator** – `/demon` → Helpers → "Open ›": profit per day, fuel costs (cheaper of buying and crafting), drops per day (safe / luck) and your Chili Pepper goal (10 to 10,000). Speed with Flycatchers, Beacon, Minion Expanders, Postcard, Scorched Power Crystal, Mithril Infusion; tier, fuel and Flycatchers are read when you open an Inferno minion.
+  - **RNG drop cards for Frozen Corpses**: items from a corpse's loot list in the Glacite Mineshafts get their card when they are on your RNG drop list.
+  - **Iconographic**: its item tooltips now also work in the Demon look of the Bazaar and AH.
+  - **Custom names** in Minecraft's normal tab list also when another mod changes the line. Note: SkyblockAddons' Compact Tab List can't show custom colours (the name turns white) - switch it off or use another tab list.
+  - Newest fixes from Skyblocker.
+- **Demon 106:** **Drop cards one after the other** – when several drops on your list come at once (e.g. Shattered Locket and Skeleton Key out of one corpse), each card plays to the end and the next one follows (up to 5 waiting), instead of the last one replacing the others.
+- **Demon 107:** **New drop looks**: **Ore** (an ore glows, shakes, cracks and bursts - your drops pop out) and **Corpse** (the Frozen Corpse you opened - Lapis, Umber, Tungsten or Vanguard - and its loot pops out). All drops from one corpse come out together in one animation.
+  - **Dye: Fly-in** - a third dye look: flies in spinning like a totem and stays in the middle with glow, rings and sparkles. All dye looks are now further in the middle and bigger.
+  - Livelier drops: sparkle trail, flash on landing, pulsing ring and rising sparks. Item names and prices in every look are now **bold and bigger**.
+  - **Pick a drop's look from a list** instead of clicking through (Dye and Trophy looks stay for dyes and trophy fish / frogs).
+  - Drop menu: category tabs wrap into a second row (numbers stay), the "New category" box sits cleanly on top and its buttons are easier to click, corpse icons ("Tungsten Corpse") are gone from the search.
+  - **Tab list**: widgets without Hypixel data no longer hide themselves (as in Skyblocker) - switch them off in /tab or Edit HUD.
+  - Newest fixes from Skyblocker.
+- **Demon 108:** **Crystal Nucleus drop look**: a new look for your mining drops - the five crystals circle in, merge and burst, and your drops pop out. Replaces the old Ore look.
+  - **Crystal Nucleus run detection**: all drops on your list from a nucleus run come out together in one animation (reads the loot message in chat, like SkyHanni; Powder is ignored).
+  - The **Looks row** in /demon drops can be folded away (click "Looks") to give the drop list more room.
+  - **Auction House**: the category you picked stays highlighted on the left (Hypixel marks none there).
+  - Item tooltips in the drops list show only over the name, and no longer peek out under an open list.
+  - Newest fixes from Skyblocker.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

@@ -22,6 +22,7 @@ import com.google.gson.reflect.TypeToken;
 import net.minecraft.client.Minecraft;
 
 import de.hysky.skyblocker.SkyblockerMod;
+import de.hysky.skyblocker.utils.time.SkyblockTime;
 
 /**
  * Demon: dye progress, rebuilt in Java from DyeAddons by Anlg (Apache-2.0, github.com/AlexanderMartens/DyeAddons).
@@ -73,6 +74,11 @@ public final class DemonDyes {
 		public long lastDrop;
 		/** When each of your drops of this dye happened. */
 		public List<Long> dropTimes = new ArrayList<>();
+	}
+
+	/** The dye's active Vincent multiplier (2 or 3) - only while its rotation is for the current SkyBlock year, otherwise 1. */
+	public static int activeRotation(Saved s) {
+		return s.rotation >= 2 && s.rotation <= 3 && s.rotationYear == SkyblockTime.skyblockYear.get() ? s.rotation : 1;
 	}
 
 	/** "1st", "2nd", "3rd", "4th" ... */
@@ -289,7 +295,7 @@ public final class DemonDyes {
 				return b > 0 ? show(b, false) : "";
 			}
 			case "Vincent buff" -> {
-				int r = saved(d).rotation;
+				int r = activeRotation(saved(d));
 				return r >= 2 && r <= 3 ? r + "x" : "1x";
 			}
 			default -> {
