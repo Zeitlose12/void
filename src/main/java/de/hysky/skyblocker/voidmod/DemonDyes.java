@@ -2,6 +2,7 @@ package de.hysky.skyblocker.voidmod;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -1155,10 +1156,20 @@ public final class DemonDyes {
 						: null;
 			} catch (Exception _) {
 				store = null;
+				keepUnreadable();
 			}
 			if (store == null) store = new HashMap<>();
 		}
 		return store.computeIfAbsent(uuid(), _ -> new HashMap<>()).computeIfAbsent(dye.id(), _ -> new Saved());
+	}
+
+	/** A file Demon can't read is kept next to the new one instead of being overwritten. */
+	private static void keepUnreadable() {
+		try {
+			Files.copy(FILE, FILE.resolveSibling("demon_dyes.broken.json"), StandardCopyOption.REPLACE_EXISTING);
+		} catch (Exception _) {
+			// nothing to keep
+		}
 	}
 
 	public static void save() {
@@ -1166,7 +1177,10 @@ public final class DemonDyes {
 		dirty = false;
 		try {
 			Files.createDirectories(FILE.getParent());
-			Files.writeString(FILE, GSON.toJson(store));
+			// first a second file, then swap: a crash while writing can't cost you your dyes
+			Path tmp = FILE.resolveSibling("demon_dyes.json.tmp");
+			Files.writeString(tmp, GSON.toJson(store));
+			Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING);
 		} catch (Exception _) {
 			// kept in memory; written next time
 		}
