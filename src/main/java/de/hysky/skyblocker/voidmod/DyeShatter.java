@@ -31,7 +31,9 @@ import de.hysky.skyblocker.utils.render.state.gui.GuiCustomShapeRenderState;
 final class DyeShatter {
 	static final String STYLE = "SHATTER";
 	/** The whole animation needs this long (ms), even if cards are set to be shorter. */
-	static final long LIFE = 5400;
+	static final long LIFE = 7400;
+	/** A bit smaller than in the clip it is modelled on; it shrinks around the dye, which stays where it is. */
+	private static final float SIZE = 0.85f;
 
 	private static final int WHITE = 0xFFFFFF;
 	private static final float PI = (float) Math.PI;
@@ -62,12 +64,14 @@ final class DyeShatter {
 		int color = readable(dyeColor);
 		int light = mix(color, WHITE, 0.62f);
 		int dark = mix(color, 0, 0.55f);
-		float s = Math.min(g.guiHeight() / 1080f, g.guiWidth() / 1760f);
+		float full = Math.min(g.guiHeight() / 1080f, g.guiWidth() / 1760f);
+		float s = full * SIZE;
+		float top = CY * (full - s);
 		String name = DropCard.displayName(stack).toUpperCase(java.util.Locale.ROOT);
 		Component bold = Component.literal(name).withStyle(ChatFormatting.BOLD);
 		Matrix3x2fStack pose = g.pose();
 		pose.pushMatrix();
-		pose.translate(g.guiWidth() / 2f, 0);
+		pose.translate(g.guiWidth() / 2f, top);
 		pose.scale(s, s);
 		float px = 1f / (s * Math.max(1, Minecraft.getInstance().getWindow().getGuiScale()));
 
@@ -94,7 +98,7 @@ final class DyeShatter {
 			frame.stroke(outline, 9, frame.color(0.3f, mix(color, WHITE, 0.3f)));
 			frame.stroke(outline, 3.5f, frame.color(0.9f, light));
 			frame.submit(g);
-			dye(g, stack, t, after, s, alpha);
+			dye(g, stack, t, after, s, top, alpha);
 			// in front of it: ring, shards, sparkles and a soft shadow for the words
 			Mesh front = new Mesh(px, alpha);
 			if (after < 0.09f) front.rect(-300, CY - 6, 300, CY + 6, front.color(0.45f * (1 - after / 0.09f), 0x101614));
@@ -180,7 +184,7 @@ final class DyeShatter {
 		}
 	}
 
-	private static void dye(GuiGraphicsExtractor g, ItemStack stack, float t, float after, float s, float alpha) {
+	private static void dye(GuiGraphicsExtractor g, ItemStack stack, float t, float after, float s, float top, float alpha) {
 		Minecraft mc = Minecraft.getInstance();
 		mc.getItemModelResolver().updateForTopItem(ITEM, stack, ItemDisplayContext.FIXED, mc.level, null, 0);
 		float p = step(after, 0, 0.32f);
@@ -189,7 +193,7 @@ final class DyeShatter {
 		if (size * s < 2) return;
 		float yaw = 0.65f - 3.2f * (1 - out(step(after, 0, 0.45f))) + 0.14f * sin(t * 1.5f);
 		float cx = g.guiWidth() / 2f;
-		float cy = (CY + 4 * sin(t * 2.2f)) * s;
+		float cy = top + (CY + 4 * sin(t * 2.2f)) * s;
 		int half = (int) Math.ceil(165 * s);
 		int x0 = Math.round(cx) - half;
 		int y0 = Math.round(cy) - half;
