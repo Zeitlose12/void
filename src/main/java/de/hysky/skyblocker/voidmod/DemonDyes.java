@@ -150,6 +150,7 @@ public final class DemonDyes {
 			if (loaded.isEmpty()) continue;
 			Saved s = saved(d);
 			mergeApi(s, loaded);
+			fillMagicFind(d, s);
 			double p = total(d, s.values, s);
 			if (Math.abs(p - s.progress) > 1e-12) changed++;
 			s.progress = p;
@@ -483,6 +484,11 @@ public final class DemonDyes {
 		public double slayer(String boss, int tier) {
 			return num("slayer", "slayer_bosses", boss, "boss_kills_tier_" + (tier - 1));
 		}
+
+		public boolean hasSlayer(String boss, int tier) {
+			JsonObject o = obj("slayer", "slayer_bosses", boss);
+			return o != null && o.has("boss_kills_tier_" + (tier - 1));
+		}
 	}
 
 	// ---- the dyes ----------------------------------------------------------------------------------------
@@ -540,7 +546,10 @@ public final class DemonDyes {
 		fields.add(plain("Metered Dyes"));
 		add(id, name, color, "Drops from " + bossName, "Uses slayer boss completions in the Hypixel API", rates, fields,
 				(api, v) -> {
-					for (int t = 1; t <= tiers; t++) v.put("T" + t + " " + bossName + " Kills", api.slayer(apiBoss, t));
+					// a tier the API says nothing about keeps what you typed or Demon counted, instead of going back to 0
+					for (int t = 1; t <= tiers; t++) {
+						if (api.hasSlayer(apiBoss, t)) v.put("T" + t + " " + bossName + " Kills", api.slayer(apiBoss, t));
+					}
 				},
 				c -> {
 					double cur = 0;
@@ -1069,7 +1078,23 @@ public final class DemonDyes {
 	public static void dropMagicFind(String dyeId, double mf) {
 		if (mf <= 0) return;
 		player().values.put(DROP_MF + dyeId, mf);
+		Dye d = byId(dyeId);
+		if (d != null) {
+			Saved s = saved(d);
+			if (fillMagicFind(d, s)) s.progress = total(d, s.values, s);
+		}
 		dirty = true;
+	}
+
+	/** An empty Magic Find counted every kill as if you had none: takes the one from your drop message. What you typed stays. */
+	static boolean fillMagicFind(Dye d, Saved s) {
+		if (d.fields().stream().noneMatch(f -> f.key().equals("Magic Find")) || s.values.getOrDefault("Magic Find", 0d) > 0) return false;
+		double mf = dropMagicFind(d);
+		if (mf <= 0) return false;
+		s.values.put("Magic Find", mf);
+		// that's what live kills got on top until now; from here on it is in the stats themselves
+		s.bonus = 0;
+		return true;
 	}
 
 	/** Magic Find of the last drop message for this dye's mobs, 0 if there was none yet. */
@@ -1082,12 +1107,20 @@ public final class DemonDyes {
 		if (d.fields().stream().anyMatch(f -> f.key().equals("Overbloom"))) return "Overbloom counts here, not Magic Find.";
 		if (!usesMagicFind(d)) return d.rates().isEmpty() ? "" : "Magic Find does nothing for this dye.";
 		double drop = dropMagicFind(d);
+		if (drop <= 0 && d.fields().stream().anyMatch(f -> f.key().equals("Magic Find")) && saved(d).values.getOrDefault("Magic Find", 0d) <= 0) {
+			return "Magic Find is empty: type it in, or your next drop message does";
+		}
 		return drop > 0 ? "Magic Find: use the number from your drop message (last: +" + show(drop, false) + "), not /stats"
 				: "Magic Find: use the number from a drop message in chat, not /stats";
 	}
 
 	/** One kill just now: counts it (in a 2x / 3x year for that row too) with the Magic Find you really have. */
 	public static void count(String dyeId, String stat, double times, boolean magicFind) {
+		count(dyeId, stat, times, magicFind, 1);
+	}
+
+	/** {@code meter}: how much more likely the RNG meter makes this dye right now (1 = not selected). */
+	public static void count(String dyeId, String stat, double times, boolean magicFind, double meter) {
 		Dye d = byId(dyeId);
 		if (d == null) return;
 		Saved s = saved(d);
@@ -1103,7 +1136,7 @@ public final class DemonDyes {
 			if (real <= 0) real = typed > 0 ? typed : player().values.getOrDefault("Magic Find", 0d);
 			gain = gain / (1 + typed / 100) * (1 + real / 100);
 		}
-		gain *= 1 + dyeBuff(d) / 100;
+		gain *= (1 + dyeBuff(d) / 100) * meter;
 		s.bonus += gain - plain;
 		s.liveAt = System.currentTimeMillis();
 		s.progress = total(d, s.values, s);

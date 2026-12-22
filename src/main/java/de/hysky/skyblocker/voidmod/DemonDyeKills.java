@@ -216,7 +216,8 @@ public final class DemonDyeKills {
 		if (text.equals("SLAYER QUEST COMPLETE!")) {
 			SlayerManager.SlayerQuest quest = SlayerManager.getSlayerQuest();
 			String dye = quest == null ? null : slayerDye(quest.slayerType.bossName);
-			if (dye != null) DemonDyes.count(dye, "T" + (quest.slayerTier.ordinal() + 1) + " " + quest.slayerType.bossName + " Kills", 1, true);
+			if (dye != null) DemonDyes.count(dye, "T" + (quest.slayerTier.ordinal() + 1) + " " + quest.slayerType.bossName + " Kills", 1, true,
+					DemonRngMeter.dyeBoost(quest.slayerType.name(), dye));
 			return;
 		}
 		if (text.endsWith("Magic Find)")) {

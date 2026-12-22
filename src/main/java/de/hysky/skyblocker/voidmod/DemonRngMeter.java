@@ -355,6 +355,14 @@ public final class DemonRngMeter {
 		return floor;
 	}
 
+	/** With a dye selected its meter makes it up to 3x as likely (like DyeAddons counts it); 1 when it isn't selected. */
+	static double dyeBoost(String slayer, String dyeId) {
+		Meter m = data.meters.get(slayer);
+		if (m == null || m.item == null || m.goal <= 0 || m.stored <= 0) return 1;
+		DemonDyes.Dye dye = DemonDyes.byName(m.item);
+		return dye == null || !dye.id().equals(dyeId) ? 1 : 1 + Math.min(2, 2.0 * m.stored / m.goal);
+	}
+
 	/** What the HUD shows now; null when nothing should show. */
 	static @Nullable Shown shown() {
 		return cached;
