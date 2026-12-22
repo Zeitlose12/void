@@ -16,7 +16,6 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-
 import de.hysky.skyblocker.voidmod.LookKit.Mesh;
 
 import static de.hysky.skyblocker.voidmod.LookKit.PI;
