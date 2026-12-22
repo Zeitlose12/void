@@ -48,6 +48,7 @@
 		"PingDebugMonitorMixin",
 		"PlayerTabOverlayMixin",
 		"DemonChatNameMixin",
+		"DemonChatPacketMixin",
 		"DemonMenuModelMixin",
 		"DemonBadgeStateMixin",
 		"DemonBadgeRenderMixin",

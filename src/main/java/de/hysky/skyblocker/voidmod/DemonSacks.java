@@ -24,7 +24,6 @@ import org.slf4j.LoggerFactory;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -81,9 +80,6 @@ public final class DemonSacks {
 	@Init
 	public static void init() {
 		ClientTickEvents.END_CLIENT_TICK.register(DemonSacks::tick);
-		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-			if (!overlay) onChat(message);
-		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(_ -> saveNow());
 	}
 
@@ -195,10 +191,11 @@ public final class DemonSacks {
 		if (found > 0) data().readMs = System.currentTimeMillis();
 	}
 
-	/** [Sacks] chat message: its hover lists "+12 Item (Sack)" and "-5 Item (Sack)". */
-	private static void onChat(Component message) {
+	/** [Sacks] chat message, straight from the packet (DemonChatPacketMixin): its hover lists "+12 Item (Sack)" and "-5 Item (Sack)". */
+	public static void onChat(Component message) {
 		if (!VoidSettings.get().sackValue || message == null) return;
-		if (!message.getString().startsWith("[Sacks]")) return;
+		String chat = ChatFormatting.stripFormatting(message.getString());
+		if (chat == null || !chat.trim().startsWith("[Sacks]")) return;
 		Set<String> tips = new LinkedHashSet<>();
 		for (Component part : message.toFlatList()) {
 			if (part.getStyle().getHoverEvent() instanceof HoverEvent.ShowText text) tips.add(text.value().getString());
