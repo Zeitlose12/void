@@ -866,7 +866,7 @@ public class VoidDropsScreen extends Screen {
 						(Runnable) () -> DropCard.show(sample("MINOS_RELIC"), DropDesign.RAINBOW, null)},
 				{"Crimson", "Blood Moon", d.crimsonStyle, (Runnable) () -> d.crimsonStyle = flip(d.crimsonStyle),
 						(Runnable) () -> DropCard.show(sample("DARK_CLAYMORE"), DropDesign.CRIMSON, null)},
-				{"Dye", "INK".equals(d.dyeStyle) ? "Ink Bloom" : "FLY".equals(d.dyeStyle) ? "Fly-in" : DyeShatter.STYLE.equals(d.dyeStyle) ? "Shatter" : "Splash", d.dyeStyle, (Runnable) () -> d.dyeStyle = nextDye(d.dyeStyle),
+				{"Dye", "Shatter", "ANIMATION", (Runnable) () -> { },
 						(Runnable) () -> DropCard.show(sampleDye(), DropDesign.DYE, null)},
 				{"Trophy", "Jump", d.trophyStyle, (Runnable) () -> d.trophyStyle = flip(d.trophyStyle),
 						(Runnable) () -> DropCard.show(sample("GOLDEN_FISH_DIAMOND"), DropDesign.TROPHY, "◆ DIAMOND")},
@@ -891,17 +891,6 @@ public class VoidDropsScreen extends Screen {
 			canvas.button(g, this.ui, mx, my, bx + cell - 20, by, 16, 16, "▶", false, (Runnable) l[4]);
 		}
 		return (looks.length + 2) / 3 * 19;
-	}
-
-	/** Dye: Splash → Ink Bloom → Fly-in → Shatter → Card → Splash. */
-	private static String nextDye(String style) {
-		return switch (style == null ? "" : style) {
-			case "CARD" -> "ANIMATION";
-			case "INK" -> "FLY";
-			case "FLY" -> DyeShatter.STYLE;
-			case DyeShatter.STYLE -> "CARD";
-			default -> "INK";
-		};
 	}
 
 	/** A dye for the test button (Celeste if the item list has it). */

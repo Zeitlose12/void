@@ -103,7 +103,7 @@ public final class DropCard {
 
 	/** Group animations take a bit longer: every drop pops out one after the other. */
 	private static long lifeOf(Card c) {
-		if (c.design == DropDesign.DYE && DyeShatter.selected()) return Math.max(life(), DyeShatter.LIFE);
+		if (c.design == DropDesign.DYE) return Math.max(life(), DyeShatter.LIFE);
 		return c.group == null ? life() : Math.max(life(), 3600 + 300L * c.group.items().size());
 	}
 
@@ -367,7 +367,7 @@ public final class DropCard {
 		// frame and body
 		if (c.design == DropDesign.RAINBOW) DropAnimations.frame(g, 0, 0, W, H, 3, c.design, alpha, now);
 		else g.fill(0, 0, W, H, Glass.argb(alpha, accent));
-		int bg = c.design == DropDesign.DYE ? mix(c.dyeColor, 0x05050A, 0.82f) : c.design.background;
+		int bg = c.design.background;
 		g.fill(3, 3, W - 3, H - 3, Glass.argb(alpha, bg));
 		g.fill(3, 3, W - 3, 4, Glass.argb(alpha * 0.25f, 0xFFFFFF));
 

@@ -72,6 +72,8 @@ public final class DemonDyes {
 		public int rotationYear;
 		/** What live kills were worth more (or less) than the formula says: the real Magic Find of the drop message and your dye buffs. */
 		public double bonus;
+		/** The part of {@link #bonus} that is only there because the typed Magic Find was off. */
+		public double magicFindBonus;
 		/** Kills counted live since the API last agreed (stat -> kills), and when the last one was. */
 		public Map<String, Double> live = new HashMap<>();
 		public long liveAt;
@@ -1086,14 +1088,15 @@ public final class DemonDyes {
 		dirty = true;
 	}
 
-	/** An empty Magic Find counted every kill as if you had none: takes the one from your drop message. What you typed stays. */
+	/** Empty or lower than in your drop message: takes the number from the message. A higher one you typed stays. */
 	static boolean fillMagicFind(Dye d, Saved s) {
-		if (d.fields().stream().noneMatch(f -> f.key().equals("Magic Find")) || s.values.getOrDefault("Magic Find", 0d) > 0) return false;
+		if (d.fields().stream().noneMatch(f -> f.key().equals("Magic Find"))) return false;
 		double mf = dropMagicFind(d);
-		if (mf <= 0) return false;
+		if (mf <= s.values.getOrDefault("Magic Find", 0d)) return false;
 		s.values.put("Magic Find", mf);
-		// that's what live kills got on top until now; from here on it is in the stats themselves
-		s.bonus = 0;
+		// that's what live kills got on top for it until now; from here on it is in the stats themselves
+		s.bonus -= s.magicFindBonus;
+		s.magicFindBonus = 0;
 		return true;
 	}
 
@@ -1110,8 +1113,8 @@ public final class DemonDyes {
 		if (drop <= 0 && d.fields().stream().anyMatch(f -> f.key().equals("Magic Find")) && saved(d).values.getOrDefault("Magic Find", 0d) <= 0) {
 			return "Magic Find is empty: type it in, or your next drop message does";
 		}
-		return drop > 0 ? "Magic Find: use the number from your drop message (last: +" + show(drop, false) + "), not /stats"
-				: "Magic Find: use the number from a drop message in chat, not /stats";
+		return drop > 0 ? "Magic Find is filled in from your drop messages (last: +" + show(drop, false) + ")"
+				: "Magic Find: filled in from your next drop message, not /stats";
 	}
 
 	/** One kill just now: counts it (in a 2x / 3x year for that row too) with the Magic Find you really have. */
@@ -1135,6 +1138,7 @@ public final class DemonDyes {
 			double real = dropMagicFind(d);
 			if (real <= 0) real = typed > 0 ? typed : player().values.getOrDefault("Magic Find", 0d);
 			gain = gain / (1 + typed / 100) * (1 + real / 100);
+			s.magicFindBonus += gain - plain;
 		}
 		gain *= (1 + dyeBuff(d) / 100) * meter;
 		s.bonus += gain - plain;

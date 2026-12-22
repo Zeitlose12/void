@@ -23,13 +23,12 @@ import net.minecraft.world.item.Items;
 import de.hysky.skyblocker.utils.render.state.gui.GuiCustomShapeRenderState;
 
 /**
- * Dye look "Shatter": a tilted pane of glass in the dye's color hovers in, turns white and bursts into shards, the dye
+ * The dye drop animation "Shatter": a tilted pane of glass in the dye's color hovers in, turns white and bursts into shards, the dye
  * comes out, "YOU FOUND" and its name pop up between two lightning bolts and the name drifts by huge behind it.
  * Pure drawing on your own screen. All positions are for a 1080 pixel high screen, x from the middle; every layer is
  * one mesh, so it costs a handful of draw calls and only while it plays.
  */
 final class DyeShatter {
-	static final String STYLE = "SHATTER";
 	/** The whole animation needs this long (ms), even if cards are set to be shorter. */
 	static final long LIFE = 7400;
 	/** A bit smaller than in the clip it is modelled on; it shrinks around the dye, which stays where it is. */
@@ -53,10 +52,6 @@ final class DyeShatter {
 	private static final ItemStackRenderState ITEM = new ItemStackRenderState();
 
 	private DyeShatter() {}
-
-	static boolean selected() {
-		return STYLE.equals(VoidDrops.get().dyeStyle);
-	}
 
 	static void draw(GuiGraphicsExtractor g, Font font, ItemStack stack, int dyeColor, long ms, float alpha) {
 		if (alpha <= 0.01f) return;

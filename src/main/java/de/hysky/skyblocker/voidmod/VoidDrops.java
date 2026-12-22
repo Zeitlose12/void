@@ -67,7 +67,6 @@ public final class VoidDrops {
 		public String goldStyle = "ANIMATION";
 		public String rainbowStyle = "ANIMATION";
 		public String crimsonStyle = "ANIMATION";
-		public String dyeStyle = "ANIMATION";
 		/** The Looks row can be folded away to give the drop list more room. */
 		public boolean looksCollapsed = false;
 		/** Your own categories for the drop list (e.g. "Kuudra"); a drop in one has category "C:" + name. */
@@ -103,7 +102,6 @@ public final class VoidDrops {
 		if (d.goldStyle == null) d.goldStyle = "ANIMATION";
 		if (d.rainbowStyle == null) d.rainbowStyle = "ANIMATION";
 		if (d.crimsonStyle == null) d.crimsonStyle = "ANIMATION";
-		if (d.dyeStyle == null) d.dyeStyle = "ANIMATION";
 		data = d;
 		return d;
 	}
