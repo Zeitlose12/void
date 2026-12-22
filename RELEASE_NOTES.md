@@ -101,5 +101,14 @@
   - **Auction House**: the category you picked stays highlighted on the left (Hypixel marks none there).
   - Item tooltips in the drops list show only over the name, and no longer peek out under an open list.
   - Newest fixes from Skyblocker.
+- **Demon 109:** **All drop animations are new**, with your real item in 3D: RNG = Rift, Slayer = Split, Rainbow = Aurora, Crimson = Meteor, trophy fish = The Catch, Crystal Nucleus = Fusion, Frozen Corpse = Blizzard (with the corpse you opened), dyes = Shatter. They follow the Time setting. The Gold look is gone, its drops use Rift now.
+  - **Dyes count live**: the progress goes up with every kill (Mythological, Cyclamen, Pearlescent and all slayer dyes), with your real Magic Find and the RNG meter's bonus. How kills are recognised comes from DyeAddons by Anlg.
+  - **Magic Find fills itself in** from your drop messages - only from mobs that count for that dye. A higher number you typed stays.
+  - **Dye session** on the HUD: progress per hour and roughly how long one dye takes, in one line.
+  - Dyes: 2x / 3x only for the dyes in Vincent's current rotation, a chat message when it was read, Cyclamen counts the mobs of the current SkyBlock version, slayer tiers missing in the API keep your number, safer save file.
+  - **Sack Value** goes up right away, also for gemstones and /gfs, and counts nothing twice.
+  - **The Hex** in frosted glass with three floating panels.
+  - Supercraft recognises items like Amalgamated Crimsonite.
+  - Newest fixes from Skyblocker (6.12.0-beta.3).
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

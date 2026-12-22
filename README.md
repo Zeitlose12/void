@@ -62,9 +62,9 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 > ℹ️ **Stats card, networth and the dye API data are limited for now:** Demon is waiting for Hypixel to approve its production API key. Until then they only work for a few test accounts – everything else in Demon works for everyone.
 
 **Tracking & info**
-- **Dyes** – all 42 dyes with drop rates, your progress from the API, a calculator (expected time to drop), a HUD widget, the current rotation and your dropped count from chat
+- **Dyes** – all 42 dyes with drop rates, your progress from the API, a calculator (expected time to drop), a HUD widget that counts your kills live, the current rotation and your dropped count from chat
 - **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
-- **RNG drop cards** – own animations (Jackpot, Supernova, Blood Moon …), dye and trophy fish designs, per-drop on/off
+- **RNG drop cards** – own animations with your real item in 3D (Rift, Split, Aurora, Meteor …), dye, trophy fish, Crystal Nucleus and Frozen Corpse designs, per-drop on/off
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
 - **Custom names** – your own name look (colours, gradient, effects, presets) in chat, Tab list and above your head for other Demon users; badges for a few players
 - **Sack value HUD** – the value of all your sacks, Sell Offer or Insta-Sell
