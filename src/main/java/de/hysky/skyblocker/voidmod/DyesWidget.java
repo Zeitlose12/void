@@ -38,12 +38,18 @@ public class DyesWidget extends ElementBasedWidget {
 		return tick++ % 10 == 0;
 	}
 
-	/** "1,240 kills/h · 25m · one dye ≈ 3d 4h" */
-	private static String line(DemonDyeSession s) {
-		String time = s.elapsed() < 60_000 ? s.elapsed() / 1000 + "s" : DemonDyes.duration(s.elapsed() / 3_600_000d);
-		if (s.kills() <= 0) return s.running() ? "Session: waiting for the first kill" : "Session paused";
-		return String.format(java.util.Locale.ROOT, "%,d kills/h · ", Math.round(s.killsPerHour())) + time
-				+ " · one dye ≈ " + DemonDyes.duration(s.progressPerHour() > 0 ? 1 / s.progressPerHour() : Double.NaN) + (s.running() ? "" : " · paused");
+	/** "  +0.300%/h · 1 dye ~14 days" */
+	private static String rate(double perHour) {
+		if (perHour <= 0) return "";
+		return "  +" + DemonDyes.percentFine(perHour).replace(" ", "") + "/h · 1 dye " + roughly(1 / perHour);
+	}
+
+	/** Only a rough idea of the time: "~40 min", "~9 h", "~14 days", "~2.5 years". */
+	static String roughly(double hours) {
+		if (hours < 1) return "~" + Math.max(1, Math.round(hours * 60)) + " min";
+		if (hours < 48) return "~" + Math.round(hours) + " h";
+		double days = hours / 24;
+		return days < 700 ? "~" + Math.round(days) + " days" : String.format(java.util.Locale.ROOT, "~%.1f years", days / 365);
 	}
 
 	@Override
@@ -57,11 +63,11 @@ public class DyesWidget extends ElementBasedWidget {
 			int rot = DemonDyes.activeRotation(s);
 			if (rot > 1) name.append(Component.literal(" " + rot + "x").withStyle(ChatFormatting.GOLD));
 			DemonDyeSession session = DemonDyeSession.of(d);
-			boolean rated = session != null && session.kills() > 0;
-			if (rated) name.append(Component.literal("  +" + DemonDyes.percentFine(session.progressPerHour()) + "/h").withStyle(ChatFormatting.GRAY));
+			if (session != null && session.kills() > 0) {
+				name.append(Component.literal(rate(session.progressPerHour())).withStyle(session.farming() ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY));
+			}
 			float percent = (float) Math.min(100, s.progress * 100);
 			addElement(Elements.progressComponent(DemonDyes.icon(d), name, Component.literal(DemonDyes.percentFine(s.progress)), percent, 0xFF000000 | d.color()));
-			if (session != null) addElement(new PlainTextElement(Component.literal(line(session)).withStyle(session.farming() ? ChatFormatting.WHITE : ChatFormatting.GRAY)));
 		}
 		if (any) {
 			double luck = DemonDyes.luck();

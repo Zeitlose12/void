@@ -92,7 +92,19 @@ public final class DemonDyeKills {
 	private static final List<String> DUG_OUT = new ArrayList<>();
 	private static int serverTick;
 	private static int soundTick = Integer.MIN_VALUE / 2;
-	private static long lastMythoMob;
+	/** name tags of mobs that don't count for a dye: only to know when one of them died */
+	private static final Set<Integer> OTHERS = new HashSet<>();
+	/** a mob that just died: the dye it counts for, null for every other mob */
+	private record Death(int tick, @Nullable String dye) {}
+	/** a drop message whose mob isn't known yet (the message can come a moment before the name tag is gone) */
+	private record PendingDrop(int tick, double magicFind, boolean slayer) {}
+	private static final List<Death> DEATHS = new ArrayList<>();
+	private static final List<PendingDrop> DROPS = new ArrayList<>();
+	/** How far a mob's death and its drop message may be apart (server ticks). */
+	private static final int DROP_WINDOW = 10;
+	private static final int BOSS_WINDOW = 60;
+	private static int bossTick = Integer.MIN_VALUE / 2;
+	private static @Nullable String bossDye;
 	private static int clientTicks;
 
 	private DemonDyeKills() {}
@@ -108,7 +120,10 @@ public final class DemonDyeKills {
 	@Init
 	public static void init() {
 		PlaySoundEvents.FROM_SERVER.register(DemonDyeKills::onSound);
-		ServerTickCallback.EVENT.register(() -> serverTick++);
+		ServerTickCallback.EVENT.register(() -> {
+			serverTick++;
+			if (!DROPS.isEmpty() || !DEATHS.isEmpty()) matchDrops();
+		});
 		ClientEntityEvents.ENTITY_UNLOAD.register((entity, _) -> onRemoved(entity));
 		ClientPlayConnectionEvents.JOIN.register((_, _, _) -> clear());
 		SkyblockEvents.LOCATION_CHANGE.register(_ -> clear());
@@ -124,6 +139,9 @@ public final class DemonDyeKills {
 		TAGS.clear();
 		COUNTED.clear();
 		DUG_OUT.clear();
+		OTHERS.clear();
+		DEATHS.clear();
+		DROPS.clear();
 	}
 
 	// ---- kills -------------------------------------------------------------------------------------------
@@ -148,16 +166,28 @@ public final class DemonDyeKills {
 		if (COUNTED.contains(id)) return;
 		String text = name.getString();
 		if (text.indexOf('❤') < 0) return;
+		boolean other = OTHERS.contains(id);
+		// most updates are mobs that don't count and are still alive
+		if (other && !killSound()) return;
 		Matcher m = NAME_TAG.matcher(ChatFormatting.stripFormatting(text));
 		if (!m.find()) return;
 		Tag tag = TAGS.get(id);
 		if (tag == null) {
 			String mob = plainMob(m.group(1));
-			if (!mobs.containsKey(mob)) return;
+			if (!mobs.containsKey(mob)) {
+				if (isZero(m.group(2)) && killSound()) {
+					OTHERS.remove(id);
+					COUNTED.add(id);
+					DEATHS.add(new Death(serverTick, null));
+				} else {
+					OTHERS.add(id);
+				}
+				return;
+			}
+			OTHERS.remove(id);
 			boolean diana = Utils.getLocation() == Location.HUB;
 			tag = new Tag(stand, mob, !diana || DUG_OUT.remove(mob));
 			TAGS.put(id, tag);
-			if (diana) lastMythoMob = System.currentTimeMillis();
 		}
 		if (isZero(m.group(2)) && killSound()) killed(id, tag);
 	}
@@ -165,6 +195,10 @@ public final class DemonDyeKills {
 	private static void onRemoved(Entity entity) {
 		if (!(entity instanceof ArmorStand)) return;
 		COUNTED.remove(entity.getId());
+		if (OTHERS.remove(entity.getId())) {
+			if (killSound()) DEATHS.add(new Death(serverTick, null));
+			return;
+		}
 		Tag tag = TAGS.get(entity.getId());
 		if (tag == null) return;
 		if (killSound()) {
@@ -186,7 +220,7 @@ public final class DemonDyeKills {
 		Map<String, String> mobs = MOBS.get(area);
 		String stat = mobs == null ? null : mobs.get(tag.mob);
 		if (stat == null) return;
-		if (area == Location.HUB) lastMythoMob = System.currentTimeMillis();
+		DEATHS.add(new Death(serverTick, AREA_DYE.get(area)));
 		DemonDyes.count(AREA_DYE.get(area), tag.own ? stat : stat + " (Lootshare)", 1, true);
 	}
 
@@ -213,15 +247,18 @@ public final class DemonDyeKills {
 		if (raw == null) return;
 		String text = raw.trim();
 		Location area = Utils.getLocation();
-		if (text.equals("SLAYER QUEST COMPLETE!")) {
+		if (text.equals("SLAYER QUEST COMPLETE!") || text.equals("NICE! SLAYER BOSS SLAIN!")) {
 			SlayerManager.SlayerQuest quest = SlayerManager.getSlayerQuest();
 			String dye = quest == null ? null : slayerDye(quest.slayerType.bossName);
+			bossDye = dye;
+			bossTick = serverTick;
+			if (!text.equals("SLAYER QUEST COMPLETE!")) return;
 			if (dye != null) DemonDyes.count(dye, "T" + (quest.slayerTier.ordinal() + 1) + " " + quest.slayerType.bossName + " Kills", 1, true,
 					DemonRngMeter.dyeBoost(quest.slayerType.name(), dye));
 			return;
 		}
 		if (text.endsWith("Magic Find)")) {
-			magicFind(text, area);
+			magicFind(text);
 			return;
 		}
 		if (text.endsWith("DOWN!") && DOWN.matcher(text).matches()) {
@@ -241,18 +278,39 @@ public final class DemonDyeKills {
 	}
 
 	/** The Magic Find in a drop message is what really counted for that mob (with bestiary, slayer and weapon bonuses). */
-	private static void magicFind(String text, Location area) {
+	private static void magicFind(String text) {
+		boolean slayer = text.startsWith("VERY RARE DROP!") || text.startsWith("CRAZY RARE DROP!") || text.startsWith("INSANE DROP!");
+		if (!slayer && !(text.startsWith("RARE DROP!") && MOBS.containsKey(Utils.getLocation()))) return;
 		Matcher m = MAGIC_FIND.matcher(text);
-		if (!m.find()) return;
-		String group = null;
-		if (text.startsWith("RARE DROP!")) {
-			boolean diana = area == Location.HUB && System.currentTimeMillis() - lastMythoMob < 60_000;
-			group = area == Location.HUB && !diana ? null : AREA_DYE.get(area);
-		} else if (text.startsWith("VERY RARE DROP!") || text.startsWith("CRAZY RARE DROP!") || text.startsWith("INSANE DROP!")) {
-			SlayerManager.SlayerQuest quest = SlayerManager.getSlayerQuest();
-			group = quest == null ? null : slayerDye(quest.slayerType.bossName);
+		if (m.find()) DROPS.add(new PendingDrop(serverTick, DemonDyes.parse(m.group(1)), slayer));
+	}
+
+	/**
+	 * Finds the mob each drop message belongs to and takes its Magic Find only if that mob counts for the dye. A zombie
+	 * killed in between doesn't change anything, and when both died in the same moment the message is left out - the next
+	 * clear one brings the number.
+	 */
+	private static void matchDrops() {
+		DROPS.removeIf(drop -> {
+			if (serverTick - drop.tick() < (drop.slayer() ? BOSS_WINDOW : DROP_WINDOW)) return false;
+			String dye = drop.slayer() ? Math.abs(bossTick - drop.tick()) <= BOSS_WINDOW ? bossDye : null : dyeOf(drop.tick());
+			if (dye != null) DemonDyes.dropMagicFind(dye, drop.magicFind());
+			return true;
+		});
+		DEATHS.removeIf(death -> serverTick - death.tick() > 3 * DROP_WINDOW);
+	}
+
+	/** The dye of the mob that died closest to this tick, null if it was another mob or can't be told. */
+	private static @Nullable String dyeOf(int tick) {
+		int best = DROP_WINDOW + 1;
+		String dye = null;
+		for (Death death : DEATHS) {
+			int away = Math.abs(death.tick() - tick);
+			if (away > best || away > DROP_WINDOW) continue;
+			dye = away == best && !java.util.Objects.equals(dye, death.dye()) ? null : death.dye();
+			best = away;
 		}
-		if (group != null) DemonDyes.dropMagicFind(group, DemonDyes.parse(m.group(1)));
+		return dye;
 	}
 
 	static @Nullable String slayerDye(String boss) {
