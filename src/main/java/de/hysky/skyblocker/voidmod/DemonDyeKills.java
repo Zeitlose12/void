@@ -62,8 +62,9 @@ public final class DemonDyeKills {
 			Location.CRIMSON_ISLE, mobs(
 					"T1 Mob Kills", List.of("Blaze", "Bezal", "Mutated Blaze", "Magma Cube", "Pack Magma Cube", "Flaming Spider", "Kada Knight",
 							"Magma Cube Rider", "Mushroom Bull", "Wither Skeleton", "Wither Spectre", "Flare"),
-					"T2 Mob Kills", List.of("Ghast", "Dive Ghast", "Barbarian", "Barbarian Guard", "Fire Mage", "Goliath Barbarian", "Krondor Necromancer",
-							"Mage Guard", "Unstable Magma", "Magma Glare", "Millennia-Aged Blaze", "Smoldering Blaze"),
+					// since 0.27.3 without the barbarians and mages, with Wither Guards and Ashfang's blazes
+					"T2 Mob Kills", List.of("Ghast", "Dive Ghast", "Unstable Magma", "Magma Glare", "Millennia-Aged Blaze", "Smoldering Blaze",
+							"Wither Guard", "Ashfang Acolyte", "Ashfang Follower", "Ashfang Underling"),
 					"T3 Mob Kills", List.of("Matcho", "Hellwisp", "Vanquisher", "Cinderbat")),
 			Location.THE_END, mobs(
 					"T1 Mob Kills", List.of("Enderman", "Endermite", "Obsidian Defender", "Seer", "Zealot", "Zealot Bruiser"),
