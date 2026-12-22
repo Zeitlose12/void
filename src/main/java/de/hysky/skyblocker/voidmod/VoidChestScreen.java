@@ -107,6 +107,8 @@ public class VoidChestScreen extends AbstractContainerScreen<ChestMenu> {
 	/** Bazaar and Auction House menus that get Demon's layout (and any menu opened from one of them). */
 	public static boolean wants(String titleLowercase) {
 		if (!VoidGlassScreens.ENABLED || !VoidSettings.get().voidLayout) return false;
+		// The Hex places real items in slots: keep Hypixel's own menu so items can be taken back out. It still gets the Demon glass look via VoidGlassScreens.
+		if (titleLowercase.contains("the hex")) return false;
 		if (titleLowercase.contains("bazaar")) bazaarAt = System.currentTimeMillis();
 		// a Bazaar item or category page opened straight away (/bz <item>, search): "<Category> ➜ <Item>" right after the Bazaar
 		if (titleLowercase.contains("\u279c") && System.currentTimeMillis() - bazaarAt < 60_000) {

@@ -245,7 +245,8 @@ public class DemonDyesScreen extends Screen {
 				g.fill(x + 5, cy + 41, x + 5 + (int) Math.round(bw * Math.min(1, s.progress)), cy + 43, 0xFF000000 | d.color());
 			}
 			if (s.pinned) g.text(this.ui, Component.literal("HUD"), x + cardW - 5 - this.ui.width("HUD"), cy + 12, Glass.accent(), false);
-			if (s.rotation > 1) g.text(this.ui, Component.literal(s.rotation + "x"), x + cardW - 5 - this.ui.width(s.rotation + "x"), cy + 31, 0xFFFAC775, false);
+			int rot = DemonDyes.activeRotation(s);
+			if (rot > 1) g.text(this.ui, Component.literal(rot + "x"), x + cardW - 5 - this.ui.width(rot + "x"), cy + 31, 0xFFFAC775, false);
 			canvas.hit(x, cy, x + cardW, cy + cardH, () -> openDye(d));
 			cardRects.add(new int[] {x, cy, x + cardW, cy + cardH});
 			cardDyes.add(d);
@@ -388,7 +389,8 @@ public class DemonDyesScreen extends Screen {
 			pose.popMatrix();
 			String perHour = String.format(Locale.ROOT, "%.3f %% / h", Math.min(100, 100 / hours));
 			g.text(this.ui, Component.literal(perHour), cw - 22 - this.ui.width(perHour), y + 10, 0xFFFAC775, true);
-			String rot = s.rotation > 1 ? s.rotation + "x rotation this year" : "";
+			int rotMult = DemonDyes.activeRotation(s);
+			String rot = rotMult > 1 ? rotMult + "x rotation this year" : "";
 			if (!rot.isEmpty()) g.text(this.ui, Component.literal(rot), cw - 22 - this.ui.width(rot), y + 24, Glass.TEXT_DIM, false);
 		}
 		// inputs

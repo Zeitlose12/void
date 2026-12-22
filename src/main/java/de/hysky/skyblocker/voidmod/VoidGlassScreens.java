@@ -21,7 +21,7 @@ public final class VoidGlassScreens {
 	/** Bazaar and Auction House chests get the glass background. */
 	public static boolean wants(String title) {
 		if (!ENABLED || !Utils.isOnSkyblock()) return false;
-		return title.contains("Bazaar") || title.startsWith("Auction") || title.startsWith("Manage Auctions") || title.startsWith("Your Bids");
+		return title.contains("Bazaar") || title.startsWith("Auction") || title.startsWith("Manage Auctions") || title.startsWith("Your Bids") || title.contains("The Hex");
 	}
 
 	/** Window, slot cells and a line between the menu and your inventory. */
