@@ -4,8 +4,11 @@ import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 
+import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
+import de.hysky.skyblocker.utils.FlexibleItemStack;
 import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
 
 /**
@@ -38,7 +41,7 @@ public final class DemonSupercraft {
 
 	/** "(1/2) Terminator Recipe" → "terminator": page numbers, the word recipe and symbols left out. */
 	private static String clean(String title) {
-		return title.toLowerCase(Locale.ENGLISH).replaceAll("\\(\\d+/\\d+\\)", "").replace("recipe", "").replaceAll("[^a-z0-9' ]", "").trim()
+		return title.toLowerCase(Locale.ENGLISH).replaceAll("\\(\\d+/\\d+\\)", "").replace("recipe", "").replaceAll("[_:;-]", " ").replaceAll("[^a-z0-9' ]", "").trim()
 				.replaceAll(" +", " ");
 	}
 
@@ -61,15 +64,43 @@ public final class DemonSupercraft {
 	public static void initRecipeCommand() {
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(command -> {
 			String c = command.trim();
-			if (!c.toLowerCase(Locale.ENGLISH).startsWith("recipe ")) return;
-			String item = c.substring(7).trim();
+			String low = c.toLowerCase(Locale.ENGLISH);
+			if (!low.startsWith("recipe ") && !low.startsWith("viewrecipe ")) return;
+			String item = c.substring(c.indexOf(' ') + 1).trim();
 			if (item.isEmpty()) return;
-			String name = item.replace('_', ' ');
-			expected = name.toLowerCase(Locale.ENGLISH);
-			expectedId = item.toLowerCase(Locale.ENGLISH);
-			lastName = titleCase(name);
+			String id = item.toLowerCase(Locale.ENGLISH);
+			// Demon's own /recipe from the item search: the item's real name is known already, just count the time from now
+			if (expected == null || !id.equals(expectedId)) {
+				String name = realName(item);
+				expected = name.toLowerCase(Locale.ENGLISH);
+				expectedId = id;
+				lastName = titleCase(name);
+			}
 			expectedAt = System.currentTimeMillis();
 		});
+	}
+
+	/** The name behind an id you typed ("AMALGAMATED_CRIMSONITE_NEW" is "Amalgamated Crimsonite"), or what you typed. */
+	private static String realName(String typed) {
+		if (ItemRepository.filesImported()) {
+			FlexibleItemStack stack = ItemRepository.getItemStack(typed.toUpperCase(Locale.ENGLISH).replace(' ', '_'));
+			if (stack != null) {
+				String name = ChatFormatting.stripFormatting(stack.getStackOrThrow().getHoverName().getString());
+				if (name != null && !name.isBlank()) return name.trim();
+			}
+		}
+		return typed.replace('_', ' ');
+	}
+
+	/** Does Hypixel's title belong to the item we asked for? Compared with its name and its id. */
+	static boolean matches(String title, String name, String id) {
+		String t = clean(title);
+		if (t.isEmpty()) return false;
+		for (String wanted : new String[] {clean(name), clean(id)}) {
+			if (wanted.isEmpty()) continue;
+			if (t.equals(wanted) || t.startsWith(wanted + " ") || wanted.startsWith(t + " ")) return true;
+		}
+		return false;
 	}
 
 	private static String titleCase(String s) {
@@ -104,10 +135,7 @@ public final class DemonSupercraft {
 		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
 		java.util.regex.Matcher m = CHOOSER.matcher(titleLowercase.trim());
 		if (!m.matches()) return false;
-		String t = clean(m.group(1));
-		String e = clean(expected);
-		boolean byId = m.group(1).trim().equals(expectedId);
-		if (!byId && (t.isEmpty() || !(t.equals(e) || t.startsWith(e) || e.startsWith(t)))) return false;
+		if (!matches(m.group(1), expected, expectedId)) return false;
 		expected = null;
 		return true;
 	}
@@ -143,10 +171,8 @@ public final class DemonSupercraft {
 		if (expected == null || System.currentTimeMillis() - expectedAt > 6000) return false;
 		// '"TERMINATOR" Recipes' is Hypixel's list to pick one of several recipes: see chooser()
 		if (CHOOSER.matcher(titleLowercase.trim()).matches()) return false;
-		String t = clean(titleLowercase);
-		String e = clean(expected);
 		// items with more than one recipe (e.g. the Terminator) get "(1/2) Terminator" or "Terminator Recipe"
-		if (t.isEmpty() || !(t.equals(e) || t.startsWith(e))) return false;
+		if (!matches(titleLowercase, expected, expectedId)) return false;
 		expected = null;
 		return true;
 	}
