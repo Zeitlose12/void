@@ -103,6 +103,7 @@ public final class DropCard {
 
 	/** Group animations take a bit longer: every drop pops out one after the other. */
 	private static long lifeOf(Card c) {
+		if (c.design == DropDesign.DYE && DyeShatter.selected()) return Math.max(life(), DyeShatter.LIFE);
 		return c.group == null ? life() : Math.max(life(), 3600 + 300L * c.group.items().size());
 	}
 
@@ -148,7 +149,9 @@ public final class DropCard {
 		if (design == DropDesign.DYE) {
 			DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
 			TextColor nameColor = stack.getHoverName().getStyle().getColor();
-			if (dyed != null) dye = dyed.rgb() & 0xFFFFFF;
+			DemonDyes.Dye known = DemonDyes.byName(stack.getHoverName().getString());
+			if (known != null) dye = known.color() & 0xFFFFFF;
+			else if (dyed != null) dye = dyed.rgb() & 0xFFFFFF;
 			else if (nameColor != null) dye = nameColor.getValue() & 0xFFFFFF;
 		}
 		ItemStack copy = stack.copy();

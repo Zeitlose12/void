@@ -79,6 +79,10 @@ final class DropAnimations {
 			case RAINBOW -> supernova(g, font, stack, price, t, alpha, cx, cy, sw, sh, now);
 			case CRIMSON -> bloodMoon(g, font, stack, price, t, alpha, cx, cy, sw, sh);
 			case DYE -> {
+				if (DyeShatter.selected()) {
+					DyeShatter.draw(g, font, stack, accent, t, alpha);
+					return;
+				}
 				// dyes: further into the middle of the screen and twice as big (as far as the screen allows)
 				float dcy = sh * 0.42f;
 				float big = Math.max(1f, Math.min(2f, sh * 0.9f / 320f));

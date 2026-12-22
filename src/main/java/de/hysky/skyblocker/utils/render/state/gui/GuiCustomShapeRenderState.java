@@ -47,4 +47,18 @@ public record GuiCustomShapeRenderState(
 			vertexConsumer.addVertexWith2DPose(this.matrix(), vector.x(), vector.y()).setColor(color);
 		}
 	}
+
+	/**
+	 * Demon: many coloured quads as one element (one draw call): {@code points} holds x, y per corner, {@code colors} one
+	 * ARGB color per corner, both filled up to {@code corners}.
+	 */
+	public record Mesh(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f matrix, float[] points, int[] colors, int corners,
+			@Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements GuiElementRenderState {
+		@Override
+		public void buildVertices(VertexConsumer vertexConsumer) {
+			for (int i = 0; i < corners; i++) {
+				vertexConsumer.addVertexWith2DPose(this.matrix(), points[i * 2], points[i * 2 + 1]).setColor(colors[i]);
+			}
+		}
+	}
 }
