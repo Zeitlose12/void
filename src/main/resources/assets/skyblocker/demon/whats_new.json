@@ -1,7 +1,8 @@
 {
- "version": "109",
+ "version": "110",
  "lines": [
   "All drop animations are new, with your real item in 3D.",
-  "Dyes count every kill live, Magic Find fills itself in from your drops."
+  "Dyes count every kill live, Magic Find fills itself in from your drops.",
+  "Dye session on the HUD shows only your progress per hour."
  ]
 }

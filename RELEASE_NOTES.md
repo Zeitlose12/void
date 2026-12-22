@@ -110,5 +110,6 @@
   - **The Hex** in frosted glass with three floating panels.
   - Supercraft recognises items like Amalgamated Crimsonite.
   - Newest fixes from Skyblocker (6.12.0-beta.3).
+- **Demon 110:** **Dye session** on the HUD is short again: only your progress per hour next to the dye (the "1 dye ~164 days" part is gone).
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.
