@@ -42,6 +42,10 @@ public final class DemonNameLook {
 		public boolean italic;
 		public boolean underline;
 		public boolean strike;
+		/** The sign behind the letters (see {@link DemonNameBox#BOXES}). */
+		public String box = DemonNameBox.NONE;
+		/** Small capitals. */
+		public boolean small;
 		public boolean head = true;
 		public boolean tab = true;
 		public boolean chat = true;
@@ -61,6 +65,8 @@ public final class DemonNameLook {
 			p.italic = italic;
 			p.underline = underline;
 			p.strike = strike;
+			p.box = box;
+			p.small = small;
 			p.head = head;
 			p.tab = tab;
 			p.chat = chat;
@@ -171,6 +177,7 @@ public final class DemonNameLook {
 			}
 			p.colors = ok;
 			if (p.effect == null || !EFFECTS.contains(p.effect)) p.effect = "NONE";
+			if (p.box == null || !DemonNameBox.BOXES.contains(p.box)) p.box = DemonNameBox.NONE;
 			p.speed = Math.max(1, Math.min(5, p.speed));
 		}
 		return l;
@@ -227,6 +234,13 @@ public final class DemonNameLook {
 	 * movement, the gradient as it is.
 	 */
 	public static MutableComponent paint(String text, Part p, long now, Style base) {
+		return paint(text, p, now, base, false);
+	}
+
+	/** {@code world}: drawn over a player's head instead of on the screen. */
+	public static MutableComponent paint(String text, Part p, long now, Style base, boolean world) {
+		if (DemonNameBox.boxed(p)) return DemonNameBox.paint(text, p, now, base, world);
+		if (p.small) base = DemonNameBox.small(base);
 		MutableComponent out = Component.empty();
 		int n = text.length();
 		int[] cols = colors(p);

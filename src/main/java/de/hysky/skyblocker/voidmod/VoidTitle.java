@@ -277,12 +277,18 @@ public final class VoidTitle {
 		// [544] in your level colour, the name in your gradient, then your emblem - all the same size
 		float small = scale;
 		String lvl = d.lastLevel > 0 ? String.valueOf(d.lastLevel) : "";
-		float lvlW = lvl.isEmpty() ? 0 : (font.width("[" + lvl + "]") + 4) * small;
+		// a level on a box or in small capitals looks like in your custom name, a plain one keeps Hypixel's colour
+		DemonNameLook.Look look = DemonNames.mine();
+		Component levelLook = !lvl.isEmpty() && look != null && look.level.active() && (DemonNameBox.boxed(look.level) || look.level.small)
+				? DemonNameLook.paint("[" + lvl + "]", look.level, now, Style.EMPTY) : null;
+		float lvlW = lvl.isEmpty() ? 0 : ((levelLook != null ? font.width(levelLook) : font.width("[" + lvl + "]")) + 4) * small;
 		float nameW = nameWidth(font, name) * scale;
 		float embW = d.lastEmblem.isEmpty() ? 0 : (font.width(d.lastEmblem) + 4) * small;
 		float left = cx - (lvlW + nameW + embW) / 2f;
 		float smallY = y + (font.lineHeight * scale - font.lineHeight * small) / 2f;
-		if (!lvl.isEmpty()) {
+		if (levelLook != null) {
+			drawAt(g, font, levelLook, left, smallY, small);
+		} else if (!lvl.isEmpty()) {
 			Matrix3x2fStack pose = g.pose();
 			pose.pushMatrix();
 			pose.translate(left, smallY);
@@ -327,7 +333,24 @@ public final class VoidTitle {
 		return colors[Math.max(0, Math.min(colors.length - 1, level / 40))];
 	}
 
+	private static void drawAt(GuiGraphicsExtractor g, Font font, Component text, float x, float y, float scale) {
+		Matrix3x2fStack pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(x, y);
+		pose.scale(scale, scale);
+		g.text(font, text, 0, 0, 0xFFFFFFFF, true);
+		pose.popMatrix();
+	}
+
+	/** Your name on its box or in small capitals, or null when your look has neither. */
+	private static @Nullable Component nameLook(String name, long now) {
+		DemonNameLook.Look look = DemonNames.mine();
+		return look != null && look.name.active() && (DemonNameBox.boxed(look.name) || look.name.small) ? DemonNameLook.paint(name, look.name, now, Style.EMPTY) : null;
+	}
+
 	private static int nameWidth(Font font, String name) {
+		Component own = nameLook(name, 0);
+		if (own != null) return font.width(own);
 		boolean bold = VoidNameStyle.current().bold;
 		int total = 0;
 		for (int i = 0; i < name.length(); i++) total += font.width(letter(name.charAt(i), bold));
@@ -336,6 +359,11 @@ public final class VoidTitle {
 
 	/** Draws a name centred at (cx, y) in the current name style. Also used by the preview. */
 	public static void drawName(GuiGraphicsExtractor g, Font font, String name, float cx, float y, float scale, long now) {
+		Component own = nameLook(name, now);
+		if (own != null) {
+			drawAt(g, font, own, cx - font.width(own) * scale / 2f, y, scale);
+			return;
+		}
 		VoidNameStyle style = VoidNameStyle.current();
 		int total = 0;
 		for (int i = 0; i < name.length(); i++) total += font.width(letter(name.charAt(i), style.bold));

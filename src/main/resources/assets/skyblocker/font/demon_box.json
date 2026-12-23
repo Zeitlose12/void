@@ -1,0 +1,37 @@
+{
+	"providers": [
+		{
+			"type": "bitmap",
+			"file": "skyblocker:font/demon_box.png",
+			"height": 9,
+			"ascent": 8,
+			"chars": [
+				"\ue000\ue001\ue002\ue003\ue004\ue005\ue006\ue007\ue008\ue009\ue00a\ue00b",
+				"\ue020\ue021\ue022\ue023\ue024\ue025\ue026\ue027\ue028\ue029\ue02a\ue02b",
+				"\ue040\ue041\ue042\ue043\ue044\ue045\ue046\ue047\ue048\ue049\ue04a\ue04b",
+				"\ue060\ue061\ue062\ue063\ue064\ue065\ue066\ue067\ue068\ue069\ue06a\ue06b"
+			]
+		},
+		{
+			"type": "space",
+			"advances": {
+				"\ue101": -1,
+				"\ue102": -2,
+				"\ue103": -3,
+				"\ue104": -4,
+				"\ue105": -5,
+				"\ue106": -6,
+				"\ue107": -7,
+				"\ue108": -8,
+				"\ue109": -9,
+				"\ue10a": -10,
+				"\ue10b": -11,
+				"\ue10c": -12
+			}
+		},
+		{
+			"type": "reference",
+			"id": "minecraft:default"
+		}
+	]
+}

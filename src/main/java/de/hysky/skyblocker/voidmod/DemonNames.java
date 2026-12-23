@@ -506,12 +506,21 @@ public final class DemonNames {
 
 	/** {@code preview}: the Customize menu - always shows the Demon look, even over a name SBO paints in the game. */
 	public static Component restyle(Component original, String name, DemonNameLook.Look look, DemonNameLook.Where where, long now, boolean preview) {
+		return restyle(original, name, look, where, now, preview, null);
+	}
+
+	/**
+	 * {@code places} (4 x 2, or null): filled with where level, rank, name and symbol ended up in the returned text (boxes add
+	 * characters), -1 for a part that isn't there.
+	 */
+	static Component restyle(Component original, String name, DemonNameLook.Look look, DemonNameLook.Where where, long now, boolean preview, int @Nullable [][] places) {
 		List<Style> styles = new ArrayList<>();
 		String s = flatten(original, styles);
 		Spots spots;
 		synchronized (SPOTS) {
 			spots = SPOTS.computeIfAbsent(name + "|" + s, _ -> find(s, name));
 		}
+		if (places != null) for (int[] p : places) java.util.Arrays.fill(p, -1);
 		if (spots.nameFrom < 0) return original;
 		// another mod (SBO) already paints this name, level or rank: leave the whole line exactly as that mod made it
 		// the owner of the look decides: "Show my Demon name instead of my SBO name" (your own: the setting)
@@ -523,10 +532,13 @@ public final class DemonNames {
 		MutableComponent out = Component.empty();
 		int start = firstStart(ranges);
 		int i = 0;
+		int done = 0;
 		while (i < s.length()) {
 			if (i == start && !look.symbol.isEmpty() && shown(look.name, where)) {
 				int col = DemonNameLook.colors(look.name)[0];
 				out.append(Component.literal(look.symbol + " ").withStyle(Style.EMPTY.withColor(col)));
+				if (places != null) places[3] = new int[]{done, done + look.symbol.length()};
+				done += look.symbol.length() + 1;
 			}
 			int part = -1;
 			for (int k = 0; k < 3; k++) {
@@ -534,7 +546,13 @@ public final class DemonNames {
 			}
 			if (part >= 0) {
 				int to = ranges[part][1];
-				out.append(DemonNameLook.paint(s.substring(i, to), parts[part], now, styles.get(i)));
+				MutableComponent painted = DemonNameLook.paint(s.substring(i, to), parts[part], now, styles.get(i), where == DemonNameLook.Where.HEAD && !preview);
+				out.append(painted);
+				if (places != null) {
+					int length = painted.getString().length();
+					places[part] = new int[]{done, done + length};
+					done += length;
+				}
 				i = to;
 				continue;
 			}
@@ -542,6 +560,11 @@ public final class DemonNames {
 			int j = i + 1;
 			while (j < s.length() && styles.get(j).equals(styles.get(i)) && !startsAny(j, ranges) && j != start) j++;
 			out.append(Component.literal(s.substring(i, j)).withStyle(styles.get(i)));
+			if (places != null) for (int k = 0; k < 3; k++) {
+				if (ranges[k][0] >= i && ranges[k][0] < j) places[k][0] = done + ranges[k][0] - i;
+				if (ranges[k][1] > i && ranges[k][1] <= j) places[k][1] = done + ranges[k][1] - i;
+			}
+			done += j - i;
 			i = j;
 		}
 		return out;

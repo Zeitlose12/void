@@ -1472,7 +1472,7 @@ public class VoidMenuScreen extends Screen {
 		int bw = this.ui.width("Customize name ›") + 18;
 		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Customize name ›", true,
 				() -> this.minecraft.gui.setScreen(new DemonNameScreen(this)));
-		g.text(this.ui, Component.literal("Colours, effects and a symbol for your name"), l + 6, y + 4, Glass.TEXT_DIM, false);
+		g.text(this.ui, Component.literal("Colours, effects, boxes and a symbol for your name"), l + 6, y + 4, Glass.TEXT_DIM, false);
 		y += 22;
 		// your look as others see it (still version, like chat)
 		DemonNameLook.Look mine = DemonNames.mine();

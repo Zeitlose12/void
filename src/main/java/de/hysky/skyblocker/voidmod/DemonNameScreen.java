@@ -231,17 +231,14 @@ public class DemonNameScreen extends Screen {
 		g.centeredText(ui, Component.literal(hint), (x0 + x1) / 2, y1 - 24, 0xFFEEF0F5);
 
 		// the name tag over the head: symbol, level, rank, name - each part can be clicked
-		Component tag = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.HEAD, now, true);
-		String text = tag.getString();
-		DemonNames.Spots spots = DemonNames.find(text, playerName());
+		int[][] ranges = new int[4][2];
+		Component tag = DemonNames.restyle(baseTag(), playerName(), look(), DemonNameLook.Where.HEAD, now, true, ranges);
 		int width = this.font.width(tag);
 		int nx = (x0 + x1) / 2 - width / 2;
 		int ny = y0 + 46;
 		g.fill(nx - 3, ny - 2, nx + width + 3, ny + 10, 0x40000000);
 		g.text(this.font, tag, nx, ny, 0xFFFFFFFF, true);
 		badgeLine(g, mx, my, (x0 + x1) / 2, ny - 15, now);
-		int[][] ranges = {{spots.levelFrom(), spots.levelTo()}, {spots.rankFrom(), spots.rankTo()}, {spots.nameFrom(), spots.nameTo()},
-				{look().symbol.isEmpty() ? -1 : 0, look().symbol.isEmpty() ? -1 : look().symbol.length()}};
 		for (int k = 0; k < 4; k++) {
 			final int index = k;
 			int[] r = ranges[k];
@@ -418,12 +415,12 @@ public class DemonNameScreen extends Screen {
 		for (int i = 0; i < EFFECTS.length; i++) {
 			String[] e = EFFECTS[i];
 			int ex = x0 + 6 + (i % 2) * (tw + 4);
-			int ey = y + (i / 2) * 22;
+			int ey = y + (i / 2) * 18;
 			boolean on = e[0].equals(p.effect);
-			boolean h = DemonCanvas.over(mx, my, ex, ey, ex + tw, ey + 18);
-			Glass.round(g, ex, ey, ex + tw, ey + 18, on ? Glass.argb(0.30f, Glass.accentRgb()) : Glass.argb(h ? 0.10f : 0.05f, 0xFFFFFF));
-			if (on) Glass.rimColor(g, ex, ey, ex + tw, ey + 18, 0.7f, Glass.accentRgb());
-			g.text(ui, Component.literal(e[1]), ex + 5, ey + 5, on ? Glass.TEXT : Glass.TEXT_DIM, false);
+			boolean h = DemonCanvas.over(mx, my, ex, ey, ex + tw, ey + 16);
+			Glass.round(g, ex, ey, ex + tw, ey + 16, on ? Glass.argb(0.30f, Glass.accentRgb()) : Glass.argb(h ? 0.10f : 0.05f, 0xFFFFFF));
+			if (on) Glass.rimColor(g, ex, ey, ex + tw, ey + 16, 0.7f, Glass.accentRgb());
+			g.text(ui, Component.literal(e[1]), ex + 5, ey + 4, on ? Glass.TEXT : Glass.TEXT_DIM, false);
 			// the effect live on a short word
 			DemonNameLook.Part sample = p.copy();
 			sample.effect = e[0];
@@ -432,12 +429,14 @@ public class DemonNameScreen extends Screen {
 			sample.italic = false;
 			sample.underline = false;
 			sample.strike = false;
+			sample.box = DemonNameBox.NONE;
+			sample.small = false;
 			if (sample.colors.isEmpty()) sample.colors = new ArrayList<>(List.of("#FF6AD5", "#9B6BFF"));
 			Component word = DemonNameLook.paint("Demon", sample, now, Style.EMPTY);
-			g.text(this.font, word, ex + tw - this.font.width(word) - 5, ey + 5, 0xFFFFFFFF, false);
-			canvas.hit(ex, ey, ex + tw, ey + 18, () -> p.effect = e[0]);
+			g.text(this.font, word, ex + tw - this.font.width(word) - 5, ey + 4, 0xFFFFFFFF, false);
+			canvas.hit(ex, ey, ex + tw, ey + 16, () -> p.effect = e[0]);
 		}
-		y += 46;
+		y += 38;
 		g.text(ui, Component.literal("Speed"), x0 + 8, y + 2, Glass.TEXT_DIM, false);
 		int sx0 = x0 + 50;
 		int sx1 = x1 - 16;
@@ -458,6 +457,8 @@ public class DemonNameScreen extends Screen {
 			setSpeed(canvas.x(this.mouseX));
 		});
 		y += 18;
+		boxRow(g, mx, my, x0, x1, y, p, now);
+		y += 20;
 		g.text(ui, Component.literal("Style"), x0 + 8, y + 4, Glass.TEXT_DIM, false);
 		String[] st = {"B", "I", "U", "S"};
 		boolean[] on = {p.bold, p.italic, p.underline, p.strike};
@@ -479,6 +480,15 @@ public class DemonNameScreen extends Screen {
 				if (index == 3) p.strike = !p.strike;
 			});
 		}
+		// small capitals
+		int cx = x0 + 50 + 4 * 22;
+		boolean capsHover = DemonCanvas.over(mx, my, cx, y, x1 - 8, y + 16);
+		Glass.round(g, cx, y, x1 - 8, y + 16, p.small ? Glass.argb(0.34f, Glass.accentRgb()) : Glass.argb(capsHover ? 0.12f : 0.06f, 0xFFFFFF));
+		g.centeredText(this.font, Component.literal("Caps").withStyle(DemonNameBox.small(Style.EMPTY)), (cx + x1 - 8) / 2, y + 4, p.small ? Glass.TEXT : Glass.TEXT_DIM);
+		canvas.hit(cx, y, x1 - 8, y + 16, () -> {
+			p.small = !p.small;
+			needsColour(p);
+		});
 		y += 22;
 		canvas.button(g, ui, mx, my, x0 + 6, Math.min(y, y1 - 22), x1 - x0 - 12, 16, "Use for all parts", false, () -> {
 			for (int k = 0; k < 3; k++) {
@@ -494,6 +504,37 @@ public class DemonNameScreen extends Screen {
 			}
 			say("All parts use these colours now", 0xFF97C459);
 		});
+	}
+
+	/** The boxes a part can sit on: a small sample of each, its name on the left while the mouse is over it. */
+	private void boxRow(GuiGraphicsExtractor g, int mx, int my, int x0, int x1, int y, DemonNameLook.Part p, long now) {
+		String label = "Box";
+		int n = DemonNameBox.BOXES.size();
+		int w = (x1 - 8 - (x0 + 50) + 3) / n;
+		for (int i = 0; i < n; i++) {
+			String box = DemonNameBox.BOXES.get(i);
+			int bx = x0 + 50 + i * w;
+			boolean on = box.equals(p.box);
+			boolean h = DemonCanvas.over(mx, my, bx, y, bx + w - 3, y + 16);
+			Glass.round(g, bx, y, bx + w - 3, y + 16, on ? Glass.argb(0.34f, Glass.accentRgb()) : Glass.argb(h ? 0.12f : 0.06f, 0xFFFFFF));
+			if (on) Glass.rimColor(g, bx, y, bx + w - 3, y + 16, 0.7f, Glass.accentRgb());
+			DemonNameLook.Part sample = new DemonNameLook.Part();
+			sample.colors = p.colors.isEmpty() ? new ArrayList<>(List.of("#FF6AD5", "#9B6BFF")) : p.colors;
+			sample.gradient = p.gradient;
+			sample.box = box;
+			g.centeredText(this.font, DemonNameLook.paint("A", sample, now, Style.EMPTY), bx + (w - 3) / 2, y + 4, 0xFFFFFFFF);
+			if (h) label = box.charAt(0) + box.substring(1).toLowerCase(Locale.ROOT);
+			canvas.hit(bx, y, bx + w - 3, y + 16, () -> {
+				p.box = box;
+				if (DemonNameBox.boxed(p)) needsColour(p);
+			});
+		}
+		g.text(ui, Component.literal(label), x0 + 8, y + 4, Glass.TEXT_DIM, false);
+	}
+
+	/** A box or small capitals only show on a part Demon colours: a part without colours gets a first one. */
+	private static void needsColour(DemonNameLook.Part p) {
+		if (p.colors.isEmpty()) p.colors.add("#FF6AD5");
 	}
 
 	private void symbols(GuiGraphicsExtractor g, int mx, int my, int x0, int y, int x1) {
