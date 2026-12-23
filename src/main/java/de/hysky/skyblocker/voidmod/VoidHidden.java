@@ -54,6 +54,11 @@ public final class VoidHidden {
 			"skyblocker.config.dungeons.batMessage",
 			"skyblocker.config.dungeons.mimicMessage",
 			"skyblocker.config.dungeons.princeMessage",
+			"skyblocker.config.dungeons.dungeonScore.enableDungeonScoreMessage",
+			"skyblocker.config.dungeons.dungeonScore.enableDungeonCryptsMessage",
+			"skyblocker.config.dungeons.dungeonScore.dungeonCryptsMessage",
+			"skyblocker.config.dungeons.spiritLeapOverlay.enableLeapMessage",
+			"skyblocker.config.dungeons.spiritLeapOverlay.leapMessage",
 			"skyblocker.config.dungeons.bloodCampHelper");
 
 	/**
