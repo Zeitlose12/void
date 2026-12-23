@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
@@ -267,12 +268,18 @@ public final class DemonBuddies {
 		}
 		if (p.fishing != null) return "fishing";
 		if (own && mc.gui.screen() == null && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown() && "digging".equals(tool(p.getMainHandItem())))) m.swungAt = now;
+		m.air = p.onGround() || p.isInWater() || p.onClimbable() || p.isPassenger() ? 0 : m.air + 1;
 		if (m.swungAt != m.workAt) {
 			m.workAt = m.swungAt;
 			m.work = tool(p.getMainHandItem());
 		}
-		if (now - m.swungAt < (m.work.equals("digging") ? DIG_MS : SWING_MS)) return m.work;
-		m.air = p.onGround() || p.isInWater() || p.onClimbable() || p.isPassenger() ? 0 : m.air + 1;
+		if (m.work.equals("digging")) {
+			// off to the next burrow: it stops digging as soon as you jump, and soon when you walk on
+			boolean moving = Math.abs(p.getX() - p.xo) + Math.abs(p.getZ() - p.zo) > 0.05;
+			if (m.air < 4 && now - m.swungAt < (moving ? 400 : DIG_MS)) return m.work;
+		} else if (now - m.swungAt < SWING_MS) {
+			return m.work;
+		}
 		// a normal jump is shorter than this
 		if (m.air > 15 || own && p.getAbilities().flying) return "fall";
 		double dx = p.getX() - p.xo;
@@ -288,7 +295,12 @@ public final class DemonBuddies {
 	private static void aim(Minecraft mc, Player me) {
 		String doing = mind(me.getUUID()).doing;
 		long now = System.currentTimeMillis();
-		if (doing.equals("combat") && mc.hitResult instanceof EntityHitResult hit) {
+		if (targetMob != null && gone(targetMob)) {
+			// killed: back at once
+			target = null;
+			targetMob = null;
+		}
+		if (doing.equals("combat") && mc.hitResult instanceof EntityHitResult hit && !gone(hit.getEntity())) {
 			targetMob = hit.getEntity();
 			target = middle(targetMob, 1);
 			targetAt = now;
@@ -302,14 +314,18 @@ public final class DemonBuddies {
 		}
 	}
 
+	private static boolean gone(Entity e) {
+		return e.isRemoved() || e instanceof LivingEntity l && l.isDeadOrDying();
+	}
+
 	private static Vec3 middle(Entity e, float partial) {
 		return e.getPosition(partial).add(0, Math.min(1.2, e.getBbHeight() * 0.5), 0);
 	}
 
 	/** Where the thing you hit is, or null. */
 	static @Nullable Vec3 target(float partial) {
-		// a mob that is gone keeps its last place
-		if (targetMob != null && !targetMob.isRemoved()) target = middle(targetMob, partial);
+		if (targetMob != null && gone(targetMob)) return null;
+		if (targetMob != null) target = middle(targetMob, partial);
 		return target;
 	}
 

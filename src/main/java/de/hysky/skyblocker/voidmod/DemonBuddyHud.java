@@ -92,9 +92,10 @@ public final class DemonBuddyHud {
 			// from block to block it glides instead of jumping
 			goal = goal == null || goal.distanceToSqr(target) > 100 ? target : goal.lerp(target, 1 - Math.exp(-ms * 0.014));
 		}
-		if (goal != null) there = project(g, mc, s, goal, side);
+		// on the way back it starts from where it was on the screen, so turning around doesn't throw it about
+		if (target != null) there = project(g, mc, s, goal, side, way <= 0 ? 1 : (float) (1 - Math.exp(-ms * 0.03)));
 		boolean go = target != null && there;
-		way = Mth.clamp(way + (go ? ms / 380f : -ms / 600f), 0, 1);
+		way = Mth.clamp(way + (go ? ms / 300f : -ms / 350f), 0, 1);
 		if (way <= 0 && !go) goal = null;
 		float u = ease(way);
 
@@ -120,7 +121,7 @@ public final class DemonBuddyHud {
 	}
 
 	/** Works out where it hovers beside the thing you hit; false if that is not in front of you. */
-	private static boolean project(GuiGraphicsExtractor g, Minecraft mc, DemonBuddySettings s, Vec3 goal, int side) {
+	private static boolean project(GuiGraphicsExtractor g, Minecraft mc, DemonBuddySettings s, Vec3 goal, int side, float glide) {
 		Camera camera = mc.gameRenderer.mainCamera();
 		Vector3fc left = camera.leftVector();
 		Vector3fc ahead = camera.forwardVector();
@@ -132,8 +133,10 @@ public final class DemonBuddyHud {
 		Vec3 on = mc.gameRenderer.projectPointToScreen(p);
 		if (Math.abs(on.x) > 1.3 || Math.abs(on.y) > 1.3) return false;
 		float half = 11 * UNIT * s.hudSize / 100f;
-		goalX = Mth.clamp((float) ((on.x + 1) / 2 * g.guiWidth()), half, Math.max(half, g.guiWidth() - half));
-		goalY = Mth.clamp((float) ((1 - on.y) / 2 * g.guiHeight()), half, Math.max(half, g.guiHeight() - half));
+		float x = Mth.clamp((float) ((on.x + 1) / 2 * g.guiWidth()), half, Math.max(half, g.guiWidth() - half));
+		float y = Mth.clamp((float) ((1 - on.y) / 2 * g.guiHeight()), half, Math.max(half, g.guiHeight() - half));
+		goalX = Mth.lerp(glide, goalX, x);
+		goalY = Mth.lerp(glide, goalY, y);
 		// smaller when it is far away
 		goalSize = (float) Mth.clamp(3.4 / far, 0.55, 1);
 		return true;
