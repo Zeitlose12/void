@@ -24,7 +24,7 @@ public final class DemonAuraMotion {
 		}
 	}
 
-	/** Flat pictures on the ground. */
+	/** Flat pictures on the ground, about a player pixel above it (closer and they flicker with the block below). */
 	public enum Flat { LIGHT, SEAL, WATER }
 
 	/** One aura: its key (saved and sent), its name and line in the menu, and the ready-made colours. */
@@ -91,25 +91,36 @@ public final class DemonAuraMotion {
 		return Math.cos(v);
 	}
 
+	/** How many of the big things (fish, ravens, skulls, fins) an amount means: 1 at the lowest, up to four. */
+	static int many(double amount, int normal) {
+		int more = amount < 0.75 ? -1 : amount < 1.15 ? 0 : amount < 1.35 ? 1 : 2;
+		return Math.max(1, normal + more);
+	}
+
 	/** {@code t} seconds (already times the speed), {@code amount} and {@code size} 1 = normal. */
 	public static void draw(String id, double t, double amount, double size, int color, Out out) {
+		draw(id, t, amount, amount, size, color, out);
+	}
+
+	/** {@code picked}: the amount the player chose, also when {@code amount} is lower because the player is far away. */
+	public static void draw(String id, double t, double amount, double picked, double size, int color, Out out) {
 		switch (id) {
-			case "KOI" -> koi(t, amount, size, color, out);
-			case "SHARK" -> shark(t, amount, size, color, out);
+			case "KOI" -> koi(t, amount, picked, size, color, out);
+			case "SHARK" -> shark(t, amount, picked, size, color, out);
 			case "SHADOW" -> shadow(t, amount, size, color, out);
-			case "RAVENS" -> ravens(t, amount, size, color, out);
-			case "HALO" -> halo(t, amount, size, color, out);
+			case "RAVENS" -> ravens(t, amount, picked, size, color, out);
+			case "HALO" -> halo(t, amount, picked, size, color, out);
 			case "SAKURA" -> sakura(t, amount, size, color, out);
-			case "HUNTRESS" -> huntress(t, amount, size, color, out);
+			case "HUNTRESS" -> huntress(t, amount, picked, size, color, out);
 			case "GEODE" -> geode(t, amount, size, color, out);
 			case "GROVE" -> grove(t, amount, size, color, out);
-			case "HELLGATE" -> hellgate(t, amount, size, color, out);
+			case "HELLGATE" -> hellgate(t, amount, picked, size, color, out);
 			default -> { }
 		}
 	}
 
 	private static void sakura(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.LIGHT, 0.25, 52, 0, 0.34, c);
+		o.flat(Flat.LIGHT, 0.9, 52, 0, 0.34, c);
 		int n = count(20 * amount);
 		for (int k = 0; k < 2; k++) {
 			for (int i = 0; i < n; i++) {
@@ -138,17 +149,18 @@ public final class DemonAuraMotion {
 		for (int i = 0; i < g; i++) {
 			double a = i * 2.4 + rnd(i);
 			double r = (7 + rnd(i, 3) * 8) * size;
-			o.piece(Model.PETAL, c, cos(a) * r, 0.5, sin(a) * r, 1.57, i, 0, 0.62);
+			o.piece(Model.PETAL, c, cos(a) * r, 1.3, sin(a) * r, 1.57, i, 0, 0.62);
 		}
 	}
 
-	private static void huntress(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.LIGHT, 0.25, 50, 0, 0.24, c);
+	private static void huntress(double t, double amount, double picked, double size, int c, Out o) {
+		o.flat(Flat.LIGHT, 0.9, 50, 0, 0.24, c);
 		double y = 27.5 + sin(t * 1.2) * 0.7;
 		o.piece(Model.CRESCENT, c, 1.5, y + 1, -9 * size, 0, sin(t * 0.6) * 0.14, 0.2 + sin(t * 0.8) * 0.05, 1.85 * size);
 		o.glow(0, y + 1, -10.5 * size, 62 * size, 0.46, c);
-		for (int i = 0; i < 3; i++) {
-			double a = t * 1.9 + i * T / 3;
+		int arrows = many(picked, 3);
+		for (int i = 0; i < arrows; i++) {
+			double a = t * 1.9 + i * T / arrows;
 			double r = 15 * size;
 			o.piece(Model.ARROW, c, cos(a) * r, 16 + sin(a + 0.6) * 5.5, -sin(a) * r, -Math.PI / 2 + cos(a + 0.6) * 0.34, a + Math.PI, 0, 0.98);
 			for (int j = 1; j <= 2; j++) o.glow(cos(a - j * 0.3) * r, 16 + sin(a - j * 0.3 + 0.6) * 5.5, -sin(a - j * 0.3) * r, 7 - j * 2, 0.3, c);
@@ -170,7 +182,7 @@ public final class DemonAuraMotion {
 	}
 
 	private static void geode(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.LIGHT, 0.25, 56, 0, 0.36, c);
+		o.flat(Flat.LIGHT, 0.9, 56, 0, 0.36, c);
 		int big = count(6 * amount);
 		for (int i = 0; i < big; i++) {
 			double a = 0.7 * t + i * T / big;
@@ -203,7 +215,7 @@ public final class DemonAuraMotion {
 	}
 
 	private static void grove(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.LIGHT, 0.25, 54, 0, 0.2, 0xFFD95E);
+		o.flat(Flat.LIGHT, 0.9, 54, 0, 0.2, 0xFFD95E);
 		o.piece(Model.WREATH, c, 0, 1.6, 0, 0, t * 0.12, 0, size);
 		int n = count(28 * amount);
 		for (int i = 0; i < n; i++) {
@@ -226,11 +238,12 @@ public final class DemonAuraMotion {
 		}
 	}
 
-	private static void hellgate(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.LIGHT, 0.25, 62, 0, 0.22, c);
-		o.flat(Flat.SEAL, 0.4, 46 * size * (1 + 0.02 * sin(t * 3)), t * 0.35, 0.42 + 0.1 * sin(t * 1.6), c);
-		for (int i = 0; i < 2; i++) {
-			double a = -t * 0.8 - i * Math.PI;
+	private static void hellgate(double t, double amount, double picked, double size, int c, Out o) {
+		o.flat(Flat.LIGHT, 0.9, 62, 0, 0.22, c);
+		o.flat(Flat.SEAL, 1.2, 46 * size * (1 + 0.02 * sin(t * 3)), t * 0.35, 0.42 + 0.1 * sin(t * 1.6), c);
+		int skulls = many(picked, 2);
+		for (int i = 0; i < skulls; i++) {
+			double a = -t * 0.8 - i * T / skulls;
 			double r = 15.5 * size;
 			double y = 17 + sin(t * 1.5 + i * 2.1) * 4.5;
 			o.piece(Model.SKULL, c, cos(a) * r, y, sin(a) * r, 0.05, -a + Math.PI - 0.95, sin(t * 2 + i) * 0.08, 1.2);
@@ -252,9 +265,10 @@ public final class DemonAuraMotion {
 		}
 	}
 
-	private static void koi(double t, double amount, double size, int c, Out o) {
-		for (int i = 0; i < 2; i++) {
-			double a = t * 0.85 + i * Math.PI;
+	private static void koi(double t, double amount, double picked, double size, int c, Out o) {
+		int fish = many(picked, 2);
+		for (int i = 0; i < fish; i++) {
+			double a = t * 0.85 + i * T / fish;
 			double r = 15.5 * size;
 			double y = 17 + sin(t * 0.9 + i * 2.4) * 7;
 			double s = 1.12 * size;
@@ -264,8 +278,8 @@ public final class DemonAuraMotion {
 			double z = sin(a) * r;
 			double k = -4.5 * s;
 			double lean = -cos(t * 0.9 + i * 2.4) * 0.32;
-			o.piece(i == 0 ? Model.KOI : Model.KOI2, c, x, y, z, lean, turn, 0, s);
-			o.piece(i == 0 ? Model.KOITAIL : Model.KOITAIL2, c, x + sin(turn) * k, y, z + cos(turn) * k, lean, turn - w * 3.4, 0, s);
+			o.piece(i % 2 == 0 ? Model.KOI : Model.KOI2, c, x, y, z, lean, turn, 0, s);
+			o.piece(i % 2 == 0 ? Model.KOITAIL : Model.KOITAIL2, c, x + sin(turn) * k, y, z + cos(turn) * k, lean, turn - w * 3.4, 0, s);
 		}
 		int n = count(6 * amount);
 		for (int i = 0; i < n; i++) {
@@ -276,22 +290,25 @@ public final class DemonAuraMotion {
 		}
 	}
 
-	private static void shark(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.WATER, 0.35, 46 * size, t * 0.12, 0.9, 0xFFFFFF);
-		double a = t * 1.15;
+	private static void shark(double t, double amount, double picked, double size, int c, Out o) {
+		o.flat(Flat.WATER, 1.1, 46 * size, t * 0.12, 0.9, 0xFFFFFF);
 		double r = 17.2 * size;
-		o.piece(Model.FIN, c, cos(a) * r, 5.6 + sin(t * 1.7) * 1.1, sin(a) * r, 0, -a, sin(t * 2) * 0.1 - 0.12, 1.75 * size);
+		int fins = many(picked, 1);
 		int n = count(9 * amount);
-		for (int i = 0; i < n; i++) {
-			double u = part((double) i / n + t * 1.1);
-			double b = a - 0.16 - u * 0.75;
-			double off = (i % 2 == 1 ? 1 : -1) * (1.2 + u * 3);
-			o.piece(Model.DROP, c, cos(b) * (r + off), 0.6 + sin(u * Math.PI) * 4.2, sin(b) * (r + off), 0, t, 0, 1 - u * 0.8);
+		for (int f = 0; f < fins; f++) {
+			double a = t * 1.15 + f * T / fins;
+			o.piece(Model.FIN, c, cos(a) * r, 5.6 + sin(t * 1.7 + f * 2) * 1.1, sin(a) * r, 0, -a, sin(t * 2 + f) * 0.1 - 0.12, 1.75 * size);
+			for (int i = 0; i < n; i++) {
+				double u = part((double) i / n + t * 1.1);
+				double b = a - 0.16 - u * 0.75;
+				double off = (i % 2 == 1 ? 1 : -1) * (1.2 + u * 3);
+				o.piece(Model.DROP, c, cos(b) * (r + off), 0.6 + sin(u * Math.PI) * 4.2, sin(b) * (r + off), 0, t, 0, 1 - u * 0.8);
+			}
 		}
 	}
 
 	private static void shadow(double t, double amount, double size, int c, Out o) {
-		o.flat(Flat.LIGHT, 0.25, 54, 0, 0.8, 0x000000);
+		o.flat(Flat.LIGHT, 0.9, 54, 0, 0.8, 0x000000);
 		int n = count(26 * amount);
 		for (int i = 0; i < n; i++) {
 			double u = part((double) i / n + t * 0.11);
@@ -308,9 +325,10 @@ public final class DemonAuraMotion {
 		}
 	}
 
-	private static void ravens(double t, double amount, double size, int c, Out o) {
-		for (int i = 0; i < 2; i++) {
-			double a = t * 1.05 + i * Math.PI;
+	private static void ravens(double t, double amount, double picked, double size, int c, Out o) {
+		int birds = many(picked, 2);
+		for (int i = 0; i < birds; i++) {
+			double a = t * 1.05 + i * T / birds;
 			double r = 16.5 * size;
 			double y = 25 + sin(t * 0.8 + i * 2) * 4;
 			double x = cos(a) * r;
@@ -331,11 +349,11 @@ public final class DemonAuraMotion {
 		}
 	}
 
-	private static void halo(double t, double amount, double size, int c, Out o) {
+	private static void halo(double t, double amount, double picked, double size, int c, Out o) {
 		double y = 36.6 + sin(t * 1.3) * 0.6;
 		o.piece(Model.HALO, c, 0, y, -0.6, -0.2 + sin(t * 0.9) * 0.03, t * 0.45, 0, 1.08 * size);
 		o.glow(0, y, -0.6, 21 * size, 0.22, c);
-		int n = count(4 * amount);
+		int n = count(4 * amount * picked * picked);
 		for (int i = 0; i < n; i++) {
 			double u = part((double) i / n + t * 0.16);
 			double a = i * 2.4 + t * 0.45;

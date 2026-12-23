@@ -25,6 +25,8 @@ final class DemonAuraModels {
 
 	private static Mesh @Nullable [] meshes;
 	private static boolean failed;
+	/** 1.5 pixels of a 1080p screen as a solid angle. */
+	private static final float TINY = 2.5e-6f;
 	private static final Map<Long, int[]> COLORS = new HashMap<>();
 
 	private DemonAuraModels() {}
@@ -112,12 +114,18 @@ final class DemonAuraModels {
 			float x = ax[0] * px + ax[3] * py + ax[6] * pz + m.m30();
 			float y = ax[1] * px + ax[4] * py + ax[7] * pz + m.m31();
 			float z = ax[2] * px + ax[5] * py + ax[8] * pz + m.m32();
-			if (!flat && nx * x + ny * y + nz * z > 0) continue;
+			float away = nx * x + ny * y + nz * z;
+			if (!flat && away > 0) continue;
 			// each edge runs along one axis of the model
 			int u = (d / 2 + 1) % 3;
 			int v = (d / 2 + 2) % 3;
 			float ul = at[o + 3 + u];
 			float vl = at[o + 6 + v];
+			if (!flat) {
+				// smaller than about a pixel and a half on the screen: nobody sees it (mostly auras of players further away)
+				float far = x * x + y * y + z * z;
+				if (-away * ul * vl * len * len < TINY * far * (float) Math.sqrt(far)) continue;
+			}
 			float ux = ax[u * 3] * ul;
 			float uy = ax[u * 3 + 1] * ul;
 			float uz = ax[u * 3 + 2] * ul;

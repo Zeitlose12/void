@@ -32,7 +32,7 @@
 		{
 			"type": "bitmap",
 			"file": "skyblocker:font/demon_small.png",
-			"height": 5,
+			"height": 7,
 			"ascent": 6,
 			"chars": [
 				"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -41,7 +41,7 @@
 		{
 			"type": "bitmap",
 			"file": "skyblocker:font/demon_small.png",
-			"height": 5,
+			"height": 7,
 			"ascent": 6,
 			"chars": [
 				"abcdefghijklmnopqrstuvwxyz"
@@ -50,7 +50,7 @@
 		{
 			"type": "bitmap",
 			"file": "skyblocker:font/demon_small_digits.png",
-			"height": 5,
+			"height": 7,
 			"ascent": 6,
 			"chars": [
 				"0123456789+_[]"

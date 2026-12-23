@@ -61,4 +61,21 @@ public record GuiCustomShapeRenderState(
 			}
 		}
 	}
+
+	/** Demon: many 16x16 sprites of one texture as one element. {@code quads} (x, y, ARGB color) may be filled until the frame is rendered. */
+	public record Sprites(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f matrix, it.unimi.dsi.fastutil.ints.IntArrayList quads,
+			float u0, float u1, float v0, float v1, @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements GuiElementRenderState {
+		@Override
+		public void buildVertices(VertexConsumer out) {
+			for (int i = 0; i < quads.size(); i += 3) {
+				int x = quads.getInt(i);
+				int y = quads.getInt(i + 1);
+				int color = quads.getInt(i + 2);
+				out.addVertexWith2DPose(matrix, x, y).setUv(u0, v0).setColor(color);
+				out.addVertexWith2DPose(matrix, x, y + 16).setUv(u0, v1).setColor(color);
+				out.addVertexWith2DPose(matrix, x + 16, y + 16).setUv(u1, v1).setColor(color);
+				out.addVertexWith2DPose(matrix, x + 16, y).setUv(u1, v0).setColor(color);
+			}
+		}
+	}
 }

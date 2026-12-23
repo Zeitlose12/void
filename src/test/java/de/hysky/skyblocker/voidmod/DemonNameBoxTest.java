@@ -58,4 +58,20 @@ public class DemonNameBoxTest {
 		p.colors = List.of("#FF6AD5", "#9B6BFF");
 		Assertions.assertEquals("Grundsteuer", DemonNameLook.paint("Grundsteuer", p, 0, Style.EMPTY).getString());
 	}
+
+	/** Minecraft refuses a whole font if a sheet's ascent is more than its height - then every letter is an empty box. */
+	@Test
+	void fontsLoad() throws java.io.IOException {
+		for (String name : new String[]{"demon_box", "demon_box_small"}) {
+			try (java.io.InputStream in = DemonNameBoxTest.class.getResourceAsStream("/assets/skyblocker/font/" + name + ".json")) {
+				Assertions.assertNotNull(in);
+				com.google.gson.JsonObject font = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+				for (com.google.gson.JsonElement e : font.getAsJsonArray("providers")) {
+					com.google.gson.JsonObject p = e.getAsJsonObject();
+					if (!p.get("type").getAsString().equals("bitmap")) continue;
+					Assertions.assertTrue(p.get("ascent").getAsInt() <= p.get("height").getAsInt(), name + " " + p.get("file"));
+				}
+			}
+		}
+	}
 }

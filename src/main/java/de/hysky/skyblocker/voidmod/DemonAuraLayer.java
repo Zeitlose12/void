@@ -93,7 +93,7 @@ public final class DemonAuraLayer extends RenderLayer<AvatarRenderState, PlayerM
 		// the same clock for everyone, so all see the same picture
 		double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0 * (look.speed() / 100.0);
 		Picture p = new Picture();
-		DemonAuraMotion.draw(look.id(), t, amount, look.size() / 100.0, look.color(), p);
+		DemonAuraMotion.draw(look.id(), t, amount, look.amount() / 100.0, look.size() / 100.0, look.color(), p);
 
 		pose.pushPose();
 		// from the player model's space (upside down, feet at 1.5) to player pixels with the feet at 0
@@ -103,9 +103,9 @@ public final class DemonAuraLayer extends RenderLayer<AvatarRenderState, PlayerM
 		// doesn't swing around when you turn - only the moon stays at your back
 		if (!menu && !"HUNTRESS".equals(look.id())) pose.mulPose(new Matrix4f().rotationY((float) Math.toRadians(state.bodyRot)));
 
-		if (!p.waters.isEmpty()) flats(pose, collector, RenderTypes.entityTranslucent(WATER, false), p.waters, soft(light), menu);
-		if (!p.lights.isEmpty()) flats(pose, collector, RenderTypes.eyes(GLOW), p.lights, FULL_LIGHT, menu);
-		if (!p.seals.isEmpty()) flats(pose, collector, RenderTypes.eyes(SEAL), p.seals, FULL_LIGHT, menu);
+		if (!p.waters.isEmpty()) flats(pose, collector, RenderTypes.entityTranslucent(WATER, false), p.waters, soft(light), false);
+		if (!p.lights.isEmpty()) flats(pose, collector, RenderTypes.eyes(GLOW), p.lights, FULL_LIGHT, true);
+		if (!p.seals.isEmpty()) flats(pose, collector, RenderTypes.eyes(SEAL), p.seals, FULL_LIGHT, true);
 		if (!p.pieces.isEmpty()) {
 			collector.submitCustomGeometry(pose, RenderTypes.entityCutout(WHITE, false), (at, out) -> {
 				Matrix4f m = new Matrix4f();
@@ -147,7 +147,8 @@ public final class DemonAuraLayer extends RenderLayer<AvatarRenderState, PlayerM
 		}
 	}
 
-	private static void flats(PoseStack pose, SubmitNodeCollector collector, RenderType type, List<Flat> flats, int light, boolean menu) {
+	/** {@code bothSides}: the water's render type shows both sides anyway - twice at the same place would flicker. */
+	private static void flats(PoseStack pose, SubmitNodeCollector collector, RenderType type, List<Flat> flats, int light, boolean bothSides) {
 		collector.submitCustomGeometry(pose, type, (at, out) -> {
 			Vector3f c = new Vector3f();
 			Vector3f a = new Vector3f();
@@ -161,7 +162,7 @@ public final class DemonAuraLayer extends RenderLayer<AvatarRenderState, PlayerM
 				at.pose().transformDirection(cos, 0, -sin, a);
 				at.pose().transformDirection(-sin, 0, -cos, b);
 				at.pose().transformDirection(0, 1, 0, n).normalize();
-				square(out, c, a.x, a.y, a.z, b.x, b.y, b.z, f.color, light, n.x, n.y, n.z, true);
+				square(out, c, a.x, a.y, a.z, b.x, b.y, b.z, f.color, light, n.x, n.y, n.z, bothSides);
 			}
 		});
 	}
