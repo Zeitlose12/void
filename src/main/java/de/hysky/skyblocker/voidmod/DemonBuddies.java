@@ -42,7 +42,7 @@ import de.hysky.skyblocker.utils.scheduler.Scheduler;
 /**
  * The buddy: a small dye (or a small you) that walks next to you in third person and stands next to your inventory. Only for
  * looks: it reads what your player is doing and plays the matching animation, it never does anything in the game itself.
- * Never in first person, never next to an invisible player.
+ * In first person there can be a small one on the HUD (DemonBuddyHud). Never next to an invisible player.
  */
 public final class DemonBuddies {
 	private static final Logger LOGGER = LogUtils.getLogger();
@@ -204,7 +204,7 @@ public final class DemonBuddies {
 		}
 		DemonBuddySettings s = settings();
 		if (++ticks % 10 == 0) findNear(mc, s);
-		boolean own = s.on && s.showWorld && !mc.options.getCameraType().isFirstPerson();
+		boolean own = s.on && (mc.options.getCameraType().isFirstPerson() ? s.showHud : s.showWorld);
 		if (!own && near.isEmpty()) return;
 		if (own) watch(mc, mc.player, true);
 		for (Player p : mc.level.players()) if (near.contains(p.getUUID())) watch(mc, p, false);

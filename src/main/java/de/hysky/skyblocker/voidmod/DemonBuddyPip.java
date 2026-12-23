@@ -4,6 +4,8 @@ import java.util.List;
 
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
@@ -47,6 +49,14 @@ public final class DemonBuddyPip<T extends DemonBuddyPip.Picture> extends Pictur
 		}
 	}
 
+	/** The one on the HUD; {@code pose} moves it by parts of a pixel without drawing it again. */
+	public record Hud(List<Figure> figures, Object key, int x0, int y0, int x1, int y1, Matrix3x2fc pose, @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements Picture {
+		@Override
+		public float scale() {
+			return 1;
+		}
+	}
+
 	private final Class<T> type;
 	private @Nullable Object drawn;
 
@@ -58,6 +68,7 @@ public final class DemonBuddyPip<T extends DemonBuddyPip.Picture> extends Pictur
 	public static void init() {
 		PictureInPictureRendererRegistry.register(_ -> new DemonBuddyPip<>(Main.class));
 		PictureInPictureRendererRegistry.register(_ -> new DemonBuddyPip<>(Small.class));
+		PictureInPictureRendererRegistry.register(_ -> new DemonBuddyPip<>(Hud.class));
 	}
 
 	/** Puts a picture on the screen; the rectangle is in real GUI pixels (no scaled pose). */
@@ -68,6 +79,16 @@ public final class DemonBuddyPip<T extends DemonBuddyPip.Picture> extends Pictur
 		if (bounds == null) return;
 		Object key = List.of(figures, DemonBuddySkins.version());
 		g.guiRenderState.addPicturesInPictureState(small ? new Small(figures, key, x0, y0, x1, y1, scissor, bounds) : new Main(figures, key, x0, y0, x1, y1, scissor, bounds));
+	}
+
+	/** A figure around this point of the HUD, {@code half}: half the size of its picture (GUI pixels). */
+	static void hud(GuiGraphicsExtractor g, Figure figure, float x, float y, int half) {
+		int x0 = (int) Math.floor(x) - half;
+		int y0 = (int) Math.floor(y) - half;
+		Matrix3x2f pose = new Matrix3x2f().translate(x - (float) Math.floor(x), y - (float) Math.floor(y));
+		ScreenRectangle bounds = new ScreenRectangle(x0, y0, half * 2 + 1, half * 2 + 1);
+		List<Figure> one = List.of(figure);
+		g.guiRenderState.addPicturesInPictureState(new Hud(one, List.of(one, DemonBuddySkins.version()), x0, y0, x0 + half * 2, y0 + half * 2, pose, null, bounds));
 	}
 
 	@Override

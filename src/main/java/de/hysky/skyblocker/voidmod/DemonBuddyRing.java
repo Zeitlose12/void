@@ -14,12 +14,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.mixins.accessors.AbstractContainerScreenAccessor;
 import de.hysky.skyblocker.skyblock.itemlist.ItemRepository;
@@ -36,11 +38,23 @@ public final class DemonBuddyRing {
 	static final int RADIUS = 60;
 	static final int BUTTON = 11;
 	private static final int HALF = RADIUS + BUTTON + 2;
+	/** The gear sits in the corner outside the ring. */
+	private static final int GEAR_X = HALF - 1;
+	private static final int GEAR_Y = -HALF + 9;
+	/** Half the width with the gear. */
+	private static final int WIDE = GEAR_X + 11;
+	private static final Identifier DISC = SkyblockerMod.id("textures/demon/buddy_disc.png");
+	private static final Identifier RING = SkyblockerMod.id("textures/demon/buddy_ring.png");
+	private static final Identifier GEAR = SkyblockerMod.id("textures/demon/buddy_gear.png");
 	static final String[] PAGES = {"Dyes", "Item search", "Drop cards", "Inferno", "Custom name", "Auras", "Demon menu"};
 
 	private static final Map<String, ItemStack> ICONS = new HashMap<>();
 	private static DemonBuddySettings.@Nullable Button open;
+	/** The mouse button went down on the buddy: a short click pokes it, dragging moves the ring. */
+	private static boolean held;
 	private static boolean moving;
+	private static double startX;
+	private static double startY;
 	private static double grabX;
 	private static double grabY;
 	/** Where the ring was drawn last: middle, scale. */
@@ -55,9 +69,11 @@ public final class DemonBuddyRing {
 		ScreenEvents.AFTER_INIT.register((mc, screen, _, _) -> {
 			if (!(screen instanceof InventoryScreen inventory)) return;
 			open = null;
+			held = false;
 			moving = false;
 			ScreenEvents.afterExtract(screen).register((_, g, mx, my, _) -> draw(mc, inventory, g, mx, my));
 			ScreenMouseEvents.allowMouseClick(screen).register((_, e) -> !click(mc, inventory, e.x(), e.y(), e.button()));
+			ScreenMouseEvents.allowMouseRelease(screen).register((_, e) -> !(e.button() == InputConstants.MOUSE_BUTTON_LEFT && release()));
 		});
 	}
 
@@ -71,9 +87,9 @@ public final class DemonBuddyRing {
 		DemonBuddySettings s = DemonBuddies.settings();
 		int right = at.getX() + at.getImageWidth();
 		// smaller when there is not enough room beside the inventory
-		scale = Math.max(0.55f, Math.min(1f, (screen.width - right - 8) / (HALF * 2f)));
+		scale = Math.max(0.55f, Math.min(1f, (screen.width - right - 8) / (float) (HALF + WIDE)));
 		float half = HALF * scale;
-		cx = clamp(right + 6 + half + s.moveX, half, screen.width - half);
+		cx = clamp(right + 6 + half + s.moveX, half, screen.width - WIDE * scale);
 		cy = clamp(at.getY() + at.getImageHeight() / 2f - 8 + s.moveY, half, screen.height - half);
 	}
 
@@ -89,14 +105,10 @@ public final class DemonBuddyRing {
 	private static void draw(Minecraft mc, InventoryScreen screen, GuiGraphicsExtractor g, int mx, int my) {
 		if (!visible()) return;
 		DemonBuddySettings s = DemonBuddies.settings();
+		if (held && !moving && Math.abs(mx - startX) + Math.abs(my - startY) > 4) moving = true;
 		if (moving) {
-			if (mc.mouseHandler.isLeftPressed()) {
-				s.moveX = (int) Math.round(mx - grabX);
-				s.moveY = (int) Math.round(my - grabY);
-			} else {
-				moving = false;
-				VoidSettings.save();
-			}
+			s.moveX = (int) Math.round(mx - grabX);
+			s.moveY = (int) Math.round(my - grabY);
 		}
 		place(screen);
 		float lx = (mx - cx) / scale;
@@ -109,9 +121,9 @@ public final class DemonBuddyRing {
 		buttons(g, s.buttons, s.ring, over, -1);
 		// the gear
 		boolean gear = free && overGear(lx, ly);
-		disc(g, HALF - 18, RADIUS - 4, 9, gear ? 0xFF000000 | DemonNameLook.mix(Glass.accentRgb(), 0x1A1824, 0.45f) : 0xFF1A1824, 0xFF8D83B5);
-		g.centeredText(mc.font, Component.literal("⚙"), HALF - 18 + 1, RADIUS - 8, 0xFFFFFFFF);
-		text(g, mc.font, s, HALF + 2);
+		disc(g, GEAR_X, GEAR_Y, 9, gear ? 0xFF000000 | DemonNameLook.mix(Glass.accentRgb(), 0x1A1824, 0.45f) : 0xFF1A1824, 0xFF8D83B5);
+		picture(g, GEAR, GEAR_X, GEAR_Y, 6, 64, 0xFFF2F4F8);
+		text(g, mc.font, s, HALF + 4, false);
 		g.pose().popMatrix();
 
 		// it looks after the mouse
@@ -122,7 +134,7 @@ public final class DemonBuddyRing {
 		g.pose().translate(cx, cy);
 		g.pose().scale(scale, scale);
 		if (over >= 0) name(g, mc.font, s.buttons, over);
-		else if (gear) label(g, mc.font, "Buddy settings", HALF - 18, RADIUS - 28);
+		else if (gear) label(g, mc.font, "Buddy settings", GEAR_X - 22, GEAR_Y - 25);
 		if (open != null) panel(g, mc.font, open, lx, ly);
 		g.pose().popMatrix();
 	}
@@ -145,10 +157,8 @@ public final class DemonBuddyRing {
 	/** The ring and its buttons around 0,0. */
 	static void buttons(GuiGraphicsExtractor g, List<DemonBuddySettings.Button> all, boolean ring, int over, int chosen) {
 		if (ring) {
-			SlotTiles band = new SlotTiles();
-			ring(band, RADIUS - 5, RADIUS + 5, 0x1CFFFFFF);
-			disc(band, 0, 0, RADIUS - 5, 0x400A0812);
-			band.draw(g);
+			picture(g, DISC, 0, 0, RADIUS - 4, 96, 0x400A0812);
+			picture(g, RING, 0, 0, RADIUS + 5, 512, 0x24FFFFFF);
 		}
 		for (int i = 0; i < all.size(); i++) {
 			DemonBuddySettings.Button b = all.get(i);
@@ -178,8 +188,8 @@ public final class DemonBuddyRing {
 	}
 
 	private static boolean overGear(float x, float y) {
-		float dx = x - (HALF - 18);
-		float dy = y - (RADIUS - 4);
+		float dx = x - GEAR_X;
+		float dy = y - GEAR_Y;
 		return dx * dx + dy * dy <= 100;
 	}
 
@@ -195,8 +205,8 @@ public final class DemonBuddyRing {
 	}
 
 	/** The lines under the ring, centred on x = 0. */
-	static void text(GuiGraphicsExtractor g, Font font, DemonBuddySettings s, int y) {
-		for (DemonBuddyText.Shown l : DemonBuddyText.lines(s, false)) {
+	static void text(GuiGraphicsExtractor g, Font font, DemonBuddySettings s, int y, boolean example) {
+		for (DemonBuddyText.Shown l : DemonBuddyText.lines(s, false, example)) {
 			int w = font.width(l.text());
 			if (l.dark()) Glass.round(g, -w / 2 - 4, y - 2, w - w / 2 + 4, y + 10, 0xBC0E0B16);
 			g.text(font, l.text(), -w / 2, y, 0xFFFFFFFF, true);
@@ -278,16 +288,26 @@ public final class DemonBuddyRing {
 			return true;
 		}
 		if (x * x + y * y < 40 * 40) {
-			if (mc.hasShiftDown()) {
-				moving = true;
-				grabX = mx - s.moveX;
-				grabY = my - s.moveY;
-			} else {
-				DemonBuddies.trigger("click");
-			}
+			held = true;
+			startX = mx;
+			startY = my;
+			// from where the ring really is (it may have been pushed back onto the screen)
+			AbstractContainerScreenAccessor at = (AbstractContainerScreenAccessor) screen;
+			grabX = mx - (cx - (at.getX() + at.getImageWidth() + 6 + HALF * scale));
+			grabY = my - (cy - (at.getY() + at.getImageHeight() / 2f - 8));
 			return true;
 		}
 		return false;
+	}
+
+	/** True if the button was held on the buddy. */
+	private static boolean release() {
+		if (!held) return false;
+		held = false;
+		if (moving) VoidSettings.save();
+		else DemonBuddies.trigger("click");
+		moving = false;
+		return true;
 	}
 
 	private static void press(Minecraft mc, Screen screen, DemonBuddySettings.Button b) {
@@ -339,31 +359,13 @@ public final class DemonBuddyRing {
 		return stack;
 	}
 
+	/** A round button with a thin edge; the circle is a smooth picture. */
 	private static void disc(GuiGraphicsExtractor g, int x, int y, int r, int fill, int edge) {
-		SlotTiles t = new SlotTiles();
-		disc(t, x, y, r, edge);
-		disc(t, x, y, r - 1, fill | 0xFF000000);
-		t.draw(g);
+		picture(g, DISC, x, y, r, 96, edge);
+		picture(g, DISC, x, y, r - 1, 96, fill);
 	}
 
-	private static void disc(SlotTiles t, int x, int y, int r, int color) {
-		for (int j = -r; j < r; j++) {
-			int w = (int) Math.round(Math.sqrt(r * r - (j + 0.5) * (j + 0.5)));
-			t.fill(x - w, y + j, x + w, y + j + 1, color);
-		}
-	}
-
-	private static void ring(SlotTiles t, int in, int out, int color) {
-		for (int j = -out; j < out; j++) {
-			double q = (j + 0.5) * (j + 0.5);
-			int w = (int) Math.round(Math.sqrt(out * out - q));
-			int h = q < in * in ? (int) Math.round(Math.sqrt(in * in - q)) : 0;
-			if (h == 0) {
-				t.fill(-w, j, w, j + 1, color);
-			} else {
-				t.fill(-w, j, -h, j + 1, color);
-				t.fill(h, j, w, j + 1, color);
-			}
-		}
+	private static void picture(GuiGraphicsExtractor g, Identifier texture, int x, int y, int r, int size, int color) {
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, x - r, y - r, 0, 0, r * 2, r * 2, size, size, size, size, color);
 	}
 }

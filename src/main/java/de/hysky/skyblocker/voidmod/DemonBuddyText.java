@@ -89,7 +89,22 @@ final class DemonBuddyText {
 		return first;
 	}
 
-	static String fill(String text) {
+	/** What the menu shows for values that aren't there right now. */
+	private static final Map<String, String> EXAMPLES = Map.of("coins_per_hour", "41.2M", "session_profit", "68.4M", "session_time", "1h 39m", "bosses", "37", "rng_meter", "62%",
+			"rng_item", "Judgement Core", "dye", "Matcha", "dye_progress", "143.7%", "dye_drops", "3", "pet", "Griffin");
+
+	/** A line that is nothing but missing values isn't worth showing. */
+	private static boolean empty(String text) {
+		Matcher m = TOKEN.matcher(text);
+		boolean any = false;
+		while (m.find()) {
+			any = true;
+			if (!NOTHING.equals(fill(m.group(), false))) return false;
+		}
+		return any;
+	}
+
+	static String fill(String text, boolean example) {
 		long now = System.currentTimeMillis();
 		if (now - knownAt > 1000) {
 			knownAt = now;
@@ -106,22 +121,28 @@ final class DemonBuddyText {
 					return NOTHING;
 				}
 			});
+			if (example && NOTHING.equals(value)) value = EXAMPLES.getOrDefault(m.group(1), NOTHING);
 			m.appendReplacement(b, Matcher.quoteReplacement(value));
 		}
 		return m.appendTail(b).toString();
 	}
 
-	/** The lines for the inventory or the world; {@code world}: drawn in 3D over the buddy. */
-	static List<Shown> lines(DemonBuddySettings s, boolean world) {
+	/** The lines for the inventory or while playing ({@code world}: drawn in 3D over the buddy); {@code example}: in the menu, with example values. */
+	static List<Shown> lines(DemonBuddySettings s, boolean world, boolean example) {
+		return lines(s, world, world, example);
+	}
+
+	/** {@code playing}: the lines for the game instead of the inventory; {@code world}: painted for 3D. */
+	static List<Shown> lines(DemonBuddySettings s, boolean playing, boolean world, boolean example) {
 		List<Shown> out = new ArrayList<>(s.lines.size());
 		for (DemonBuddySettings.Line l : s.lines) {
-			if (l.text.isBlank() || (world ? "INV" : "F5").equals(l.where)) continue;
-			out.add(paint(l, world));
+			if (l.text.isBlank() || (playing ? "INV" : "F5").equals(l.where) || !example && empty(l.text)) continue;
+			out.add(paint(l, world, example));
 		}
 		return out;
 	}
 
-	static Shown paint(DemonBuddySettings.Line l, boolean world) {
+	static Shown paint(DemonBuddySettings.Line l, boolean world, boolean example) {
 		DemonNameLook.Part p = new DemonNameLook.Part();
 		boolean dark = "DARK".equals(l.box);
 		p.box = DemonNameBox.BOXES.contains(l.box) ? l.box : DemonNameBox.NONE;
@@ -133,6 +154,6 @@ final class DemonBuddyText {
 			case "GRADIENT" -> p.colors.addAll(List.of(l.c1, l.c2));
 			default -> p.colors.add(l.c1);
 		}
-		return new Shown(DemonNameLook.paint(fill(l.text), p, System.currentTimeMillis(), Style.EMPTY, world), dark);
+		return new Shown(DemonNameLook.paint(fill(l.text, example), p, System.currentTimeMillis(), Style.EMPTY, world), dark);
 	}
 }

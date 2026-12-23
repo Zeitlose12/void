@@ -91,7 +91,7 @@ public final class DemonBuddyLayer extends RenderLayer<AvatarRenderState, Player
 
 	/** Your lines over the buddy, always facing you. Only you see them. */
 	private static void text(Minecraft mc, PoseStack pose, SubmitNodeCollector collector, int light, float y) {
-		List<DemonBuddyText.Shown> lines = DemonBuddyText.lines(DemonBuddies.settings(), true);
+		List<DemonBuddyText.Shown> lines = DemonBuddyText.lines(DemonBuddies.settings(), true, false);
 		if (lines.isEmpty()) return;
 		pose.pushPose();
 		pose.translate(0, y, 0);

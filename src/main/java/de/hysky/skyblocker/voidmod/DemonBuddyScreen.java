@@ -32,7 +32,7 @@ public class DemonBuddyScreen extends Screen {
 	private static final String[][] TYPES = {{"COMMAND", "Command"}, {"PANEL", "Numbers"}, {"PAGE", "Demon page"}};
 	private static final String[][] STYLES = {{"PLAIN", "Plain"}, {"GRADIENT", "Gradient"}, {"RAINBOW", "Rainbow"}};
 	private static final String[][] BOXES = {{"NONE", "No box"}, {"DARK", "Dark"}, {"PILL", "Pill"}, {"TAG", "Tag"}, {"RIBBON", "Ribbon"}, {"OUTLINE", "Outline"}};
-	private static final String[][] WHERE = {{"ALWAYS", "Everywhere"}, {"INV", "Inventory"}, {"F5", "F5"}};
+	private static final String[][] WHERE = {{"ALWAYS", "Everywhere"}, {"INV", "Inventory"}, {"F5", "While playing"}};
 	private static final int X0 = 410;
 	private static final int X1 = 634;
 	private static final int Y0 = 32;
@@ -46,6 +46,8 @@ public class DemonBuddyScreen extends Screen {
 	private int scroll;
 	private int contentHeight;
 	private int chosen;
+	/** The line of text that is open. */
+	private int openLine;
 	private float turn = 0.35f;
 	private boolean turning;
 	private float moved;
@@ -202,7 +204,7 @@ public class DemonBuddyScreen extends Screen {
 		g.pose().popMatrix();
 		g.pose().pushMatrix();
 		g.pose().translate(258, 0);
-		DemonBuddyRing.text(g, this.font, s, 316);
+		DemonBuddyRing.text(g, this.font, s, 316, true);
 		if (over >= 0) {
 			g.pose().translate(0, 188);
 			g.pose().scale(k, k);
@@ -400,11 +402,11 @@ public class DemonBuddyScreen extends Screen {
 				stopTyping();
 			}) + 4;
 		}
-		x = canvas.fitButton(g, ui, mx, my, x, y, 40, 16, "Clear all", false, () -> {
+		x = canvas.fitButton(g, ui, mx, my, x, y, 40, 16, "Clear", false, () -> {
 			s.buttons.clear();
 			stopTyping();
 		}) + 4;
-		canvas.fitButton(g, ui, mx, my, x, y, 40, 16, "Example set", false, () -> {
+		canvas.fitButton(g, ui, mx, my, x, y, 40, 16, "Examples", false, () -> {
 			s.buttons = DemonBuddySettings.examples();
 			chosen = -1;
 			stopTyping();
@@ -467,54 +469,82 @@ public class DemonBuddyScreen extends Screen {
 
 	private int text(GuiGraphicsExtractor g, int mx, int my, int y) {
 		DemonBuddySettings s = set();
-		y = hint(g, y, "Write your own lines. Click a value to put it in, it is filled in live.");
+		y = hint(g, y, "Up to 4 lines. Click one to change it.");
 		for (int i = 0; i < s.lines.size(); i++) {
 			DemonBuddySettings.Line l = s.lines.get(i);
 			int index = i;
-			Glass.round(g, X0 + 6, y, X1 - 8, y + 16, Glass.argb(0.12f, Glass.accentRgb()));
-			g.text(ui, Component.literal("Line " + (i + 1)).withStyle(ChatFormatting.BOLD), X0 + 12, y + 4, Glass.TEXT, true);
-			mini(g, mx, my, X1 - 24, y + 1, "x", () -> {
+			boolean on = i == openLine;
+			boolean h = DemonCanvas.over(mx, my, X0 + 8, y, X1 - 28, y + ROW);
+			Glass.round(g, X0 + 6, y, X1 - 8, y + ROW, on ? Glass.argb(0.26f, Glass.accentRgb()) : Glass.argb(h ? 0.10f : 0.05f, 0xFFFFFF));
+			// the line as it will look
+			DemonBuddyText.Shown shown = DemonBuddyText.paint(l, false, true);
+			canvas.scissor(g, X0 + 8, y, X1 - 28, y + ROW);
+			g.text(this.font, l.text.isBlank() ? Component.literal("Empty line") : shown.text(), X0 + 13, y + 6, Glass.TEXT_DIM | 0xFF000000, true);
+			canvas.hit(X0 + 8, y, X1 - 28, y + ROW, () -> {
+				openLine = on ? -1 : index;
+				stopTyping();
+				picker = null;
+			});
+			canvas.unscissor(g);
+			mini(g, mx, my, X1 - 26, y + 3, "x", () -> {
 				s.lines.remove(index);
 				stopTyping();
 			});
-			y += 20;
-			y = field(g, mx, my, y, "line" + i, "", l.text, 60, v -> l.text = v);
-			int x = X0 + 8;
-			for (String v : DemonBuddyText.VALUES.keySet()) {
-				String name = v.replace('_', ' ');
-				int w = ui.width(name) + 8;
-				if (x + w > X1 - 10) {
-					x = X0 + 8;
-					y += 15;
-				}
-				boolean h = DemonCanvas.over(mx, my, x, y, x + w, y + 13);
-				Glass.round(g, x, y, x + w, y + 13, h ? Glass.argb(0.35f, Glass.accentRgb()) : Glass.argb(0.08f, 0xFFFFFF));
-				g.text(ui, Component.literal(name), x + 4, y + 3, Glass.TEXT_DIM, false);
-				canvas.hit(x, y, x + w, y + 13, () -> {
-					String more = (l.text + " {" + v + "}").strip();
-					if (more.length() > 100) return;
-					l.text = more;
-					stopTyping();
-				});
-				x += w + 3;
-			}
-			y += 18;
-			y = segments(g, mx, my, y, STYLES, l.style, v -> l.style = v);
-			y = segments(g, mx, my, y, BOXES, l.box, v -> l.box = v);
-			y = segments(g, mx, my, y, WHERE, l.where, v -> l.where = v);
-			if (!l.style.equals("RAINBOW")) y = colorRow(g, y, l.style.equals("GRADIENT") ? "From" : "Colour", l.c1, v -> l.c1 = v);
-			if (l.style.equals("GRADIENT")) y = colorRow(g, y, "To", l.c2, v -> l.c2 = v);
-			y += 4;
+			y += ROW + 4;
+			if (on) y = line(g, mx, my, y, l, index);
 		}
-		if (s.lines.size() < 4) canvas.fitButton(g, ui, mx, my, X0 + 8, y, 40, 16, "+ Add line", true, () -> s.lines.add(new DemonBuddySettings.Line()));
-		return y + 20;
+		if (s.lines.size() < 4) {
+			canvas.fitButton(g, ui, mx, my, X0 + 8, y + 2, 40, 16, "+ Add line", true, () -> {
+				s.lines.add(new DemonBuddySettings.Line());
+				openLine = s.lines.size() - 1;
+				stopTyping();
+			});
+		}
+		return y + 22;
+	}
+
+	/** Everything about one line of text. */
+	private int line(GuiGraphicsExtractor g, int mx, int my, int y, DemonBuddySettings.Line l, int index) {
+		y = field(g, mx, my, y, "line" + index, "Your text", l.text, 60, v -> l.text = v);
+		canvas.button(g, ui, mx, my, X0 + 8, y, X1 - X0 - 18, 16, "+ Insert a live value ›", false, () -> {
+			List<String[]> all = new ArrayList<>();
+			for (String v : DemonBuddyText.VALUES.keySet()) all.add(new String[]{v, Character.toUpperCase(v.charAt(0)) + v.substring(1).replace('_', ' ')});
+			choice = new Choice("Insert a live value", all, "", v -> {
+				String more = (l.text + " {" + v + "}").strip();
+				if (more.length() <= 100) l.text = more;
+				stopTyping();
+			});
+		});
+		y += 24;
+		y = pick(g, mx, my, y, "Letters", STYLES, l.style, v -> l.style = v);
+		y = pick(g, mx, my, y, "Box", BOXES, l.box, v -> l.box = v);
+		y = pick(g, mx, my, y, "Show", WHERE, l.where, v -> l.where = v);
+		if (!l.style.equals("RAINBOW")) y = colorRow(g, y, l.style.equals("GRADIENT") ? "First colour" : "Colour", l.c1, v -> l.c1 = v);
+		if (l.style.equals("GRADIENT")) y = colorRow(g, y, "Second colour", l.c2, v -> l.c2 = v);
+		return y + 8;
+	}
+
+	/** A row with its value on a button that opens the list. */
+	private int pick(GuiGraphicsExtractor g, int mx, int my, int y, String label, String[][] all, String now, Consumer<String> to) {
+		String name = now;
+		for (String[] o : all) if (o[0].equals(now)) name = o[1];
+		g.text(ui, Component.literal(label), X0 + 8, y + 5, Glass.TEXT, false);
+		canvas.button(g, ui, mx, my, X1 - 116, y, 106, 16, name + " ›", false, () -> choice = new Choice(label, List.of(all), now, to));
+		return y + 19;
 	}
 
 	private int display(GuiGraphicsExtractor g, int mx, int my, int y) {
 		DemonBuddySettings s = set();
-		y = hint(g, y, "Never shown in first person.");
 		y = toggleRow(g, y, "Show next to the inventory", s.showInventory, () -> s.showInventory = !s.showInventory);
 		y = toggleRow(g, y, "Show in F5", s.showWorld, () -> s.showWorld = !s.showWorld);
+		y = toggleRow(g, y, "Show in first person (small)", s.showHud, () -> s.showHud = !s.showHud);
+		if (s.showHud) {
+			y = toggleRow(g, y, "Text in first person", s.hudText, () -> s.hudText = !s.hudText);
+			canvas.button(g, ui, mx, my, X0 + 8, y, X1 - X0 - 18, 16, "Place it on your screen ›", false, () -> {
+				if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonBuddyMoveScreen(this));
+			});
+			y += 22;
+		}
 		y = toggleRow(g, y, "Ring behind the buttons", s.ring, () -> s.ring = !s.ring);
 		y = toggleRow(g, y, "Hide in dungeons", s.hideDungeons, () -> s.hideDungeons = !s.hideDungeons);
 		y = toggleRow(g, y, "Other Demon players see mine", s.share, () -> s.share = !s.share);
@@ -536,7 +566,7 @@ public class DemonBuddyScreen extends Screen {
 		y += 18;
 		g.text(ui, Component.literal("Pictures per second in the inventory"), X0 + 8, y + 3, Glass.TEXT, true);
 		y = segments(g, mx, my, y + 14, new String[][]{{"60", "60"}, {"30", "30"}, {"15", "15"}, {"0", "Still"}}, Integer.toString(s.fps), v -> s.fps = Integer.parseInt(v));
-		y = hint(g, y, "Shift + drag moves your buddy in the inventory.");
+		y = hint(g, y, "Hold the mouse on your buddy in the inventory and drag it to move everything.");
 		canvas.fitButton(g, ui, mx, my, X0 + 8, y, 40, 16, "Back to its place", false, () -> {
 			s.moveX = 0;
 			s.moveY = 0;

@@ -29,6 +29,12 @@ public final class DemonBuddySettings {
 	public boolean showInventory = true;
 	public boolean showWorld = true;
 	public boolean ring = true;
+	/** A small one on your screen in first person: on, its middle (part of the screen), size in percent, with your text. */
+	public boolean showHud = true;
+	public float hudX = 0.72f;
+	public float hudY = 0.42f;
+	public int hudSize = 100;
+	public boolean hudText = false;
 	public boolean hideDungeons = false;
 	/** Other Demon players see it / you see theirs. */
 	public boolean share = true;
@@ -37,7 +43,7 @@ public final class DemonBuddySettings {
 	public boolean left = false;
 	/** Animation in the inventory: pictures per second (0 = still). */
 	public int fps = 30;
-	/** Moved with Shift + drag in the inventory (GUI pixels). */
+	/** Dragged somewhere else in the inventory (GUI pixels). */
 	public int moveX = 0;
 	public int moveY = 0;
 	/** The look last sent to the Demon server. */
@@ -134,6 +140,9 @@ public final class DemonBuddySettings {
 		lines.removeIf(l -> l == null || l.text == null || l.style == null || l.box == null || l.where == null || l.c1 == null || l.c2 == null);
 		while (buttons.size() > 12) buttons.removeLast();
 		while (lines.size() > 4) lines.removeLast();
+		hudSize = Math.max(50, Math.min(250, hudSize));
+		if (!(hudX >= 0 && hudX <= 1)) hudX = 0.72f;
+		if (!(hudY >= 0 && hudY <= 1)) hudY = 0.42f;
 		return this;
 	}
 

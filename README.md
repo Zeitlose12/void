@@ -71,7 +71,7 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
 - **Custom names** – your own name look (colours, gradient, effects, boxes, presets) in chat, Tab list, above your head and on the title screen for other Demon users; badges for a few players
 - **Cosmetics** – ten free auras with Demon's own 3D models (Koi, Shark Fin, Shadow, Ravens, Black Halo, Sakura, Moon Huntress, Geode, World Tree, Hellgate); only in third person and on other players, can be switched off
-- **Buddy** (`/demon buddy`, off by default) – a small dye in any colour, or a mini version of a player, that follows you in third person and stands next to your inventory in a ring of your own buttons; 12 hats, 27 animations that match what you are doing, your own text lines with live values. One click on a button sends exactly the one command you typed in
+- **Buddy** (`/demon buddy`, off by default) – a small dye in any colour, or a mini version of a player, that follows you in third person, floats small on your screen in first person (can be switched off) and stands next to your inventory in a ring of your own buttons; 12 hats, 27 animations that match what you are doing, your own text lines with live values. One click on a button sends exactly the one command you typed in
 - **Sack value HUD** – the value of all your sacks, Sell Offer or Insta-Sell
 - **Inferno minion calculator** – profit, fuel costs, drops and your Chili Pepper goal
 - **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour; Session / Total, saved per profile) and Re-heated Gummy warning and timer
