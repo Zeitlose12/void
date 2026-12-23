@@ -44,6 +44,7 @@ import de.hysky.skyblocker.annotations.Init;
 import de.hysky.skyblocker.config.SkyblockerConfigManager;
 import de.hysky.skyblocker.skyblock.item.ItemProtection;
 import de.hysky.skyblocker.skyblock.item.background.ItemBackgroundManager;
+import de.hysky.skyblocker.skyblock.item.background.SlotBackgroundBatch;
 import de.hysky.skyblocker.skyblock.item.slottext.SlotTextManager;
 import de.hysky.skyblocker.skyblock.item.tooltip.BackpackPreview;
 import de.hysky.skyblocker.utils.ItemUtils;
@@ -399,9 +400,9 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 	}
 
 	/** Demon style B: one slot as a soft hollow - a dark square with a thin shadow along its top. */
-	private static void hollow(GuiGraphicsExtractor graphics, int sx, int sy) {
-		graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x40000000);
-		graphics.fill(sx + 1, sy + 1, sx + 17, sy + 2, 0x59000000);
+	private static void hollow(de.hysky.skyblocker.voidmod.SlotTiles tiles, int sx, int sy) {
+		tiles.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x40000000);
+		tiles.fill(sx + 1, sy + 1, sx + 17, sy + 2, 0x59000000);
 	}
 
 	@Override
@@ -428,10 +429,12 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 				de.hysky.skyblocker.voidmod.Glass.round(graphics, this.leftPos + box[0] - 2, this.topPos + box[1] - 2, this.leftPos + box[2] + 2, this.topPos + box[3] + 2,
 						de.hysky.skyblocker.voidmod.Glass.argb(0.22f, 0x000000));
 			}
+			de.hysky.skyblocker.voidmod.SlotTiles tiles = new de.hysky.skyblocker.voidmod.SlotTiles();
 			for (Slot slot : this.menu.slots) {
 				if (!(slot.container instanceof Inventory)) continue;
-				hollow(graphics, this.leftPos + slot.x - 1, this.topPos + slot.y - 1);
+				hollow(tiles, this.leftPos + slot.x - 1, this.topPos + slot.y - 1);
 			}
+			tiles.draw(graphics);
 			return;
 		}
 		//render background
@@ -600,7 +603,9 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 				int gx = x + EDGE_PADDING;
 				int gy = y + HEADER_H;
 				de.hysky.skyblocker.voidmod.Glass.round(graphics, gx - 1, gy - 1, gx + columns * SLOT_SIZE + 1, gy + rows * SLOT_SIZE + 1, de.hysky.skyblocker.voidmod.Glass.argb(0.22f, 0x000000));
-				for (int i = 0; i < rows * columns; i++) hollow(graphics, gx + i % columns * SLOT_SIZE, gy + i / columns * SLOT_SIZE);
+				de.hysky.skyblocker.voidmod.SlotTiles tiles = new de.hysky.skyblocker.voidmod.SlotTiles();
+				for (int i = 0; i < rows * columns; i++) hollow(tiles, gx + i % columns * SLOT_SIZE, gy + i / columns * SLOT_SIZE);
+				tiles.draw(graphics);
 				return;
 			}
 			//top
@@ -656,6 +661,7 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 
 			if (!open) {
 				//render cached items
+				SlotBackgroundBatch.begin(graphics, x + 8, y + SLOT_SIZE, x + 8 + columns * SLOT_SIZE, y + SLOT_SIZE + rows * SLOT_SIZE);
 				for (int i = 9; i < size(); ++i) {
 					ItemStack currentStack = storage.getStack(i);
 					int itemX = x + (i - 9) % columns * SLOT_SIZE + 8;
@@ -682,6 +688,7 @@ public class StorageOverlayScreen extends AbstractContainerScreen<StorageOverlay
 						graphics.fill(itemX, itemY, itemX + 16, itemY + 16, NOT_MATCHED_COLOR);
 					}
 				}
+				SlotBackgroundBatch.end();
 			} else {
 				//move slots to fit this open backpack
 				handler.moveBackpackSlots(getX() - leftPos + 8, getY() - topPos + SLOT_SIZE, columns);

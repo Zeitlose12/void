@@ -8,7 +8,6 @@ import java.util.regex.Pattern;
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
@@ -63,7 +62,7 @@ public class JacobMedalBackground extends ColoredItemBackground<Integer> {
 		float g = ((color >> 8) & 0xFF) / 255f;
 		float b = (color & 0xFF) / 255f;
 
-		context.blitSprite(RenderPipelines.GUI_TEXTURED, getSprite(), x, y, 16, 16,
+		draw(context, x, y,
 				ARGB.colorFromFloat(
 						SkyblockerConfigManager.get().general.itemInfoDisplay.itemBackgroundOpacity,
 						r, g, b

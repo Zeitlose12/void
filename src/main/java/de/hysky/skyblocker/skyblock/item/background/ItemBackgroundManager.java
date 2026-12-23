@@ -39,6 +39,14 @@ public class ItemBackgroundManager {
 		});
 	}
 
+	/** Demon: whether there is anything to draw behind items at all. */
+	static boolean anyEnabled() {
+		for (ColoredItemBackground<?> background : BACKGROUNDS) {
+			if (background.isEnabled()) return true;
+		}
+		return false;
+	}
+
 	/**
 	 * Attempts to draw all enabled item backgrounds on a single {@link ItemStack}.
 	 *

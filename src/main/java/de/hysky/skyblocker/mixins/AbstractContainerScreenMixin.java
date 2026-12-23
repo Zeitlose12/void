@@ -56,6 +56,7 @@ import de.hysky.skyblocker.skyblock.garden.visitor.VisitorHelper;
 import de.hysky.skyblocker.skyblock.item.ItemPrice;
 import de.hysky.skyblocker.skyblock.item.ItemProtection;
 import de.hysky.skyblocker.skyblock.item.background.ItemBackgroundManager;
+import de.hysky.skyblocker.skyblock.item.background.SlotBackgroundBatch;
 import de.hysky.skyblocker.skyblock.item.slottext.SlotTextManager;
 import de.hysky.skyblocker.skyblock.item.tooltip.BackpackPreview;
 import de.hysky.skyblocker.skyblock.item.tooltip.CompactorDeletorPreview;
@@ -346,6 +347,29 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
 
 		BazaarMax.INSTANCE.checkMaxValue(slot);
 
+	}
+
+	// Demon: all item backgrounds of the menu as one GUI element (much less work for Minecraft than one per item)
+	@Inject(method = "extractSlots", at = @At("HEAD"))
+	private void demon$beginBackgrounds(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+		if (!Utils.isOnSkyblock()) return;
+		int x0 = Integer.MAX_VALUE;
+		int y0 = Integer.MAX_VALUE;
+		int x1 = Integer.MIN_VALUE;
+		int y1 = Integer.MIN_VALUE;
+		for (Slot slot : this.menu.slots) {
+			if (!slot.isActive() || !slot.hasItem()) continue;
+			x0 = Math.min(x0, slot.x);
+			y0 = Math.min(y0, slot.y);
+			x1 = Math.max(x1, slot.x + 16);
+			y1 = Math.max(y1, slot.y + 16);
+		}
+		SlotBackgroundBatch.begin(graphics, x0, y0, x1, y1);
+	}
+
+	@Inject(method = "extractSlots", at = @At("RETURN"))
+	private void demon$endBackgrounds(CallbackInfo ci) {
+		SlotBackgroundBatch.end();
 	}
 
 	@Inject(method = "extractSlot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;item(Lnet/minecraft/world/item/ItemStack;III)V"))

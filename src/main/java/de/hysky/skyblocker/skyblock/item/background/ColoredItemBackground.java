@@ -1,12 +1,11 @@
 package de.hysky.skyblocker.skyblock.item.background;
 
-import java.util.function.Supplier;
-
 import it.unimi.dsi.fastutil.ints.Int2ReferenceOpenHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.world.item.ItemStack;
@@ -15,7 +14,7 @@ import de.hysky.skyblocker.config.SkyblockerConfigManager;
 
 /**
  * Base class for rendering colored backgrounds behind Minecraft items.
- * Subclasses should implement {@link #getColorKey}, {@link #draw}, and optionally
+ * Subclasses should implement {@link #getColorKey}, {@link #extract}, and optionally
  * {@link #onScreenChange} and {@link #isEnabled} for per-background logic.
  *
  * @param <T> The key type used to determine what color to render, e.g. an enum or Integer RGB.
@@ -23,14 +22,6 @@ import de.hysky.skyblocker.config.SkyblockerConfigManager;
 public abstract class ColoredItemBackground<T> {
 
 	private final Int2ReferenceOpenHashMap<T> cache = new Int2ReferenceOpenHashMap<>();
-	private final Supplier<TextureAtlasSprite> sprite;
-
-	protected ColoredItemBackground() {
-		this.sprite = () -> Minecraft.getInstance()
-				.getAtlasManager()
-				.getAtlasOrThrow(AtlasIds.GUI)
-				.getSprite(SkyblockerConfigManager.get().general.itemInfoDisplay.itemBackgroundStyle.tex);
-	}
 
 	/**
 	 * Called when a new screen is initialized. Subclasses can use this to register
@@ -95,12 +86,16 @@ public abstract class ColoredItemBackground<T> {
 		cache.clear();
 	}
 
-	/**
-	 * Returns the current background sprite for this renderer.
-	 *
-	 * @return The sprite to render with
-	 */
-	protected final TextureAtlasSprite getSprite() {
-		return sprite.get();
+	/** The background sprite of the chosen style. */
+	static TextureAtlasSprite currentSprite() {
+		return Minecraft.getInstance()
+				.getAtlasManager()
+				.getAtlasOrThrow(AtlasIds.GUI)
+				.getSprite(SkyblockerConfigManager.get().general.itemInfoDisplay.itemBackgroundStyle.tex);
+	}
+
+	/** Demon: draws the background in one colour - together with the other slots' backgrounds where the menu groups them. */
+	protected static void draw(GuiGraphicsExtractor graphics, int x, int y, int color) {
+		if (!SlotBackgroundBatch.add(graphics, x, y, color)) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, currentSprite(), x, y, 16, 16, color);
 	}
 }

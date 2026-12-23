@@ -30,14 +30,16 @@ public final class VoidGlassScreens {
 	/** Window, slot cells and a line between the menu and your inventory. */
 	public static void window(GuiGraphicsExtractor g, int left, int top, int w, int h, List<Slot> slots) {
 		Glass.panel(g, left - 2, top - 2, left + w + 2, top + h + 2, 1f);
+		SlotTiles tiles = new SlotTiles();
 		for (Slot slot : slots) {
 			if (!slot.isActive()) continue;
 			int x = left + slot.x;
 			int y = top + slot.y;
 			if (slot.x < 0 || slot.y < 0 || slot.x > w || slot.y > h) continue;
-			g.fill(x - 1, y - 1, x + 17, y + 17, Glass.argb(0.32f, 0x000000));
-			g.fill(x - 1, y - 1, x + 17, y, Glass.argb(0.10f, 0xFFFFFF));
+			tiles.fill(x - 1, y - 1, x + 17, y + 17, Glass.argb(0.32f, 0x000000));
+			tiles.fill(x - 1, y - 1, x + 17, y, Glass.argb(0.10f, 0xFFFFFF));
 		}
+		tiles.draw(g);
 	}
 
 	/** The Hex: title, menu and your inventory each float on their own - only drawn behind Hypixel's slots. */
