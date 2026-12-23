@@ -31,7 +31,7 @@ import de.hysky.skyblocker.utils.scheduler.MessageScheduler;
  * Your buddy next to the inventory, in a ring of your own buttons. One click on a button sends exactly the one command you
  * typed in for it (or opens a Demon page) - nothing is ever sent by itself, repeated or chained.
  */
-final class DemonBuddyRing {
+public final class DemonBuddyRing {
 	/** Middle of the buttons from the middle of the ring, and half a button. */
 	static final int RADIUS = 60;
 	static final int BUTTON = 11;
