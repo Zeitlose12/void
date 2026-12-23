@@ -1,6 +1,6 @@
 # 😈 Demon
 
-**Skyblocker in a frosted-glass look – plus a Bazaar and Auction House redesign, a dye tracker and RNG tools for Hypixel SkyBlock.**
+**Skyblocker in a frosted-glass look – plus a Buddy, auras, custom names, a Bazaar and Auction House redesign, a dye tracker and RNG tools for Hypixel SkyBlock.**
 
 Demon keeps everything Skyblocker does and gives it a new home: one clean menu, floating glass panels and a few own tools on top.
 
@@ -11,6 +11,8 @@ Demon keeps everything Skyblocker does and gives it a new home: one clean menu, 
 
 ## ✨ At a glance
 
+- 🐾 **Buddy** – a small companion that follows you, with your own buttons next to the inventory
+- 🌸 **Cosmetics** – ten free auras with their own 3D models
 - 🧊 **Frosted-glass menu** – floating panels, accent colours, a Start page for people new to mods
 - 🏪 **Bazaar & Auction House redesign** – categories, search, orders coloured by fill state
 - 🎨 **Dye tracker** – all 42 dyes with drop rates, a calculator and a HUD
@@ -23,6 +25,18 @@ Demon keeps everything Skyblocker does and gives it a new home: one clean menu, 
 - 🔥 **Inferno minion calculator** – profit per day and your Chili Pepper goal
 
 Everything in one menu: **`/demon`**
+
+---
+
+## 🐾 Buddy, auras & names
+
+- **Buddy** (`/demon buddy`, off by default) – a dye in any colour or a mini version of a player, with hats and 27 animations
+  - follows you in F5, floats small on your screen in first person and flies to what you mine or hit
+  - stands next to your inventory in a ring of **your own buttons**: one click sends the one command you typed in
+  - your own text lines with live values, everything can be switched off
+- **Auras** – Koi, Shark Fin, Shadow, Ravens, Black Halo, Sakura, Moon Huntress, Geode, World Tree, Hellgate – only seen in F5 and on other players
+- **Custom names** – gradients, effects, boxes and small capitals in chat, Tab and above your head
+- All free. Other **Demon users** see them too
 
 ---
 
@@ -49,7 +63,7 @@ Pick **Floating Panels** (default) or **Glass Sidebar**, your accent colour and 
 ## 🎨 Dyes & RNG
 
 - **Dyes** – all 42 dyes, your progress, a time-to-drop calculator, the current rotation and your dropped count
-- **RNG drop cards** – own animations for rare drops (Jackpot, Supernova, Blood Moon …), switchable per drop
+- **RNG drop cards** – own animations for rare drops (Rift, Split, Aurora, Meteor …), switchable per drop
 - **RNG Meter** – how many bosses or runs until your RNG drop
 - **Re-heated Gummy** warning and timer
 
@@ -78,7 +92,7 @@ Pick **Floating Panels** (default) or **Glass Sidebar**, your accent colour and 
 
 <br>
 
-Demon is **client-side only**. It never clicks, types or chats for you, has no solvers, no glow through walls and no auto messages. It only shows information you already get.
+Demon is **client-side only**. It never clicks, types or chats by itself (a Buddy button sends one command per click), has no solvers, no glow through walls and no auto messages. It only shows information you already get.
 
 - **Your login is never touched** – no access token, no session ID, no password
 - **Full source on [GitHub](https://github.com/Zeitlose12/void)** – every release is built from it by GitHub Actions, with a SHA-256 checksum
@@ -90,6 +104,11 @@ Demon is **client-side only**. It never clicks, types or chats for you, has no s
 |---|---|---|
 | Everything Skyblocker does | Skyblocker's services, the item repo on GitHub | like Skyblocker |
 | Your stats, networth, dyes | Demon's own server (Cloudflare), which reads **your own** SkyBlock profile from Hypixel – the key is never in the mod; you sign in with Minecraft's own profile key, your login never leaves your PC | at most once an hour |
+| Your custom name, aura and buddy look | Demon's own server – stored with your UUID so other Demon players see it; never your buddy's texts or buttons | when you save them |
+| The looks of the players in your lobby | Demon's own server, with their UUIDs | while you play |
+| Player skin for a Mini-Me buddy | Mojang, by name | when it is shown |
+| "X online" (can be switched off) | Demon's own server – only a one-way hash of your UUID, kept for an hour | every 5 minutes |
+| Update check (can be switched off) | GitHub | once per game start |
 | Discord status (optional) | the Discord app on your PC | while it's on |
 
 *No mod is officially approved by Hypixel – use any mod at your own risk.*
@@ -111,6 +130,7 @@ Demon started as a fork of Skyblocker. The new look and all Demon features were 
 - **DyeAddons** by **Anlg** – dye data and formulas (Apache-2.0)
 - **SBO** – the idea of reading Tracking from /stats (Apache-2.0)
 - **SkyHanni** – the idea for the RNG Meter
+- **[Obisasam](https://www.twitch.tv/obisasam)** – the idea for the Buddy (own code, own models)
 - **SBO** – custom names were inspired by SBO's Customizer; a name SBO colours keeps SBO's look unless its owner picks the Demon look
 - Full credits in game: `/demon` → **Settings → About**
 

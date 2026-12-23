@@ -115,5 +115,11 @@
   - **Looting VII** and 27 more enchanted books that Hypixel calls differently inside the game (Gravity, Prismatic, Turbo-Wheat …) are recognised again.
   - **Braided Griffin Feather** and everything else you dig out of Griffin Burrows.
   - Demon reads the drop message before other mods can hide or change it.
+- **Demon 112:** Buddy, auras and name boxes:
+  - **Buddy** (`/demon buddy`, off by default): a small dye in any colour or a mini version of a player. It follows you in F5, floats small on your screen in first person, flies to the block you mine or the mob you hit, and stands next to your inventory in a ring of your own buttons (one click = one command). Hats, 27 animations, your own text lines with live values; everything can be switched off. Idea inspired by Obisasam.
+  - **Cosmetics:** ten free auras with their own 3D models (Settings, next to Custom name). Only seen in F5 and on other players.
+  - **Custom names:** put your name or level in a box (Pill, Tag, Ribbon, Outline), small capitals, also on the title screen.
+  - **Performance:** the storage overlay and item backgrounds need less work per frame.
+  - The automatic dungeon party messages (score, crypts, leap) are off.
 
 **Next:** the remaining Skyblocker categories (Foraging, Farming, Chat …) one by one.

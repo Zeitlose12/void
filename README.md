@@ -2,10 +2,52 @@
 
 **A fork of [Skyblocker](https://github.com/SkyblockerMod/Skyblocker) for Hypixel SkyBlock – Fabric, Minecraft 26.2 and 26.3 – by Grundsteuer.**
 
-Demon keeps everything Skyblocker does and gives it a new frosted-glass look, plus a few own features: a redesigned Bazaar and Auction House, RNG drop cards, a dye tracker, networth and stats on the title screen.
+Demon keeps everything Skyblocker does and gives it a new frosted-glass look, plus its own features: a Buddy, auras and custom names, a redesigned Bazaar and Auction House, RNG drop cards, a dye tracker, networth and stats on the title screen.
 
 > ⚠️ **Demon is not an official Skyblocker release.** Please **don't report Demon bugs to the Skyblocker team** – report them here.
 > Demon is **not affiliated with or endorsed by Hypixel**.
+
+---
+
+## ✨ Demon's own features
+
+**You and your look**
+- **Buddy** (`/demon buddy`, off by default) – a small dye in any colour, or a mini version of a player, that follows you in third person, floats small on your screen in first person (can be switched off) and stands next to your inventory in a ring of your own buttons; 12 hats, 27 animations that match what you are doing, your own text lines with live values. One click on a button sends exactly the one command you typed in
+- **Cosmetics** – ten free auras with Demon's own 3D models (Koi, Shark Fin, Shadow, Ravens, Black Halo, Sakura, Moon Huntress, Geode, World Tree, Hellgate); only in third person and on other players, can be switched off
+- **Custom names** – your own name look (colours, gradient, effects, boxes like Pill, Tag, Ribbon and Outline, small capitals, presets) in chat, Tab list, above your head and on the title screen for other Demon users; badges for a few players
+- **Own title screen** with a **stats card**: networth, Mythological kills, slayer XP, Catacombs, class, bank – four styles, pick your lines and size
+
+**Drops, dyes and money**
+- **RNG drop cards** – own animations with your real item in 3D (Rift, Split, Aurora, Meteor …), dye, trophy fish, Crystal Nucleus and Frozen Corpse designs, per-drop on/off
+- **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
+- **Dyes** – all 42 dyes with drop rates, your progress from the API, a calculator (expected time to drop), a HUD widget that counts your kills live, the current rotation and your dropped count from chat
+- **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
+- **Sack value HUD** – the value of all your sacks, Sell Offer or Insta-Sell
+- **Inferno minion calculator** – profit, fuel costs, drops and your Chili Pepper goal
+- **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour; Session / Total, saved per profile) and Re-heated Gummy warning and timer
+
+**Menus**
+- **Frosted-glass design** – own menu (`/demon`), accent colours, glass strength, two styles; a toggle back to Skyblocker's look where it makes sense
+- **Bazaar & Auction House redesign** – tiles, categories, bigger buttons, Bazaar orders coloured by fill state
+- **Item search (Ctrl+K)** – prices, recipes, "used in" and **Quick Supercraft** (Hypixel's recipe menu in the Demon look)
+
+> ℹ️ **Stats card, networth and the dye API data are limited for now:** Demon is waiting for Hypixel to approve its production API key. Until then they only work for a few test accounts – everything else in Demon works for everyone.
+
+---
+
+## 🧱 From Skyblocker
+
+The base of Demon, made by the [Skyblocker team](#-credits). In Demon with the new look:
+
+- **Skyblocker displays redesigned** – status bars, Crystal Hollows map, powder tracker, Glacite cold, slayer boss bar, event toasts, quick nav, crafting table, chest value and more
+- **Storage overlay** – all backpacks and Ender Chest pages on one screen, with Demon's own **value panel**: every item, count, price each and total
+- **Mining** – Crystal Hollows map and waypoints, Glacite tunnels, commissions, drill fuel, Fetchur and Puzzler
+- **Dungeons** – map, secret waypoints, score, splits, chest profit, spirit leap overlay, party finder
+- **Slayer** – boss bar, spawn alerts, kill time, Enderman, vampire and blaze helpers
+- **Items** – prices in tooltips, item protection, slot texts, rarity backgrounds, item cooldowns, custom item names
+- **More** – fancy Tab HUD, quick nav, waypoints, fishing helper, wardrobe, museum overlay, event notifications, the Rift and the End
+
+Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).
 
 ---
 
@@ -17,7 +59,7 @@ A fair question – SkyBlock mods are a common way to steal accounts ("RATs"). S
 - ❌ **Never touches your login.** No access token, no session ID, no Microsoft/Mojang password is read or sent anywhere. Search this repository for `getAccessToken` or `getSessionId` – you won't find them.
 - ❌ **Never sends your files, cookies, Discord token or browser data** anywhere. It doesn't read them at all.
 - ❌ **Never downloads or runs code** from the internet.
-- ❌ **Never clicks, types or chats for you.** Everything in game only reads chat, menus and the HUD.
+- ❌ **Never clicks, types or chats for you.** Demon reads chat, menus and the HUD. A command is only sent when you click for it: one click on one of your own Buddy buttons sends the one command you typed in.
 - ❌ **No grey-zone features:** no solvers, no auto messages, no glow through walls, no mouse lock, no party commands.
 
 ### How you can check it
@@ -50,36 +92,6 @@ Minecraft already holds a key pair that Mojang gives every player – the game u
 
 ---
 
-## ✨ Features
-
-**Look**
-- **Frosted-glass design** – own menu (`/demon`), accent colours, glass strength, two styles; a toggle back to Skyblocker's look where it makes sense
-- **Own title screen** with a **stats card**: networth, Mythological kills, slayer XP, Catacombs, class, bank – four styles, pick your lines and size
-- **Skyblocker displays redesigned** – status bars, Crystal Hollows map, powder tracker, Glacite cold, slayer boss bar, event toasts, quick nav, crafting table, chest value and more
-
-**Menus**
-- **Bazaar & Auction House redesign** – tiles, categories, bigger buttons, Bazaar orders coloured by fill state
-- **Item search (Ctrl+K)** – prices, recipes, "used in" and **Quick Supercraft** (Hypixel's recipe menu in the Demon look)
-- **Storage overlay** – all backpacks and Ender Chest pages on one screen, with a **value panel**: every item, count, price each and total
-
-> ℹ️ **Stats card, networth and the dye API data are limited for now:** Demon is waiting for Hypixel to approve its production API key. Until then they only work for a few test accounts – everything else in Demon works for everyone.
-
-**Tracking & info**
-- **Dyes** – all 42 dyes with drop rates, your progress from the API, a calculator (expected time to drop), a HUD widget that counts your kills live, the current rotation and your dropped count from chat
-- **Networth** – worked out from your profile like SkyHelper / SkyCrypt, with a breakdown (storage, wardrobe, accessories, pets …)
-- **RNG drop cards** – own animations with your real item in 3D (Rift, Split, Aurora, Meteor …), dye, trophy fish, Crystal Nucleus and Frozen Corpse designs, per-drop on/off
-- **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
-- **Custom names** – your own name look (colours, gradient, effects, boxes, presets) in chat, Tab list, above your head and on the title screen for other Demon users; badges for a few players
-- **Cosmetics** – ten free auras with Demon's own 3D models (Koi, Shark Fin, Shadow, Ravens, Black Halo, Sakura, Moon Huntress, Geode, World Tree, Hellgate); only in third person and on other players, can be switched off
-- **Buddy** (`/demon buddy`, off by default) – a small dye in any colour, or a mini version of a player, that follows you in third person, floats small on your screen in first person (can be switched off) and stands next to your inventory in a ring of your own buttons; 12 hats, 27 animations that match what you are doing, your own text lines with live values. One click on a button sends exactly the one command you typed in
-- **Sack value HUD** – the value of all your sacks, Sell Offer or Insta-Sell
-- **Inferno minion calculator** – profit, fuel costs, drops and your Chili Pepper goal
-- **Slayer helpers** – profit tracker (drops, spawn costs, coins per hour; Session / Total, saved per profile) and Re-heated Gummy warning and timer
-
-Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEATURES.md`](VOID_FEATURES.md).
-
----
-
 ## 📊 What data Demon reads
 
 **In game (stays on your PC):**
@@ -88,7 +100,10 @@ Features Grundsteuer doesn't use are hidden and switched off – see [`VOID_FEAT
 **From the Hypixel API (through the Demon Stats Worker):**
 - Only **your own** SkyBlock profile and museum: skills, slayer, dungeons, collections, bestiary, kills, inventories, wardrobe, pets, sacks, purse, bank, essence.
 - Asked **at most once per hour** – when you join SkyBlock, or when you press *Grab from API*. No polling, no live tracking.
-- The worker keeps the Hypixel answer for one hour (so Hypixel isn't asked twice) and stores no database.
+- The worker keeps the Hypixel answer for one hour (so Hypixel isn't asked twice), then it is gone.
+
+**Stored on the Demon Stats Worker** (so other Demon players can see it):
+- Only if you use them: your custom name look, your aura, how your buddy looks and badges, each with your UUID. Switch an aura or your buddy off and its look is deleted; only your UUID and the time of the change stay.
 
 **Saved on your PC** (in your `config` folder):
 - `void.json`, `void/` – Demon's settings (copied once from Skyblocker's; Skyblocker's own files are never changed)

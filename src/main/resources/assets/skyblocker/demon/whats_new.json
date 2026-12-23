@@ -1,8 +1,9 @@
 {
- "version": "111",
+ "version": "112",
  "lines": [
-  "Looting VII and 27 more books show their drop animation again.",
-  "Braided Griffin Feather and other dug out treasures get theirs too.",
-  "Drops are read before other mods can hide the message."
+  "Buddy: a small companion with your own buttons - /demon buddy (off by default).",
+  "Cosmetics: ten free auras, in Settings next to Custom name.",
+  "Custom names: Pill, Tag, Ribbon and Outline boxes, and small capitals.",
+  "Less work per frame in the storage overlay and item backgrounds."
  ]
 }
