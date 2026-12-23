@@ -1390,6 +1390,7 @@ public class VoidMenuScreen extends Screen {
 				"All Skyblocker features and the base of this mod are their work.",
 				"License: LGPL-3.0. Please report Demon bugs to Grundsteuer, not to Skyblocker.",
 				"Thanks to SkyHanni - the RNG Meter idea was inspired by their mod.",
+				"Thanks to Obisasam - the idea for the Buddy comes from the companion in the streams.",
 				"Dyes: based on DyeAddons by Anlg (Apache-2.0), rebuilt and changed for Demon.",
 				"Reading Tracking from /stats: idea from SBO by SkyblockOverhaul (Apache-2.0).",
 				"Custom names: inspired by SBO's Customizer - SBO's looks always go first.",

@@ -25,7 +25,11 @@ import de.hysky.skyblocker.annotations.Init;
  */
 public final class DemonBuddyPip<T extends DemonBuddyPip.Picture> extends PictureInPictureRenderer<T> {
 	/** One buddy: x, y = its feet from the middle of the picture, scale = screen pixels (GUI) per player pixel, yaw and tilt in radians. */
-	public record Figure(DemonBuddyLook look, String anim, double t, float x, float y, float scale, float yaw, float tilt) {}
+	public record Figure(DemonBuddyLook look, String anim, double t, float x, float y, float scale, float yaw, float tilt, boolean prop) {
+		public Figure(DemonBuddyLook look, String anim, double t, float x, float y, float scale, float yaw, float tilt) {
+			this(look, anim, t, x, y, scale, yaw, tilt, true);
+		}
+	}
 
 	public interface Picture extends PictureInPictureRenderState {
 		List<Figure> figures();
@@ -111,7 +115,8 @@ public final class DemonBuddyPip<T extends DemonBuddyPip.Picture> extends Pictur
 			// y up and towards the viewer
 			pose.scale(f.scale(), -f.scale(), -f.scale());
 			pose.mulPose(new Matrix4f().rotationX(f.tilt()).rotateY(f.yaw()));
-			new DemonBuddyFigure(f.look(), f.anim(), f.t()).submit(pose, collector, 0xF000F0, true);
+			DemonBuddyFigure figure = new DemonBuddyFigure(f.look(), f.anim(), f.t());
+			(f.prop() ? figure : figure.withoutProp()).submit(pose, collector, 0xF000F0, true);
 			pose.popPose();
 		}
 	}

@@ -40,12 +40,13 @@ final class DemonBuddyText {
 		m.put("session_time", () -> session(s -> SlayerProfitWidget.time(s.activeMs)));
 		m.put("bosses", () -> session(s -> Integer.toString(s.bosses)));
 		m.put("rng_meter", () -> {
-			DemonRngMeter.Shown s = DemonRngMeter.shown();
-			return s == null ? NOTHING : Math.round(s.percent()) + "%";
+			DemonRngMeter.Shown s = DemonRngMeter.latest();
+			return s == null || s.percent() < 0 ? NOTHING : Math.round(s.percent()) + "%";
 		});
 		m.put("rng_item", () -> {
-			DemonRngMeter.Shown s = DemonRngMeter.shown();
-			return s == null ? NOTHING : s.item();
+			DemonRngMeter.Shown s = DemonRngMeter.latest();
+			// without progress the meter only has a hint for you, not an item
+			return s == null || s.progress() == null ? NOTHING : s.item();
 		});
 		m.put("dye", () -> dye(DemonDyes.Dye::name));
 		m.put("dye_progress", () -> dye(d -> DemonDyes.percentFine(DemonDyes.saved(d).progress).replace(" ", "")));
@@ -94,7 +95,7 @@ final class DemonBuddyText {
 			"rng_item", "Judgement Core", "dye", "Matcha", "dye_progress", "143.7%", "dye_drops", "3", "pet", "Griffin");
 
 	/** A line that is nothing but missing values isn't worth showing. */
-	private static boolean empty(String text) {
+	static boolean empty(String text) {
 		Matcher m = TOKEN.matcher(text);
 		boolean any = false;
 		while (m.find()) {
@@ -102,6 +103,32 @@ final class DemonBuddyText {
 			if (!NOTHING.equals(fill(m.group(), false))) return false;
 		}
 		return any;
+	}
+
+	/** Where the missing values of this line come from. */
+	static String why(String text) {
+		if (text.contains("{rng_")) return "No value yet: open Maddox's RNG meter once and start a slayer boss (tier III or higher).";
+		if (text.contains("{dye")) return "No value yet: pin the dye you hunt in the Dyes menu.";
+		if (text.contains("{pet}")) return "No value yet: summon a pet.";
+		return "No value yet: it counts your slayer bosses, so it starts with your first one.";
+	}
+
+	// ---- moving through a line while typing: a {value} counts as one letter ----
+
+	/** One step to the left of {@code at}. */
+	static int left(String text, int at) {
+		if (at <= 0) return 0;
+		Matcher m = TOKEN.matcher(text);
+		while (m.find()) if (m.start() < at && at <= m.end()) return m.start();
+		return at - Character.charCount(text.codePointBefore(at));
+	}
+
+	/** One step to the right of {@code at}. */
+	static int right(String text, int at) {
+		if (at >= text.length()) return text.length();
+		Matcher m = TOKEN.matcher(text);
+		while (m.find()) if (m.start() <= at && at < m.end()) return m.end();
+		return at + Character.charCount(text.codePointAt(at));
 	}
 
 	static String fill(String text, boolean example) {

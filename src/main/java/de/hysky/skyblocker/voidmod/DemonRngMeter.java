@@ -368,6 +368,12 @@ public final class DemonRngMeter {
 		return cached;
 	}
 
+	/** The meter on the HUD, else the one of the slayer you did last (even when the HUD hides it by now). */
+	static @Nullable Shown latest() {
+		if (cached != null) return cached;
+		return data.shownType == null || data.shownType.isEmpty() ? null : lastSlayer();
+	}
+
 	private static void refresh() {
 		cachedFor = version;
 		Shown next = compute();

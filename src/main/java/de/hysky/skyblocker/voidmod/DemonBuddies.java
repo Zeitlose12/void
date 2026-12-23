@@ -27,8 +27,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import de.hysky.skyblocker.SkyblockerMod;
 import de.hysky.skyblocker.annotations.Init;
@@ -49,6 +54,7 @@ public final class DemonBuddies {
 	private static final int MOST = 6;
 	private static final double FAR = 32;
 	private static final long SWING_MS = 900;
+	private static final Set<String> WORK = Set.of("mining", "digging", "farming", "foraging", "combat");
 	private static final String[] PLAYFUL = {"poke", "dance", "flip"};
 
 	/** What one player's buddy is doing. */
@@ -74,6 +80,10 @@ public final class DemonBuddies {
 	private static long specialTill;
 	private static int clicks;
 	private static long bossAt;
+	/** What you are hitting right now, for the small buddy of first person: the middle of a block, or a mob. */
+	private static @Nullable Vec3 target;
+	private static @Nullable Entity targetMob;
+	private static long targetAt;
 
 	private DemonBuddies() {}
 
@@ -199,6 +209,8 @@ public final class DemonBuddies {
 	private static void tick(Minecraft mc) {
 		if (mc.level == null || mc.player == null) {
 			if (!MINDS.isEmpty()) MINDS.clear();
+			target = null;
+			targetMob = null;
 			near = Set.of();
 			return;
 		}
@@ -206,7 +218,10 @@ public final class DemonBuddies {
 		if (++ticks % 10 == 0) findNear(mc, s);
 		boolean own = s.on && (mc.options.getCameraType().isFirstPerson() ? s.showHud : s.showWorld);
 		if (!own && near.isEmpty()) return;
-		if (own) watch(mc, mc.player, true);
+		if (own) {
+			watch(mc, mc.player, true);
+			aim(mc, mc.player);
+		}
 		for (Player p : mc.level.players()) if (near.contains(p.getUUID())) watch(mc, p, false);
 	}
 
@@ -256,6 +271,44 @@ public final class DemonBuddies {
 		double dz = p.getZ() - p.zo;
 		if (dx * dx + dz * dz < 0.0009) return "still";
 		return p.isCrouching() ? "sneak" : p.isSprinting() ? "sprint" : "walk";
+	}
+
+	/** Remembers what your own crosshair is on while you work. Nothing is searched for, it only knows what you hit yourself. */
+	private static void aim(Minecraft mc, Player me) {
+		if (!WORK.contains(mind(me.getUUID()).doing)) {
+			target = null;
+			targetMob = null;
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (mc.hitResult instanceof EntityHitResult hit) {
+			targetMob = hit.getEntity();
+			target = middle(targetMob, 1);
+			targetAt = now;
+		} else if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && (targetMob == null || now - targetAt > 700)) {
+			targetMob = null;
+			target = Vec3.atCenterOf(hit.getBlockPos());
+			targetAt = now;
+		} else if (now - targetAt > 1500 || target != null && target.distanceToSqr(me.position()) > 64) {
+			target = null;
+			targetMob = null;
+		}
+	}
+
+	private static Vec3 middle(Entity e, float partial) {
+		return e.getPosition(partial).add(0, Math.min(1.2, e.getBbHeight() * 0.5), 0);
+	}
+
+	/** Where the thing you hit is, or null. */
+	static @Nullable Vec3 target(float partial) {
+		// a mob that is gone keeps its last place
+		if (targetMob != null && !targetMob.isRemoved()) target = middle(targetMob, partial);
+		return target;
+	}
+
+	/** Half as wide as the thing you hit (blocks). */
+	static float targetHalf() {
+		return targetMob == null ? 0.5f : Math.min(1.2f, targetMob.getBbWidth() / 2);
 	}
 
 	/** Called when a player swings the hand (DemonSwingMixin). */

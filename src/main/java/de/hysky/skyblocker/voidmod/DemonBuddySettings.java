@@ -35,6 +35,8 @@ public final class DemonBuddySettings {
 	public float hudY = 0.42f;
 	public int hudSize = 100;
 	public boolean hudText = false;
+	/** It flies to what you hit, and around a little while nothing happens. */
+	public boolean hudFly = true;
 	public boolean hideDungeons = false;
 	/** Other Demon players see it / you see theirs. */
 	public boolean share = true;

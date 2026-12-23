@@ -85,4 +85,17 @@ public class DemonBuddyTest {
 		Assertions.assertEquals("bunny", DemonBuddySettings.seasonHat(LocalDate.of(2027, 3, 28)));
 		Assertions.assertEquals("", DemonBuddySettings.seasonHat(LocalDate.of(2027, 3, 30)));
 	}
+
+	/** The cursor jumps over a whole {value}, and never leaves the text. */
+	@Test
+	void cursor() {
+		String t = "a {time} b";
+		Assertions.assertEquals(8, DemonBuddyText.right(t, 2));
+		Assertions.assertEquals(2, DemonBuddyText.left(t, 8));
+		Assertions.assertEquals(2, DemonBuddyText.left(t, 5));
+		Assertions.assertEquals(9, DemonBuddyText.right(t, 8));
+		Assertions.assertEquals(8, DemonBuddyText.left(t, 9));
+		Assertions.assertEquals(0, DemonBuddyText.left(t, 0));
+		Assertions.assertEquals(t.length(), DemonBuddyText.right(t, t.length()));
+	}
 }

@@ -58,6 +58,10 @@ public class DemonBuddyScreen extends Screen {
 	private @Nullable String editing;
 	private String typed = "";
 	private int typedMax;
+	/** Where the next letter goes. It stays known after typing, so a live value lands there. */
+	private int caret;
+	private String lastEdited = "";
+	private int clickX;
 	private Consumer<String> typedTo = _ -> { };
 	private boolean selectAll;
 	/** An open list: title, options and what a click does. */
@@ -119,6 +123,13 @@ public class DemonBuddyScreen extends Screen {
 		Glass.floating(g, tx, 4, tx + tw, 24, 1f);
 		g.text(ui, t1, tx + 8, 10, Glass.accent(), true);
 		g.text(ui, Component.literal("Buddy"), tx + 14 + w1, 10, Glass.TEXT, true);
+		// the idea for a buddy like this comes from Obisasam's streams
+		String thanks = "Inspired by Obisasam";
+		int cx = tx + tw + 10;
+		int cw = 24 + ui.width(thanks);
+		Glass.floating(g, cx, 4, cx + cw, 24, 1f);
+		g.text(ui, Component.literal("❤"), cx + 8, 10, 0xFFFF7FA8, true);
+		g.text(ui, Component.literal(thanks), cx + 19, 10, Glass.TEXT_DIM, true);
 		boolean closeHover = DemonCanvas.over(mx, my, W - 26, 4, W - 6, 24);
 		Glass.floating(g, W - 26, 4, W - 6, 24, 1f);
 		if (closeHover) Glass.round(g, W - 25, 5, W - 7, 23, Glass.argb(0.18f, 0xF09595));
@@ -469,7 +480,7 @@ public class DemonBuddyScreen extends Screen {
 
 	private int text(GuiGraphicsExtractor g, int mx, int my, int y) {
 		DemonBuddySettings s = set();
-		y = hint(g, y, "Up to 4 lines. Click one to change it.");
+		y = hint(g, y, "Up to 4 lines. Click one to change it. The menu shows example values where there are none yet.");
 		for (int i = 0; i < s.lines.size(); i++) {
 			DemonBuddySettings.Line l = s.lines.get(i);
 			int index = i;
@@ -505,14 +516,19 @@ public class DemonBuddyScreen extends Screen {
 
 	/** Everything about one line of text. */
 	private int line(GuiGraphicsExtractor g, int mx, int my, int y, DemonBuddySettings.Line l, int index) {
-		y = field(g, mx, my, y, "line" + index, "Your text", l.text, 60, v -> l.text = v);
+		y = field(g, mx, my, y, "line" + index, "Your text", l.text, 100, v -> l.text = v);
+		if (DemonBuddyText.empty(l.text)) y = hint(g, y, DemonBuddyText.why(l.text));
 		canvas.button(g, ui, mx, my, X0 + 8, y, X1 - X0 - 18, 16, "+ Insert a live value ›", false, () -> {
 			List<String[]> all = new ArrayList<>();
 			for (String v : DemonBuddyText.VALUES.keySet()) all.add(new String[]{v, Character.toUpperCase(v.charAt(0)) + v.substring(1).replace('_', ' ')});
 			choice = new Choice("Insert a live value", all, "", v -> {
-				String more = (l.text + " {" + v + "}").strip();
-				if (more.length() <= 100) l.text = more;
-				stopTyping();
+				// where the cursor was, else at the end
+				String key = "line" + index;
+				int at = key.equals(lastEdited) ? Math.min(caret, l.text.length()) : l.text.length();
+				String add = (at > 0 && l.text.charAt(at - 1) != ' ' ? " " : "") + "{" + v + "}" + (at < l.text.length() && l.text.charAt(at) != ' ' ? " " : "");
+				if (l.text.length() + add.length() <= 100) l.text = l.text.substring(0, at) + add + l.text.substring(at);
+				else add = "";
+				edit(key, l.text, 100, t -> l.text = t, at + add.length());
 			});
 		});
 		y += 24;
@@ -540,6 +556,7 @@ public class DemonBuddyScreen extends Screen {
 		y = toggleRow(g, y, "Show in first person (small)", s.showHud, () -> s.showHud = !s.showHud);
 		if (s.showHud) {
 			y = toggleRow(g, y, "Text in first person", s.hudText, () -> s.hudText = !s.hudText);
+			y = toggleRow(g, y, "Flies around and helps you", s.hudFly, () -> s.hudFly = !s.hudFly);
 			canvas.button(g, ui, mx, my, X0 + 8, y, X1 - X0 - 18, 16, "Place it on your screen ›", false, () -> {
 				if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonBuddyMoveScreen(this));
 			});
@@ -645,24 +662,46 @@ public class DemonBuddyScreen extends Screen {
 		boolean h = DemonCanvas.over(mx, my, X0 + 8, y, X1 - 10, y + 16);
 		Glass.round(g, X0 + 8, y, X1 - 10, y + 16, Glass.argb(0.38f, 0x000000));
 		Glass.rimColor(g, X0 + 8, y, X1 - 10, y + 16, on ? 0.9f : h ? 0.5f : 0.2f, on ? Glass.accentRgb() : 0xFFFFFF);
-		String shown = on ? typed : value;
 		int room = X1 - X0 - 30;
-		// the end of a long text stays visible while typing
-		while (on && shown.length() > 1 && ui.width(shown) > room) shown = shown.substring(1);
-		if (!on) shown = DemonCanvas.fit(ui, shown, room);
+		int from = 0;
+		String shown = DemonCanvas.fit(ui, value, room);
+		if (on) {
+			// the cursor always stays visible
+			while (from < caret && ui.width(typed.substring(from, caret)) > room) from++;
+			shown = typed.substring(from);
+			while (shown.length() > 1 && ui.width(shown) > room) shown = shown.substring(0, shown.length() - 1);
+		}
 		if (on && selectAll && !shown.isEmpty()) g.fill(X0 + 11, y + 3, X0 + 13 + ui.width(shown), y + 13, Glass.argb(0.45f, Glass.accentRgb()));
 		g.text(ui, Component.literal(shown), X0 + 12, y + 4, Glass.TEXT, false);
-		if (on && System.currentTimeMillis() / 500 % 2 == 0) g.fill(X0 + 12 + ui.width(shown), y + 3, X0 + 13 + ui.width(shown), y + 13, Glass.TEXT);
+		if (on && System.currentTimeMillis() / 500 % 2 == 0) {
+			int cx = X0 + 12 + ui.width(typed.substring(from, caret));
+			g.fill(cx, y + 3, cx + 1, y + 13, Glass.TEXT);
+		}
+		int first = from;
 		canvas.hit(X0 + 8, y, X1 - 10, y + 16, () -> {
 			picker = null;
-			editing = key;
-			typed = value;
-			typedMax = Math.max(max, value.length());
-			typedTo = to;
-			selectAll = !key.startsWith("line");
-			DemonTextInput.start(this);
+			// the cursor goes to the letter you clicked
+			int at = first;
+			while (at < value.length()) {
+				int next = DemonBuddyText.right(value, at);
+				if (X0 + 12 + (ui.width(value.substring(first, at)) + ui.width(value.substring(first, next))) / 2 > clickX) break;
+				at = next;
+			}
+			edit(key, value, max, to, at);
+			selectAll = !on && !key.startsWith("line");
 		});
 		return y + 20;
+	}
+
+	private void edit(String key, String value, int max, Consumer<String> to, int at) {
+		editing = key;
+		lastEdited = key;
+		typed = value;
+		typedMax = Math.max(max, value.length());
+		typedTo = to;
+		caret = Math.max(0, Math.min(value.length(), at));
+		selectAll = false;
+		DemonTextInput.start(this);
 	}
 
 	private void stopTyping() {
@@ -708,6 +747,7 @@ public class DemonBuddyScreen extends Screen {
 		}
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
 		stopTyping();
+		clickX = mx;
 		boolean hit = canvas.click(event.x(), event.y());
 		slide(mx);
 		return hit || super.mouseClicked(event, doubled);
@@ -760,14 +800,21 @@ public class DemonBuddyScreen extends Screen {
 		if (editing == null) return super.charTyped(event);
 		String c = event.codepointAsString();
 		if (c.isEmpty() || Character.isISOControl(c.codePointAt(0)) || c.equals("§")) return true;
-		type((selectAll ? "" : typed) + c);
+		insert(c);
 		return true;
 	}
 
-	private void type(String text) {
-		selectAll = false;
+	/** Puts something in at the cursor (instead of everything if all is selected). */
+	private void insert(String c) {
+		String before = selectAll ? "" : typed.substring(0, caret);
+		type(before + c + (selectAll ? "" : typed.substring(caret)), before.length() + c.length());
+	}
+
+	private void type(String text, int at) {
 		if (text.length() > typedMax) return;
+		selectAll = false;
 		typed = text;
+		caret = at;
 		typedTo.accept(text);
 	}
 
@@ -778,11 +825,24 @@ public class DemonBuddyScreen extends Screen {
 			if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER || k == InputConstants.KEY_ESCAPE) {
 				stopTyping();
 			} else if (k == InputConstants.KEY_BACKSPACE) {
-				type(selectAll || typed.isEmpty() ? "" : typed.substring(0, typed.length() - 1));
+				int from = DemonBuddyText.left(typed, caret);
+				if (selectAll) type("", 0);
+				else type(typed.substring(0, from) + typed.substring(caret), from);
+			} else if (k == InputConstants.KEY_DELETE) {
+				if (selectAll) type("", 0);
+				else type(typed.substring(0, caret) + typed.substring(DemonBuddyText.right(typed, caret)), caret);
+			} else if (k == InputConstants.KEY_LEFT) {
+				caret = selectAll ? 0 : DemonBuddyText.left(typed, caret);
+				selectAll = false;
+			} else if (k == InputConstants.KEY_RIGHT) {
+				caret = selectAll ? typed.length() : DemonBuddyText.right(typed, caret);
+				selectAll = false;
+			} else if (k == InputConstants.KEY_HOME || k == InputConstants.KEY_END) {
+				caret = k == InputConstants.KEY_HOME ? 0 : typed.length();
+				selectAll = false;
 			} else if (k == InputConstants.KEY_V && event.hasControlDownWithQuirk() && this.minecraft != null) {
 				String paste = this.minecraft.keyboardHandler.getClipboard().replaceAll("[\\p{Cntrl}§]", "");
-				String all = (selectAll ? "" : typed) + paste;
-				type(all.substring(0, Math.min(typedMax, all.length())));
+				insert(paste.substring(0, Math.max(0, Math.min(paste.length(), typedMax - (selectAll ? 0 : typed.length())))));
 			} else if (k == InputConstants.KEY_A && event.hasControlDownWithQuirk()) {
 				selectAll = true;
 			}

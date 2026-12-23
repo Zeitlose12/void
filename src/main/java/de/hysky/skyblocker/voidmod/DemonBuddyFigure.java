@@ -37,6 +37,12 @@ final class DemonBuddyFigure {
 		this.skin = look.mini() ? DemonBuddySkins.get(look.skin()) : null;
 	}
 
+	/** Without the block, log or dummy it works on: it stands at the real one. */
+	DemonBuddyFigure withoutProp() {
+		pose.prop = null;
+		return this;
+	}
+
 	/** How high text over the buddy has to be (player pixels). */
 	static float height(DemonBuddyLook look) {
 		return (look.mini() ? 17 : look.hat().isEmpty() ? 15 : 18) + 1;
