@@ -19,7 +19,7 @@ import de.hysky.skyblocker.utils.Utils;
 
 /**
  * Your buddy in first person: small, floating at the edge of your view. It lags a little behind when you look around, and
- * flies over to the block or mob you are hitting yourself. Only a picture on your screen, nothing happens in the game.
+ * flies over to the block you mine or the mob you hit yourself. Only a picture on your screen, nothing happens in the game.
  */
 public final class DemonBuddyHud {
 	/** GUI pixels per player pixel at 100 %. */
@@ -38,9 +38,6 @@ public final class DemonBuddyHud {
 	private static float goalY;
 	private static float goalSize = 1;
 	private static float turn;
-	/** Seconds of a small round through the air, one every so often. */
-	private static final double ROUND = 2.4;
-	private static final double EVERY = 13;
 
 	private DemonBuddyHud() {}
 
@@ -101,19 +98,12 @@ public final class DemonBuddyHud {
 		if (way <= 0 && !go) goal = null;
 		float u = ease(way);
 
-		// at its place: a slow drift, and now and then a small round through the air
+		// at its place: only a slow drift
 		float k = s.hudSize / 100f;
 		double t = System.currentTimeMillis() % 3_600_000 / 1000.0;
 		double driftX = Math.sin(t * 0.55) * 5 * k;
 		double driftY = Math.sin(t * 0.83 + 1) * 3 * k;
 		float want = -0.45f * side;
-		double round = t % EVERY / ROUND;
-		if (round < 1) {
-			double a = ease((float) round) * Math.PI * 2;
-			driftX -= side * (1 - Math.cos(a)) * 16 * k;
-			driftY -= Math.sin(a) * 13 * k;
-			want = round < 0.5 ? -1.05f * side : 1.05f * side;
-		}
 		float[] at = place(g.guiWidth(), g.guiHeight(), s);
 		float x = Mth.lerp(u, at[0] + swayX + (float) driftX, goalX);
 		// a small bow on the way

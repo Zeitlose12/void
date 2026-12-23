@@ -54,7 +54,8 @@ public final class DemonBuddies {
 	private static final int MOST = 6;
 	private static final double FAR = 32;
 	private static final long SWING_MS = 900;
-	private static final Set<String> WORK = Set.of("mining", "digging", "farming", "foraging", "combat");
+	/** Burrows are dug with single clicks: it keeps digging between two of them instead of starting over each time. */
+	private static final long DIG_MS = 2500;
 	private static final String[] PLAYFUL = {"poke", "dance", "flip"};
 
 	/** What one player's buddy is doing. */
@@ -62,6 +63,9 @@ public final class DemonBuddies {
 		String doing = "still";
 		long since = System.currentTimeMillis();
 		private long swungAt;
+		/** What the last swing was, worked out once per swing. */
+		private String work = "combat";
+		private long workAt;
 		private int air;
 		// where it is in the world
 		double x;
@@ -263,7 +267,11 @@ public final class DemonBuddies {
 		}
 		if (p.fishing != null) return "fishing";
 		if (own && mc.gui.screen() == null && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown() && "digging".equals(tool(p.getMainHandItem())))) m.swungAt = now;
-		if (now - m.swungAt < SWING_MS) return tool(p.getMainHandItem());
+		if (m.swungAt != m.workAt) {
+			m.workAt = m.swungAt;
+			m.work = tool(p.getMainHandItem());
+		}
+		if (now - m.swungAt < (m.work.equals("digging") ? DIG_MS : SWING_MS)) return m.work;
 		m.air = p.onGround() || p.isInWater() || p.onClimbable() || p.isPassenger() ? 0 : m.air + 1;
 		// a normal jump is shorter than this
 		if (m.air > 15 || own && p.getAbilities().flying) return "fall";
@@ -273,23 +281,22 @@ public final class DemonBuddies {
 		return p.isCrouching() ? "sneak" : p.isSprinting() ? "sprint" : "walk";
 	}
 
-	/** Remembers what your own crosshair is on while you work. Nothing is searched for, it only knows what you hit yourself. */
+	/**
+	 * Remembers what you are hitting: the block while mining, or a mob you attack. Nothing else (no burrows, crops or trees).
+	 * Nothing is searched for, it only knows what your own crosshair is on.
+	 */
 	private static void aim(Minecraft mc, Player me) {
-		if (!WORK.contains(mind(me.getUUID()).doing)) {
-			target = null;
-			targetMob = null;
-			return;
-		}
+		String doing = mind(me.getUUID()).doing;
 		long now = System.currentTimeMillis();
-		if (mc.hitResult instanceof EntityHitResult hit) {
+		if (doing.equals("combat") && mc.hitResult instanceof EntityHitResult hit) {
 			targetMob = hit.getEntity();
 			target = middle(targetMob, 1);
 			targetAt = now;
-		} else if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && (targetMob == null || now - targetAt > 700)) {
+		} else if (doing.equals("mining") && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
 			targetMob = null;
 			target = Vec3.atCenterOf(hit.getBlockPos());
 			targetAt = now;
-		} else if (now - targetAt > 1500 || target != null && target.distanceToSqr(me.position()) > 64) {
+		} else if (now - targetAt > 1200 || !doing.equals("combat") && !doing.equals("mining") && now - targetAt > 500 || target != null && target.distanceToSqr(me.position()) > 64) {
 			target = null;
 			targetMob = null;
 		}

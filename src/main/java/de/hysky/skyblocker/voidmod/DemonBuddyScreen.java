@@ -558,7 +558,7 @@ public class DemonBuddyScreen extends Screen {
 		y = toggleRow(g, y, "Show in first person (small)", s.showHud, () -> s.showHud = !s.showHud);
 		if (s.showHud) {
 			y = toggleRow(g, y, "Text in first person", s.hudText, () -> s.hudText = !s.hudText);
-			y = toggleRow(g, y, "Flies around and helps you", s.hudFly, () -> s.hudFly = !s.hudFly);
+			y = toggleRow(g, y, "Flies to what you mine or hit", s.hudFly, () -> s.hudFly = !s.hudFly);
 			canvas.button(g, ui, mx, my, X0 + 8, y, X1 - X0 - 18, 16, "Place it on your screen ›", false, () -> {
 				if (this.minecraft != null) this.minecraft.gui.setScreen(new DemonBuddyMoveScreen(this));
 			});
