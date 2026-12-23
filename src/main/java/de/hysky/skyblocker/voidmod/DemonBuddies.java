@@ -276,7 +276,9 @@ public final class DemonBuddies {
 		if (m.work.equals("digging")) {
 			// off to the next burrow: it stops digging as soon as you jump, and soon when you walk on
 			boolean moving = Math.abs(p.getX() - p.xo) + Math.abs(p.getZ() - p.zo) > 0.05;
-			if (m.air < 4 && now - m.swungAt < (moving ? 400 : DIG_MS)) return m.work;
+			// the small one in first person doesn't dig at all
+			boolean small = own && mc.options.getCameraType().isFirstPerson();
+			if (!small && m.air < 4 && now - m.swungAt < (moving ? 400 : DIG_MS)) return m.work;
 		} else if (now - m.swungAt < SWING_MS) {
 			return m.work;
 		}
