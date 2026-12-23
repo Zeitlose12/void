@@ -77,6 +77,11 @@ final class DemonBuddyRing {
 		cy = clamp(at.getY() + at.getImageHeight() / 2f - 8 + s.moveY, half, screen.height - half);
 	}
 
+	private static boolean overInventory(Screen screen, double mx, double my) {
+		AbstractContainerScreenAccessor at = (AbstractContainerScreenAccessor) screen;
+		return mx >= at.getX() && mx < at.getX() + at.getImageWidth() && my >= at.getY() && my < at.getY() + at.getImageHeight();
+	}
+
 	private static float clamp(float v, float min, float max) {
 		return Math.max(min, Math.min(Math.max(min, max), v));
 	}
@@ -99,10 +104,11 @@ final class DemonBuddyRing {
 		g.pose().pushMatrix();
 		g.pose().translate(cx, cy);
 		g.pose().scale(scale, scale);
-		int over = open == null ? at(s, lx, ly) : -1;
+		boolean free = open == null && !overInventory(screen, mx, my);
+		int over = free ? at(s, lx, ly) : -1;
 		buttons(g, s.buttons, s.ring, over, -1);
 		// the gear
-		boolean gear = open == null && overGear(lx, ly);
+		boolean gear = free && overGear(lx, ly);
 		disc(g, HALF - 18, RADIUS - 4, 9, gear ? 0xFF000000 | DemonNameLook.mix(Glass.accentRgb(), 0x1A1824, 0.45f) : 0xFF1A1824, 0xFF8D83B5);
 		g.centeredText(mc.font, Component.literal("⚙"), HALF - 18 + 1, RADIUS - 8, 0xFFFFFFFF);
 		text(g, mc.font, s, HALF + 2);
@@ -260,6 +266,8 @@ final class DemonBuddyRing {
 			if (!inside || x >= w - 16 && y < top + 16) open = null;
 			return inside || x * x + y * y < HALF * HALF;
 		}
+		// your items always come first, wherever the ring was moved to
+		if (overInventory(screen, mx, my)) return false;
 		int i = at(s, x, y);
 		if (i >= 0) {
 			press(mc, screen, s.buttons.get(i));
