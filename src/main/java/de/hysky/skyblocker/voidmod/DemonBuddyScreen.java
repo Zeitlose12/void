@@ -518,9 +518,11 @@ public class DemonBuddyScreen extends Screen {
 	private int line(GuiGraphicsExtractor g, int mx, int my, int y, DemonBuddySettings.Line l, int index) {
 		y = field(g, mx, my, y, "line" + index, "Your text", l.text, 100, v -> l.text = v);
 		if (DemonBuddyText.empty(l.text)) y = hint(g, y, DemonBuddyText.why(l.text));
+		String limits = DemonBuddyText.limits(l.text);
+		if (!limits.isEmpty()) y = hint(g, y, limits);
 		canvas.button(g, ui, mx, my, X0 + 8, y, X1 - X0 - 18, 16, "+ Insert a live value ›", false, () -> {
 			List<String[]> all = new ArrayList<>();
-			for (String v : DemonBuddyText.VALUES.keySet()) all.add(new String[]{v, Character.toUpperCase(v.charAt(0)) + v.substring(1).replace('_', ' ')});
+			for (String v : DemonBuddyText.VALUES.keySet()) all.add(new String[]{v, Character.toUpperCase(v.charAt(0)) + v.substring(1).replace('_', ' '), DemonBuddyText.COUNTS.getOrDefault(v, "")});
 			choice = new Choice("Insert a live value", all, "", v -> {
 				// where the cursor was, else at the end
 				String key = "line" + index;
@@ -709,16 +711,17 @@ public class DemonBuddyScreen extends Screen {
 		editing = null;
 	}
 
-	/** The open list over the options: two columns. */
+	/** The open list over the options: two columns, or one when the options have a note behind them. */
 	private void choices(GuiGraphicsExtractor g, int mx, int my, Choice c) {
 		canvas.hit(0, 0, W, H, () -> choice = null);
-		int rows = (c.options.size() + 1) / 2;
+		boolean notes = !c.options.isEmpty() && c.options.getFirst().length > 2;
+		int rows = notes ? c.options.size() : (c.options.size() + 1) / 2;
 		int h = 26 + rows * 17 + 4;
 		int y0 = Math.max(Y0, Math.min(Y1 - h, (Y0 + Y1 - h) / 2));
 		Glass.round(g, X0, y0, X1, y0 + h, 0xF41E2026);
 		Glass.rim(g, X0, y0, X1, y0 + h, 0.3f);
 		g.text(ui, Component.literal(c.title).withStyle(ChatFormatting.BOLD), X0 + 8, y0 + 8, Glass.accent(), true);
-		int cw = (X1 - X0 - 16) / 2;
+		int cw = notes ? X1 - X0 - 14 : (X1 - X0 - 16) / 2;
 		for (int i = 0; i < c.options.size(); i++) {
 			String[] o = c.options.get(i);
 			int x = X0 + 7 + i / rows * (cw + 2);
@@ -727,6 +730,7 @@ public class DemonBuddyScreen extends Screen {
 			boolean hover = DemonCanvas.over(mx, my, x, y, x + cw, y + 15);
 			Glass.round(g, x, y, x + cw, y + 15, on ? Glass.argb(0.32f, Glass.accentRgb()) : Glass.argb(hover ? 0.16f : 0.05f, 0xFFFFFF));
 			g.text(ui, Component.literal(DemonCanvas.fit(ui, o[1], cw - 8)), x + 5, y + 4, Glass.TEXT, false);
+			if (notes) g.text(ui, Component.literal(o[2]), x + cw - 5 - ui.width(o[2]), y + 4, Glass.TEXT_DIM, false);
 			canvas.hit(x, y, x + cw, y + 15, () -> {
 				choice = null;
 				c.pick.accept(o[0]);

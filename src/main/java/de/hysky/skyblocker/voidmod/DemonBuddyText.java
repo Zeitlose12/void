@@ -105,6 +105,20 @@ final class DemonBuddyText {
 		return any;
 	}
 
+	/** What each value counts, shown behind it in the menu. */
+	static final Map<String, String> COUNTS = Map.ofEntries(Map.entry("coins_per_hour", "Slayer only"), Map.entry("session_profit", "Slayer only"), Map.entry("session_time", "Slayer only"),
+			Map.entry("bosses", "Slayer only"), Map.entry("rng_meter", "Slayer, dungeons, mining"), Map.entry("rng_item", "Slayer, dungeons, mining"), Map.entry("dye", "Pinned dye only"),
+			Map.entry("dye_progress", "Pinned dye only"), Map.entry("dye_drops", "Pinned dye only"), Map.entry("dyes_total", "All your dyes"), Map.entry("purse", "Always"),
+			Map.entry("sack_value", "Your sacks"), Map.entry("pet", "Your active pet"), Map.entry("time", "Always"));
+
+	/** "" or a sentence about values in this line that don't count everything. */
+	static String limits(String text) {
+		if (text.contains("{coins_per_hour}") || text.contains("{session_") || text.contains("{bosses}")) return "Coins, profit, time and bosses count slayer only, not Diana, mining, fishing or farming.";
+		if (text.contains("{rng_")) return "The RNG meter is only for slayer, dungeons, the Crystal Nucleus and frozen corpses.";
+		if (text.contains("{dye")) return text.contains("{dyes_total}") ? "" : "Only for the dye you pinned in the Dyes menu.";
+		return "";
+	}
+
 	/** Where the missing values of this line come from. */
 	static String why(String text) {
 		if (text.contains("{rng_")) return "No value yet: open Maddox's RNG meter once and start a slayer boss (tier III or higher).";

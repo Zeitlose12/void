@@ -98,4 +98,10 @@ public class DemonBuddyTest {
 		Assertions.assertEquals(0, DemonBuddyText.left(t, 0));
 		Assertions.assertEquals(t.length(), DemonBuddyText.right(t, t.length()));
 	}
+
+	/** Every value says what it counts. */
+	@Test
+	void counts() {
+		Assertions.assertEquals(DemonBuddyText.VALUES.keySet(), DemonBuddyText.COUNTS.keySet());
+	}
 }
