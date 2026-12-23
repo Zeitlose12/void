@@ -34,7 +34,13 @@ Everything in one menu: **`/demon`**
   - follows you in F5, floats small on your screen in first person and flies to what you mine or hit
   - stands next to your inventory in a ring of **your own buttons**: one click sends the one command you typed in
   - your own text lines with live values, everything can be switched off
+
+![The Buddy](https://raw.githubusercontent.com/Zeitlose12/void/main/docs/images/buddy.png)
+
 - **Auras** – Koi, Shark Fin, Shadow, Ravens, Black Halo, Sakura, Moon Huntress, Geode, World Tree, Hellgate – only seen in F5 and on other players
+
+![The ten auras](https://raw.githubusercontent.com/Zeitlose12/void/main/docs/images/auras.png)
+
 - **Custom names** – gradients, effects, boxes and small capitals in chat, Tab and above your head
 - All free. Other **Demon users** see them too
 

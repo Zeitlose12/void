@@ -17,6 +17,12 @@ Demon keeps everything Skyblocker does and gives it a new frosted-glass look, pl
 - **Custom names** – your own name look (colours, gradient, effects, boxes like Pill, Tag, Ribbon and Outline, small capitals, presets) in chat, Tab list, above your head and on the title screen for other Demon users; badges for a few players
 - **Own title screen** with a **stats card**: networth, Mythological kills, slayer XP, Catacombs, class, bank – four styles, pick your lines and size
 
+![The Buddy: mining, combat, fishing, a dye drop, Mini-Me and more](docs/images/buddy.png)
+
+![The ten auras](docs/images/auras.png)
+
+*Pictures of the real models from the mod, rendered outside the game.*
+
 **Drops, dyes and money**
 - **RNG drop cards** – own animations with your real item in 3D (Rift, Split, Aurora, Meteor …), dye, trophy fish, Crystal Nucleus and Frozen Corpse designs, per-drop on/off
 - **RNG Meter** HUD – Slayer, Catacombs F1–M7, Crystal Nucleus, Frozen Corpse
