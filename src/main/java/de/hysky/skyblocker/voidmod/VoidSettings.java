@@ -101,6 +101,8 @@ public final class VoidSettings {
 		public boolean aurasHideDungeons = false;
 		/** The aura last sent to the Demon server. */
 		public String auraSent = "";
+		/** The buddy: everything about it. */
+		public DemonBuddySettings buddy = new DemonBuddySettings();
 		/** How dark the glass behind HUD widgets is, 0 = clear, 1 = black. */
 		public float hudBackground = 0.55f;
 		/** HUD editor: compact mode puts every widget into tidy columns. */
@@ -269,6 +271,8 @@ public final class VoidSettings {
 			LogUtils.getLogger().warn("[Demon] Could not read void_settings.json", e);
 		}
 		data = d == null ? new Data() : d;
+		if (data.buddy == null) data.buddy = new DemonBuddySettings();
+		data.buddy.clean();
 		if (!data.shopLookReset104) {
 			data.shopLookReset104 = true;
 			data.voidLayout = false;

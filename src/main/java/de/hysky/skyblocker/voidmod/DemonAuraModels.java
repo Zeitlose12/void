@@ -94,7 +94,11 @@ final class DemonAuraModels {
 		Mesh[] all = load();
 		if (all == null || model.ordinal() >= all.length) return;
 		Mesh mesh = all[model.ordinal()];
-		int[] colors = colors(mesh, model.ordinal(), color);
+		draw(mesh, colors(mesh, model.ordinal(), color), m, out, light, flat);
+	}
+
+	/** One model in ready colours (also used for the buddy). */
+	static void draw(Mesh mesh, int[] colors, Matrix4f m, VertexConsumer out, int light, boolean flat) {
 		float[] at = mesh.at;
 		// the model's axes, and their directions without the size
 		float[] ax = {m.m00(), m.m01(), m.m02(), m.m10(), m.m11(), m.m12(), m.m20(), m.m21(), m.m22()};

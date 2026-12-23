@@ -1563,6 +1563,13 @@ public class VoidMenuScreen extends Screen {
 			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, hint, r - l - 12)), l + 6, y + 1, Glass.TEXT_DIM, false);
 			y += 11;
 		}
+		y = section(g, l, r, y + 8, "Buddy", "/demon buddy");
+		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Open buddy ›", true, () -> this.minecraft.gui.setScreen(new DemonBuddyScreen(this)));
+		g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, "A small dye that follows you, with your own buttons", r - l - bw - 20)), l + 6, y + 4, Glass.TEXT_DIM, false);
+		y = switchRow(g, mx, my, l, r, y + 22, "Use my buddy", d.buddy.on, () -> {
+			d.buddy.on = !d.buddy.on;
+			DemonBuddies.changed();
+		});
 		return y + 6;
 	}
 
