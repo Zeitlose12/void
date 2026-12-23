@@ -1,0 +1,136 @@
+Auto-merging gradle.properties
+Auto-merging src/main/java/de/hysky/skyblocker/mixins/AbstractContainerScreenMixin.java
+Auto-merging src/main/java/de/hysky/skyblocker/utils/render/state/gui/GuiCustomShapeRenderState.java
+Auto-merging src/main/resources/skyblocker.mixins.json
+Merge made by the 'ort' strategy.
+ README.md                                          |  13 +-
+ RELEASE_NOTES.md                                   |  14 +
+ gradle.properties                                  |   2 +-
+ .../mixins/AbstractContainerScreenMixin.java       |  39 +
+ .../mixins/ClientPacketListenerMixin.java          |   2 +
+ .../skyblocker/mixins/ContainerScreenMixin.java    |   2 +-
+ .../skyblocker/mixins/DemonBadgeStateMixin.java    |  14 +
+ .../skyblocker/mixins/DemonChatPacketMixin.java    |   8 +-
+ .../skyblocker/mixins/DemonGuiEntityMixin.java     |  28 +
+ .../item/background/ColoredItemBackground.java     |  31 +-
+ .../item/background/ItemBackgroundManager.java     |   8 +
+ .../item/background/SlotBackgroundBatch.java       |  75 ++
+ .../background/adders/ItemRarityBackground.java    |   3 +-
+ .../background/adders/JacobMedalBackground.java    |   3 +-
+ .../adders/LegacyAttributeBackground.java          |   3 +-
+ .../skyblock/special/RareDropSpecialEffects.java   |  58 +-
+ .../storageoverlay/StorageOverlayScreen.java       |  17 +-
+ .../state/gui/GuiCustomShapeRenderState.java       |  31 +
+ .../hysky/skyblocker/voidmod/DemonAuraLayer.java   | 184 ++++
+ .../hysky/skyblocker/voidmod/DemonAuraModels.java  | 157 ++++
+ .../hysky/skyblocker/voidmod/DemonAuraMotion.java  | 363 ++++++++
+ .../hysky/skyblocker/voidmod/DemonAuraScreen.java  | 424 +++++++++
+ .../de/hysky/skyblocker/voidmod/DemonAuras.java    | 193 +++++
+ .../de/hysky/skyblocker/voidmod/DemonBadges.java   |   5 +
+ .../de/hysky/skyblocker/voidmod/DemonBuddies.java  | 338 ++++++++
+ .../hysky/skyblocker/voidmod/DemonBuddyFigure.java | 161 ++++
+ .../hysky/skyblocker/voidmod/DemonBuddyLayer.java  | 109 +++
+ .../hysky/skyblocker/voidmod/DemonBuddyLook.java   |  63 ++
+ .../hysky/skyblocker/voidmod/DemonBuddyModels.java |  64 ++
+ .../hysky/skyblocker/voidmod/DemonBuddyMotion.java | 583 +++++++++++++
+ .../de/hysky/skyblocker/voidmod/DemonBuddyPip.java | 107 +++
+ .../hysky/skyblocker/voidmod/DemonBuddyRing.java   | 361 ++++++++
+ .../hysky/skyblocker/voidmod/DemonBuddyScreen.java | 785 +++++++++++++++++
+ .../skyblocker/voidmod/DemonBuddySettings.java     | 177 ++++
+ .../hysky/skyblocker/voidmod/DemonBuddySkins.java  |  55 ++
+ .../hysky/skyblocker/voidmod/DemonBuddyText.java   | 138 +++
+ .../de/hysky/skyblocker/voidmod/DemonDyeKills.java | 327 +++++++
+ .../de/hysky/skyblocker/voidmod/DemonDyeLive.java  |  18 +
+ .../hysky/skyblocker/voidmod/DemonDyeSession.java  | 104 +++
+ .../de/hysky/skyblocker/voidmod/DemonDyes.java     | 168 +++-
+ .../hysky/skyblocker/voidmod/DemonDyesScreen.java  |  82 +-
+ .../de/hysky/skyblocker/voidmod/DemonNameBox.java  | 115 +++
+ .../de/hysky/skyblocker/voidmod/DemonNameLook.java |  14 +
+ .../hysky/skyblocker/voidmod/DemonNameScreen.java  |  67 +-
+ .../de/hysky/skyblocker/voidmod/DemonNames.java    |  54 +-
+ .../de/hysky/skyblocker/voidmod/DemonRngMeter.java |   8 +
+ .../de/hysky/skyblocker/voidmod/DemonSacks.java    | 149 +++-
+ .../hysky/skyblocker/voidmod/DemonSupercraft.java  |  54 +-
+ .../hysky/skyblocker/voidmod/DropAnimations.java   | 948 +-------------------
+ .../java/de/hysky/skyblocker/voidmod/DropCard.java |  21 +-
+ .../de/hysky/skyblocker/voidmod/DropDesign.java    |   2 +-
+ .../de/hysky/skyblocker/voidmod/DropLooks.java     | 962 +++++++++++++++++++++
+ .../hysky/skyblocker/voidmod/DyeHeadRenderer.java  |  59 ++
+ .../de/hysky/skyblocker/voidmod/DyeShatter.java    | 359 ++++++++
+ .../de/hysky/skyblocker/voidmod/DyesWidget.java    |  10 +-
+ .../java/de/hysky/skyblocker/voidmod/LookKit.java  | 520 +++++++++++
+ .../de/hysky/skyblocker/voidmod/LookStage.java     | 235 +++++
+ .../de/hysky/skyblocker/voidmod/SlotTiles.java     |  62 ++
+ .../de/hysky/skyblocker/voidmod/VoidDrops.java     |   6 +-
+ .../hysky/skyblocker/voidmod/VoidDropsScreen.java  |  35 +-
+ .../hysky/skyblocker/voidmod/VoidGlassScreens.java |  37 +-
+ .../de/hysky/skyblocker/voidmod/VoidHidden.java    |   5 +
+ .../hysky/skyblocker/voidmod/VoidMenuScreen.java   |  49 +-
+ .../de/hysky/skyblocker/voidmod/VoidSettings.java  |  16 +
+ .../de/hysky/skyblocker/voidmod/VoidTitle.java     |  32 +-
+ .../resources/assets/skyblocker/demon/auras.bin    | Bin 0 -> 74891 bytes
+ .../resources/assets/skyblocker/demon/buddy.bin    | Bin 0 -> 149507 bytes
+ .../assets/skyblocker/demon/whats_new.json         |   9 +-
+ .../assets/skyblocker/font/demon_box.json          |  37 +
+ .../assets/skyblocker/font/demon_box_small.json    |  64 ++
+ .../assets/skyblocker/textures/demon/aura_glow.png | Bin 0 -> 1935 bytes
+ .../assets/skyblocker/textures/demon/aura_seal.png | Bin 0 -> 2371 bytes
+ .../skyblocker/textures/demon/aura_water.png       | Bin 0 -> 2652 bytes
+ .../skyblocker/textures/demon/aura_white.png       | Bin 0 -> 89 bytes
+ .../assets/skyblocker/textures/font/demon_box.png  | Bin 0 -> 497 bytes
+ .../skyblocker/textures/font/demon_small.png       | Bin 0 -> 341 bytes
+ .../textures/font/demon_small_digits.png           | Bin 0 -> 233 bytes
+ src/main/resources/skyblocker.mixins.json          |   1 +
+ .../special/RareDropSpecialEffectsTest.java        |  36 +
+ .../de/hysky/skyblocker/voidmod/DemonAuraTest.java |  70 ++
+ .../hysky/skyblocker/voidmod/DemonBuddyTest.java   |  88 ++
+ .../hysky/skyblocker/voidmod/DemonNameBoxTest.java |  77 ++
+ 82 files changed, 8414 insertions(+), 1104 deletions(-)
+ create mode 100644 src/main/java/de/hysky/skyblocker/mixins/DemonGuiEntityMixin.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/skyblock/item/background/SlotBackgroundBatch.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonAuraLayer.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonAuraModels.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonAuraMotion.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonAuraScreen.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonAuras.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddies.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyFigure.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyLayer.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyLook.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyModels.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyMotion.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyPip.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyRing.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyScreen.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddySettings.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddySkins.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonBuddyText.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonDyeKills.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonDyeSession.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DemonNameBox.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DropLooks.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DyeHeadRenderer.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/DyeShatter.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/LookKit.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/LookStage.java
+ create mode 100644 src/main/java/de/hysky/skyblocker/voidmod/SlotTiles.java
+ create mode 100644 src/main/resources/assets/skyblocker/demon/auras.bin
+ create mode 100644 src/main/resources/assets/skyblocker/demon/buddy.bin
+ create mode 100644 src/main/resources/assets/skyblocker/font/demon_box.json
+ create mode 100644 src/main/resources/assets/skyblocker/font/demon_box_small.json
+ create mode 100644 src/main/resources/assets/skyblocker/textures/demon/aura_glow.png
+ create mode 100644 src/main/resources/assets/skyblocker/textures/demon/aura_seal.png
+ create mode 100644 src/main/resources/assets/skyblocker/textures/demon/aura_water.png
+ create mode 100644 src/main/resources/assets/skyblocker/textures/demon/aura_white.png
+ create mode 100644 src/main/resources/assets/skyblocker/textures/font/demon_box.png
+ create mode 100644 src/main/resources/assets/skyblocker/textures/font/demon_small.png
+ create mode 100644 src/main/resources/assets/skyblocker/textures/font/demon_small_digits.png
+ create mode 100644 src/test/java/de/hysky/skyblocker/skyblock/special/RareDropSpecialEffectsTest.java
+ create mode 100644 src/test/java/de/hysky/skyblocker/voidmod/DemonAuraTest.java
+ create mode 100644 src/test/java/de/hysky/skyblocker/voidmod/DemonBuddyTest.java
+ create mode 100644 src/test/java/de/hysky/skyblocker/voidmod/DemonNameBoxTest.java
+71:/home/runner/work/void/void/src/main/java/de/hysky/skyblocker/voidmod/DemonBuddies.java:250: error: cannot find symbol
+82:> Task :compileJava FAILED
+87:FAILURE: Build failed with an exception.
+89:* What went wrong:
+92:  /home/runner/work/void/void/src/main/java/de/hysky/skyblocker/voidmod/DemonBuddies.java:250: error: cannot find symbol
