@@ -1216,10 +1216,11 @@ public class VoidMenuScreen extends Screen {
 		int r = detailR - 6;
 		int y = startY;
 
-		// tabs, so the page stays short: Look · Title screen · Keybinds · About · Custom name
+		// tabs, so the page stays short: Look · Title screen · Keybinds · About · Custom name · Cosmetics
 		y = tabsRow(g, mx, my, l, r, y);
 		if (settingsTab.equals("TITLE")) return titleSettings(g, mx, my, l, r, y, d);
 		if (settingsTab.equals("NAME")) return nameSettings(g, mx, my, l, r, y, d);
+		if (settingsTab.equals("COSMETICS")) return cosmeticsSettings(g, mx, my, l, r, y, d);
 		if (settingsTab.equals("KEYS")) return keybindSettings(g, mx, my, l, r, y);
 		if (settingsTab.equals("ABOUT")) return aboutSettings(g, mx, my, l, r, y);
 
@@ -1535,7 +1536,37 @@ public class VoidMenuScreen extends Screen {
 		return y;
 	}
 
-	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}, {"NAME", "Custom name"}};
+	/** Settings → Cosmetics: the button into the Cosmetics menu and who sees which auras. */
+	private int cosmeticsSettings(GuiGraphicsExtractor g, int mx, int my, int l, int r, int y, VoidSettings.Data d) {
+		y = section(g, l, r, y, "Cosmetics", "Free - other Demon players see your aura");
+		int bw = this.ui.width("Open cosmetics ›") + 18;
+		canvas.button(g, this.ui, mx, my, r - 6 - bw, y, bw, 16, "Open cosmetics ›", true, () -> this.minecraft.gui.setScreen(new DemonAuraScreen(this)));
+		DemonAuraMotion.Aura worn = DemonAuraMotion.byId(String.valueOf(d.aura));
+		g.text(this.ui, Component.literal("Wearing: " + (worn == null ? "no aura" : worn.name())), l + 6, y + 4, Glass.TEXT_DIM, false);
+		y += 22;
+		y = switchRow(g, mx, my, l, r, y, "Use my aura", d.auraOn, () -> {
+			d.auraOn = !d.auraOn;
+			VoidSettings.save();
+			DemonAuras.upload(_ -> { });
+		});
+		y = switchRow(g, mx, my, l, r, y, "Show other players' auras", d.aurasOthers, () -> {
+			d.aurasOthers = !d.aurasOthers;
+			VoidSettings.save();
+		});
+		y = switchRow(g, mx, my, l, r, y, "Hide auras in dungeons", d.aurasHideDungeons, () -> {
+			d.aurasHideDungeons = !d.aurasHideDungeons;
+			VoidSettings.save();
+		});
+		for (String hint : new String[]{
+				"You see your own aura in third person (F5) only, never in first person.",
+				"The 8 nearest auras of others are shown, with fewer pieces further away."}) {
+			g.text(this.ui, Component.literal(DemonCanvas.fit(this.ui, hint, r - l - 12)), l + 6, y + 1, Glass.TEXT_DIM, false);
+			y += 11;
+		}
+		return y + 6;
+	}
+
+	private static final String[][] SETTINGS_TABS = {{"LOOK", "Look"}, {"TITLE", "Title screen"}, {"KEYS", "Keybinds"}, {"ABOUT", "About"}, {"NAME", "Custom name"}, {"COSMETICS", "Cosmetics"}};
 	private static String settingsTab = "LOOK";
 
 	/** The tab chips at the top of Settings (same pills as the choice rows). */
@@ -1543,6 +1574,11 @@ public class VoidMenuScreen extends Screen {
 		int x = l + 2;
 		for (String[] o : SETTINGS_TABS) {
 			int ow = this.ui.width(o[1]) + 16;
+			// a narrow window: the rest goes into a second line
+			if (x + ow > r && x > l + 2) {
+				x = l + 2;
+				y += 20;
+			}
 			boolean on = o[0].equals(settingsTab);
 			boolean h = DemonCanvas.over(mx, my, x, y, x + ow, y + 16);
 			if (on) {

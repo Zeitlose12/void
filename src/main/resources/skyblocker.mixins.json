@@ -52,6 +52,7 @@
 		"DemonMenuModelMixin",
 		"DemonBadgeStateMixin",
 		"DemonBadgeRenderMixin",
+		"DemonGuiEntityMixin",
 		"QuickNavMixin",
 		"QuickNavScreenMixin",
 		"RenderFishMixin",

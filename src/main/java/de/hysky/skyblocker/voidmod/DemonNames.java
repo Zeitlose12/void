@@ -46,7 +46,7 @@ import de.hysky.skyblocker.utils.Utils;
  */
 public final class DemonNames {
 	private static final Logger LOGGER = LogUtils.getLogger();
-	private static final String BASE = "https://demon-stats.grundsteuer.workers.dev";
+	static final String BASE = "https://demon-stats.grundsteuer.workers.dev";
 	private static final long KEEP_MS = 10 * 60_000L;
 	private static final Pattern RANK = Pattern.compile("\\[[A-Z]{2,10}\\+{0,3}\\] ?$");
 	private static final Pattern LEVEL = Pattern.compile("\\[\\d{1,3}\\]");
@@ -60,7 +60,7 @@ public final class DemonNames {
 	private static int ticks;
 	private static boolean sentThisStart;
 
-	private record Entry(DemonNameLook.@Nullable Look look, @Nullable String badge, @Nullable String badgeText, @Nullable String badgeLook, long at) {}
+	private record Entry(DemonNameLook.@Nullable Look look, @Nullable String badge, @Nullable String badgeText, @Nullable String badgeLook, DemonAuras.@Nullable Look aura, long at) {}
 
 	/** Where the parts are in a line of text, worked out once per line (the same line is drawn every frame). */
 	record Spots(int levelFrom, int levelTo, int rankFrom, int rankTo, int nameFrom, int nameTo) {}
@@ -207,7 +207,7 @@ public final class DemonNames {
 				if (err == null) {
 					// show it right away instead of waiting for the next lookup
 					Entry old = LOOKS.get(me);
-					if (old != null) LOOKS.put(me, new Entry(old.look, old.badge, clean.isEmpty() ? null : clean, old.badgeLook, old.at));
+					if (old != null) LOOKS.put(me, new Entry(old.look, old.badge, clean.isEmpty() ? null : clean, old.badgeLook, old.aura, old.at));
 				}
 				done.accept(err);
 			});
@@ -218,6 +218,12 @@ public final class DemonNames {
 	public static @Nullable String badgeOf(UUID uuid) {
 		Entry e = LOOKS.get(uuid);
 		return e == null ? null : e.badge;
+	}
+
+	/** The aura of another Demon player, or null. */
+	static DemonAuras.@Nullable Look auraOf(UUID uuid) {
+		Entry e = LOOKS.get(uuid);
+		return e == null ? null : e.aura;
 	}
 
 	/** The look for this player (your own from the settings), or null. */
@@ -253,8 +259,9 @@ public final class DemonNames {
 			DemonNameLook.Look mine = mine();
 			String json = mine == null ? "off" : DemonNameLook.toServer(mine).toString();
 			if (!json.equals(d.nameSent)) upload(_ -> { });
+			DemonAuras.sendIfChanged();
 		}
-		boolean wanted = d.namesOthersChat || d.namesOthersTab || d.namesOthersHead;
+		boolean wanted = d.namesOthersChat || d.namesOthersTab || d.namesOthersHead || d.aurasOthers;
 		if (!wanted) ask.removeIf(id -> !id.equals(mc.player.getUUID()));
 		if (ask.isEmpty() || busy || now - lastAsk < 5000) return;
 		lastAsk = now;
@@ -271,6 +278,7 @@ public final class DemonNames {
 				JsonObject styles = json.has("styles") && json.get("styles").isJsonObject() ? json.getAsJsonObject("styles") : null;
 				JsonObject badges = json.has("badges") && json.get("badges").isJsonObject() ? json.getAsJsonObject("badges") : null;
 				JsonObject extra = json.has("badgeLooks") && json.get("badgeLooks").isJsonObject() ? json.getAsJsonObject("badgeLooks") : null;
+				JsonObject auras = json.has("auras") && json.get("auras").isJsonObject() ? json.getAsJsonObject("auras") : null;
 				long at = System.currentTimeMillis();
 				for (UUID id : ask) {
 					String key = id.toString().replace("-", "");
@@ -283,12 +291,12 @@ public final class DemonNames {
 						if (x.has("look") && x.get("look").isJsonPrimitive()) look = x.get("look").getAsString();
 					}
 					got.put(id, new Entry(styles != null && styles.has(key) ? DemonNameLook.fromServer(styles.get(key)) : null,
-							DemonBadges.known(badge) ? badge : null, text, DemonBadges.known(look) ? look : null, at));
+							DemonBadges.known(badge) ? badge : null, text, DemonBadges.known(look) ? look : null, auras != null ? DemonAuras.Look.fromJson(auras.get(key)) : null, at));
 				}
 			} catch (Exception _) {
 				// no connection or the server has no names yet: ask again later
 				long at = System.currentTimeMillis() - KEEP_MS + 60_000;
-				for (UUID id : ask) got.put(id, new Entry(null, null, null, null, at));
+				for (UUID id : ask) got.put(id, new Entry(null, null, null, null, null, at));
 			} finally {
 				Minecraft.getInstance().execute(() -> {
 					LOOKS.putAll(got);

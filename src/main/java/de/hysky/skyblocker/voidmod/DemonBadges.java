@@ -97,6 +97,11 @@ public final class DemonBadges {
 		@Nullable UUID demon$badgePlayer();
 
 		void demon$setBadgePlayer(@Nullable UUID player);
+
+		/** The aura the Cosmetics menu tries on (only on its own figure). */
+		DemonAuras.@Nullable Look demon$auraPreview();
+
+		void demon$setAuraPreview(DemonAuras.@Nullable Look look);
 	}
 
 	// ---- SBO: when SBO draws its own line over this name (e.g. a Diana leaderboard), the badge goes one line higher ----

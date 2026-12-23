@@ -89,6 +89,18 @@ public final class VoidSettings {
 		public boolean namesOthersHead = true;
 		/** The look last sent to the Demon server (so it is only sent again when it changed). */
 		public String nameSent = "";
+		/** Cosmetics: the aura you wear ("NONE" = none), whether it is on, your colour per aura, and percent values. */
+		public String aura = "NONE";
+		public boolean auraOn = true;
+		public java.util.Map<String, String> auraColors = new java.util.HashMap<>();
+		public int auraAmount = 100;
+		public int auraSpeed = 100;
+		public int auraSize = 100;
+		/** Show other Demon players' auras; hide all auras in dungeons. */
+		public boolean aurasOthers = true;
+		public boolean aurasHideDungeons = false;
+		/** The aura last sent to the Demon server. */
+		public String auraSent = "";
 		/** How dark the glass behind HUD widgets is, 0 = clear, 1 = black. */
 		public float hudBackground = 0.55f;
 		/** HUD editor: compact mode puts every widget into tidy columns. */
