@@ -247,7 +247,7 @@ public final class DemonBuddies {
 			if (hp.max() > 0 && hp.value() > 0 && hp.value() < hp.max() * 0.25f) return "lowhp";
 		}
 		if (p.fishing != null) return "fishing";
-		if (p.getAttackAnim(1.0f) > 0 || own && mc.gui.screen() == null && mc.options.keyUse.isDown() && "digging".equals(tool(p.getMainHandItem()))) m.swungAt = now;
+		if (own && mc.gui.screen() == null && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown() && "digging".equals(tool(p.getMainHandItem())))) m.swungAt = now;
 		if (now - m.swungAt < SWING_MS) return tool(p.getMainHandItem());
 		m.air = p.onGround() || p.isInWater() || p.onClimbable() || p.isPassenger() ? 0 : m.air + 1;
 		// a normal jump is shorter than this
@@ -256,6 +256,12 @@ public final class DemonBuddies {
 		double dz = p.getZ() - p.zo;
 		if (dx * dx + dz * dz < 0.0009) return "still";
 		return p.isCrouching() ? "sneak" : p.isSprinting() ? "sprint" : "walk";
+	}
+
+	/** Called when a player swings the hand (DemonSwingMixin). */
+	public static void swung(UUID player) {
+		Mind m = MINDS.get(player);
+		if (m != null) m.swungAt = System.currentTimeMillis();
 	}
 
 	/** What you do with the item in your hand when you swing it. */
