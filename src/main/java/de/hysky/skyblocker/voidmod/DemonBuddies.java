@@ -247,7 +247,7 @@ public final class DemonBuddies {
 			if (hp.max() > 0 && hp.value() > 0 && hp.value() < hp.max() * 0.25f) return "lowhp";
 		}
 		if (p.fishing != null) return "fishing";
-		if (p.swinging || own && mc.gui.screen() == null && mc.options.keyUse.isDown() && "digging".equals(tool(p.getMainHandItem()))) m.swungAt = now;
+		if (p.getAttackAnim(1.0f) > 0 || own && mc.gui.screen() == null && mc.options.keyUse.isDown() && "digging".equals(tool(p.getMainHandItem()))) m.swungAt = now;
 		if (now - m.swungAt < SWING_MS) return tool(p.getMainHandItem());
 		m.air = p.onGround() || p.isInWater() || p.onClimbable() || p.isPassenger() ? 0 : m.air + 1;
 		// a normal jump is shorter than this
