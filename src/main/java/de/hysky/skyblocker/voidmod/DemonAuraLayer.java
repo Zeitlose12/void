@@ -5,7 +5,6 @@ import java.util.List;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -99,10 +98,10 @@ public final class DemonAuraLayer extends RenderLayer<AvatarRenderState, PlayerM
 		pose.pushPose();
 		// from the player model's space (upside down, feet at 1.5) to player pixels with the feet at 0
 		pose.translate(0.0f, 1.501f, 0.0f);
-		pose.mulPose(Axis.XP.rotationDegrees(180.0f));
+		pose.mulPose(new Matrix4f().rotationX((float) Math.PI)); // a matrix, because 26.2 and 26.3 both take one
 		pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
 		// doesn't swing around when you turn - only the moon stays at your back
-		if (!menu && !"HUNTRESS".equals(look.id())) pose.mulPose(Axis.YP.rotationDegrees(state.bodyRot));
+		if (!menu && !"HUNTRESS".equals(look.id())) pose.mulPose(new Matrix4f().rotationY((float) Math.toRadians(state.bodyRot)));
 
 		if (!p.waters.isEmpty()) flats(pose, collector, RenderTypes.entityTranslucent(WATER, false), p.waters, soft(light), menu);
 		if (!p.lights.isEmpty()) flats(pose, collector, RenderTypes.eyes(GLOW), p.lights, FULL_LIGHT, menu);
